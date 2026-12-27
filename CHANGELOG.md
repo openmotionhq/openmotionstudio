@@ -3,6 +3,14 @@
 Every key change to OpenMotionStudio, newest first, by date. What counts as key and the entry format are in
 `CLAUDE.md`, "The changelog".
 
+## 2026-12-27 — Prepare OpenMotionStudio 0.5.2
+
+- **What:** Set Studio to 0.5.2 and prepare Mac ARM64/x64, Windows x64 and Linux x64/ARM64 installers under `openmotionhq/openmotionstudio`. Mac packaging, signing and notarisation run on main and Studio release builds; oms and npm verification remain Linux/Windows only.
+- **Why:** Complete the distribution move to OpenMotionHQ and restore both Mac installers in the release bundle.
+- **Breaking:** None. Application identity, project formats, runtime imports and installer naming are unchanged.
+- **Upgrade:** Once the release is published, use the desktop update or install the 0.5.2 package for your platform. The separately published `@openmotionhq/oms` CLI is already at 0.5.2.
+- **Refs:** [Mac packaging policy](docs/adr/0073-macos-packages-are-built-on-main-and-studio-releases.md), [Migration checklist](docs/ops/openmotionhq-migration.md), [Code signing](docs/ops/code-signing.md).
+
 ## 2026-12-27 — Build Mac installers on main and Studio releases
 
 - **What:** Build macOS ARM64 and x64 DMG/ZIP installers after pushes to main, Studio `v*` tags and draft-release dispatches on main. Restore signing, notarisation, packaged-tool checks and five-platform desktop release assembly. Mac jobs do not run typecheck/test suites and are absent from PRs and other branches.
