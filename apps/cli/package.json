@@ -1,6 +1,6 @@
 {
   "name": "@openmotionhq/oms",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Make motion videos from Claude Code or Codex: author, check, still and render OpenMotionStudio films.",
   "license": "Apache-2.0",
   "repository": { "type": "git", "url": "git+https://github.com/openmotionhq/openmotionstudio.git", "directory": "apps/cli" },

@@ -3,6 +3,14 @@
 Every key change to OpenMotionStudio, newest first, by date. What counts as key and the entry format are in
 `CLAUDE.md`, "The changelog".
 
+## 2026-12-27 — Prepare oms 0.5.1 under OpenMotionHQ
+
+- **What:** Set the CLI version to 0.5.1 for the first publication of `@openmotionhq/oms`, verified from tag `oms-v0.5.1` on Linux, macOS and Windows.
+- **Why:** Publish the new scope without reusing the existing `oms-v0.5.0` tag.
+- **Breaking:** The npm package name changes; the `oms` executable, film format and runtime imports stay the same.
+- **Upgrade:** Once published, uninstall a global `@motionhub/oms`, install `@openmotionhq/oms@0.5.1`, then run `oms install claude` or `oms install codex` again.
+- **Refs:** [Publishing oms](docs/ops/publishing-oms.md), [Migration checklist](docs/ops/openmotionhq-migration.md).
+
 ## 2026-12-27 — Prepare Studio distribution for OpenMotionHQ
 
 - **What:** Repository links, desktop update sources and website release dispatch target `openmotionhq`. The CLI and harness are named `@openmotionhq/oms` and `@openmotionhq/harness`; CI installs and publishes the renamed CLI tarball.
