@@ -4,7 +4,10 @@
 
 How OpenMotionStudio's installers are signed, who may sign them, and what the signed program sends over the network.
 
-Windows releases are signed through SignPath Foundation, in CI and nowhere else; macOS is signed with an Apple Developer
+CI builds Windows and Linux only. macOS tests, packaging and notarisation are excluded from CI.
+Local macOS packaging remains available.
+
+Windows releases are signed through SignPath Foundation, in CI and nowhere else; a local macOS build is signed with an Apple Developer
 ID and notarised once its secrets are set (`CLAUDE.md`, "Commands"); Linux packages are not signed.
 
 ## Code signing policy

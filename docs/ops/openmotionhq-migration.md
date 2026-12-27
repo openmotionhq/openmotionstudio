@@ -92,18 +92,19 @@ Use the [first-publication procedure](publishing-oms.md#once-before-the-first-ve
 Do not reuse an existing `oms-v0.5.0` tag: choose an unused patch version in the current Studio minor line,
 update the CLI manifest and changelog in a reviewed commit, then push its new tag on `main`.
 
-- Wait for `pack` and all three `verify` jobs. Without a trusted publisher, `publish` is expected to fail.
+- Wait for `pack` and both Linux and Windows `verify` jobs. Without a trusted publisher, `publish` is expected to fail.
 - Download that run's tested tarball and publish it manually to bootstrap the new package.
 - Configure the new package's trusted publisher: organization `openmotionhq`, repository `openmotionstudio`,
   workflow `publish-oms.yml`, environment `npm-release`. Do not merely leave the old package's configuration in place.
 - Within two days of saving the configuration, publish a subsequent unused patch version through CI to validate it.
   Do not rerun publication of the already published bootstrap version.
-- Verify package metadata, public access, provenance on the CI-published version, and installation on all three platforms.
+- Verify package metadata, public access, provenance on the CI-published version, and installation on Linux and Windows.
 
 ## 6. Validate desktop delivery and retire old entry points
 
 - Choose a new desktop patch version, update its manifest/changelog, and publish through the existing `v*` release flow.
-  Validate macOS signing/notarisation, both Windows SignPath signing rounds, and Linux assets/update metadata.
+  Validate both Windows SignPath signing rounds and Linux assets/update metadata. macOS is excluded from CI;
+  test and package it locally if distributing a macOS build.
 - With an installed pre-migration version, test update discovery and download through the old API and asset URLs,
   restart into the new version where automatic installation is supported, and verify existing projects still open.
   Windows currently uses the website download path; verify that path separately.

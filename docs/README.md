@@ -115,3 +115,5 @@ Read [positioning](prd/positioning.md) first, then [the architecture](tech/archi
 - [0069 The Studio queues messages by project](adr/0069-the-studio-queues-messages-by-project.md) — queue by default across agents, steer only by choice, and restore unsent work paused.
 - [0070 The agent loop is a package other products share](adr/0070-the-agent-loop-is-a-package-other-products-share.md) — `packages/harness`: the turn, the model protocols and the context, with storage, tools and words left to each host.
 - [0071 Project folders and provisional titles](adr/0071-project-folders-and-provisional-titles.md) — numbered local folders, a working label in Studio state, and a confirmed title in the film brief; replaces the naming part of 0015.
+
+- [0072 CI runs on Windows and Linux](adr/0072-ci-runs-on-windows-and-linux.md) — omit macOS from Studio and oms CI, including npm publication and installer assembly.

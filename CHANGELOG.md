@@ -3,6 +3,14 @@
 Every key change to OpenMotionStudio, newest first, by date. What counts as key and the entry format are in
 `CLAUDE.md`, "The changelog".
 
+## 2026-12-27 — Run Studio and oms CI on Windows and Linux
+
+- **What:** Remove all macOS jobs from Studio build and oms verification matrices. npm publication requires Linux and Windows tarball verification; desktop release assembly expects Windows x64 and Linux x64/ARM64 artifacts.
+- **Why:** Repeated ARM64 runner allocation cancellations and unsupported Intel Homebrew installations block releases independently of the package.
+- **Breaking:** CI no longer tests macOS or produces macOS installers/update metadata. Local macOS build configuration is retained.
+- **Upgrade:** No film or runtime changes. Build and validate macOS locally when distributing it.
+- **Refs:** [CI platforms](docs/adr/0072-ci-runs-on-windows-and-linux.md), [Publishing oms](docs/ops/publishing-oms.md).
+
 ## 2026-12-27 — Validate oms trusted publishing under OpenMotionHQ
 
 - **What:** Set oms to 0.5.2 for the first automated publication of `@openmotionhq/oms` through its new trusted publisher. The publication workflow verifies macOS on an Apple Silicon runner pinned to `macos-15`, avoiding unsupported Intel Homebrew installations.

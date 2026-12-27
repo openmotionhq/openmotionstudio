@@ -5,9 +5,9 @@
 How a version of `@openmotionhq/oms` reaches npm, and what a maintainer does for it.
 
 A tag `oms-v<version>` on main runs `.github/workflows/publish-oms.yml`: it packs the tarball, drives it installed on
-Linux, macOS (Apple Silicon, pinned to `macos-15`) and Windows, and publishes it on npm with `npm publish`.
-The publication checks use ARM64 macOS because Homebrew no longer supports Intel macOS.
-Desktop installer targets are configured separately in `build.yml`. The decisions are
+Linux and Windows, and publishes it on npm with `npm publish`.
+macOS is excluded from both publication and Studio CI; local macOS builds remain available.
+The decisions are
 [ADR 0020](../adr/0020-oms-is-published-on-npm-from-a-tag.md) and
 [ADR 0045](../adr/0045-oms-is-published-without-a-staged-approval.md).
 
@@ -33,7 +33,7 @@ oms and the Studio share their minor version ([ADR 0064](../adr/0064-the-studio-
    git push origin oms-v<version>
    ```
 
-3. Wait for **Publish oms**: `pack`, then `verify` on three platforms, then `publish`. When `publish` passes, the
+3. Wait for **Publish oms**: `pack`, then `verify` on Linux and Windows, then `publish`. When `publish` passes, the
    version is on npm. A version with a prerelease part (`0.2.0-beta.1`) goes to the dist-tag `next`, any other to
    `latest`.
 
@@ -57,7 +57,7 @@ See [the migration checklist](openmotionhq-migration.md) for the cutover order a
 1. Verify the GitHub environment `npm-release` exists with the intended protection settings.
 2. Choose an unused version and tag (never reuse an old scope's release tag). Update the CLI manifest and changelog
    on reviewed `main`, then push `oms-v<version>`.
-3. Wait for `pack` and all three `verify` jobs to pass. The first `publish` can fail because the new package has no
+3. Wait for `pack` and both `verify` jobs to pass. The first `publish` can fail because the new package has no
    trusted publisher yet. Download that run's `oms-tarball` artifact; do not substitute a locally rebuilt tarball.
 4. Sign in as a maintainer allowed to publish to the `@openmotionhq` scope, inspect the artifact, and publish it:
 
