@@ -1,9 +1,9 @@
 import ffmpegStatic from 'ffmpeg-static';
 import { describe, expect, it, vi } from 'vitest';
 import { type AgentEvent, type ChatItem, applyEvent, openQuestion } from '../../../shared/api';
-import { KEEP_PICTURES, MAX_CALLS, answerUnanswered, turnCut } from '@motionhub/harness';
+import { KEEP_PICTURES, MAX_CALLS, answerUnanswered, turnCut } from '@openmotionhq/harness';
 import { SUMMARY_TAG, compact, pruneStills, runTurn } from '../loop';
-import type { Message, MessageParam } from '@motionhub/harness';
+import type { Message, MessageParam } from '@openmotionhq/harness';
 import type { ToolContext } from '../tools';
 
 vi.mock('electron', () => ({}));

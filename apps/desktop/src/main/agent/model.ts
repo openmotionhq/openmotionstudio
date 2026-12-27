@@ -1,8 +1,8 @@
 // The model a person's provider offers, called through the Studio's network by the protocol it speaks
-// (`@motionhub/harness`), and what the person reads when a call fails.
+// (`@openmotionhq/harness`), and what the person reads when a call fails.
 
 import Anthropic from '@anthropic-ai/sdk';
-import { AnswerLost, type Call, ProviderError, type Tool, chatCaller, messagesCaller } from '@motionhub/harness';
+import { AnswerLost, type Call, ProviderError, type Tool, chatCaller, messagesCaller } from '@openmotionhq/harness';
 import { studioFetch } from '../network';
 import type { Provider } from '../providers';
 import { contextWindow } from '../models/catalogue';

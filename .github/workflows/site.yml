@@ -1,8 +1,8 @@
 # Tells the website about a published release. openmotion.studio is kept in the private
-# motionhubdev/openmotionstudio-web; when a release is published here, this sends it a `studio-release` dispatch with
+# openmotionhq/openmotionstudio-web; when a release is published here, this sends it a `studio-release` dispatch with
 # the version, and its Site workflow points the downloads at that release, commits that and deploys.
 # Needs the WEBSITE_DISPATCH_TOKEN secret: a fine-grained token with Contents read and write on
-# motionhubdev/openmotionstudio-web alone.
+# openmotionhq/openmotionstudio-web alone.
 name: Site
 
 on:
@@ -28,5 +28,5 @@ jobs:
           VERSION: ${{ inputs.version || github.event.release.tag_name }}
         run: |
           if [ -z "$GH_TOKEN" ]; then echo "::error::The WEBSITE_DISPATCH_TOKEN secret is not set"; exit 1; fi
-          gh api repos/motionhubdev/openmotionstudio-web/dispatches \
+          gh api repos/openmotionhq/openmotionstudio-web/dispatches \
             -f event_type=studio-release -f "client_payload[version]=$VERSION"

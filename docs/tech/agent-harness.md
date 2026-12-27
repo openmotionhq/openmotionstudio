@@ -1,6 +1,6 @@
 # The agent harness
 
-> **Status:** Current · **Updated:** 2026-12-26
+> **Status:** Current · **Updated:** 2026-12-27
 
 How every agent the Studio drives (its built-in agent and the person's own coding agents) runs behind one turn
 pipeline with the same habits, while each keeps what it does best.
@@ -13,7 +13,7 @@ pipeline with the same habits, while each keeps what it does best.
 - **One place a turn ends**: `finishTurn`, for both turn paths; a finished turn stays finished whatever fails after it.
 - **The built-in agent runs on the Studio's own loop** ([ADR 0039](../adr/0039-the-built-in-agent-runs-on-the-studios-own-loop.md)),
   with a step hook that carries steer, still pruning, compaction and its plan. No agent framework is embedded. The loop
-  is a package of its own, `@motionhub/harness` ([ADR 0070](../adr/0070-the-agent-loop-is-a-package-other-products-share.md));
+  is a package of its own, `@openmotionhq/harness` ([ADR 0070](../adr/0070-the-agent-loop-is-a-package-other-products-share.md));
   `agent/loop.ts` gives it the Studio's tools, events and words.
 - **[Built-in actions](slash-skills.md)** narrow Studio's tool dispatch for a task, whether selected explicitly or through `read_command`. That restriction includes Studio's third-party relay but not a coding agent's independent file or shell access.
 - **Outside a restricted action, agents other than DeepSeek Harness can run shell commands in a sandbox and ask beyond it**: the built-in agent through its `shell`

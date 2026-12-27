@@ -4,7 +4,7 @@
     "summary": "用脚本和素材制作可编辑影片，检查画面并导出 MP4。",
     "needs": [
       "Node.js ≥ 22.12",
-      "@motionhub/oms",
+      "@openmotionhq/oms",
       "FFmpeg"
     ],
     "example": "用我提供的三张产品截图制作 15 秒竖屏介绍片，最后两秒停留在行动提示。",
@@ -42,7 +42,7 @@
   "oms-video-recreate": {
     "needs": [
       "Node.js ≥ 22.12",
-      "@motionhub/oms",
+      "@openmotionhq/oms",
       "FFmpeg",
       "ffprobe",
       "图像理解"

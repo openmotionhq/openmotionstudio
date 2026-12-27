@@ -3,6 +3,14 @@
 Every key change to OpenMotionStudio, newest first, by date. What counts as key and the entry format are in
 `CLAUDE.md`, "The changelog".
 
+## 2026-12-27 — Prepare Studio distribution for OpenMotionHQ
+
+- **What:** Repository links, desktop update sources and website release dispatch target `openmotionhq`. The CLI and harness are named `@openmotionhq/oms` and `@openmotionhq/harness`; CI installs and publishes the renamed CLI tarball.
+- **Why:** Give the Studio and its tooling their own organization while keeping the MotionHub ecosystem intact.
+- **Breaking:** npm scopes identify new packages. Existing `@motionhub/harness` consumers must update dependencies and imports to adopt the new name.
+- **Upgrade:** Complete the manual repository transfers and new-package publication before using the new entry points. Once available, uninstall a global `@motionhub/oms`, install `@openmotionhq/oms`, and run `oms install claude` or `oms install codex` again. The command remains `oms`; runtime imports and motion IDs are unchanged.
+- **Refs:** [Migration checklist](docs/ops/openmotionhq-migration.md), [Publishing oms](docs/ops/publishing-oms.md).
+
 ## 2026-12-26 — OpenMotionStudio 0.5.1
 
 - **What:** The desktop release adds editor workspaces, media imports, version comparisons, automatic preview following and configurable MP4 exports.

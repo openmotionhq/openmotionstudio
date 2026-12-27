@@ -1,4 +1,4 @@
-// The built-in agent's turn: the shared loop (`@motionhub/harness`) with the Studio's tools, the panel's events for each
+// The built-in agent's turn: the shared loop (`@openmotionhq/harness`) with the Studio's tools, the panel's events for each
 // step, and what the person reads when the turn ends early.
 
 import {
@@ -14,7 +14,7 @@ import {
   compact as compactShared,
   prunePictures,
   runTurn as runShared,
-} from '@motionhub/harness';
+} from '@openmotionhq/harness';
 import { type AgentEvent, type Notice, type Question, isDisplayTool, type TurnUsage } from '../../shared/api';
 import { type ToolContext, askOf, runTool, suggestionReminder } from './tools';
 
@@ -43,7 +43,7 @@ export const SUMMARY_TAG = '<oms-summary>';
 const SUMMARY_ASK = `The conversation above is about to be replaced by a summary of it, to save room in your context. Write that summary now, for yourself to go on from: what the person asked for and decided, the film's state (its scenes, files and assets by their paths), what you changed and checked, what failed and why, and what is still open or was promised. Keep exact names, paths, times and numbers. Write only the summary, in plain text, and call no tool.`;
 
 /**
- * Compacts `messages` in place, all before `cut` (`@motionhub/harness`), with the reason the person reads
+ * Compacts `messages` in place, all before `cut` (`@openmotionhq/harness`), with the reason the person reads
  * when it did not.
  */
 export async function compact(

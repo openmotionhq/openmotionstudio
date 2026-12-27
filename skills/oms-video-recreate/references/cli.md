@@ -17,7 +17,7 @@ Use an installed `motionhub check "motions/<slug>/MOTION.md" --format-only` offl
 
 ## Local film production
 
-Use the companion oms skill for its film format and review commands. If missing, tell the user how to install it with `npx skills add motionhubdev/openmotionstudio --skill oms`. Check that the oms CLI is present (npm package @motionhub/oms). Ask before installing dependencies or changing an existing project. For a new project run `oms init "NEW_FOLDER"`. Answer questions and request shot approval in chat. Stop for confirmation before writing film code. Apply the companion's production steps only after confirmation. Deliver editable source, rendering only when requested.
+Use the companion oms skill for its film format and review commands. If missing, tell the user how to install it with `npx skills add openmotionhq/openmotionstudio --skill oms`. Check that the oms CLI is present (npm package @openmotionhq/oms). Ask before installing dependencies or changing an existing project. For a new project run `oms init "NEW_FOLDER"`. Answer questions and request shot approval in chat. Stop for confirmation before writing film code. Apply the companion's production steps only after confirmation. Deliver editable source, rendering only when requested.
 
 Review with `oms check "PROJECT" --json` and `oms still "PROJECT" --at 1.2 --out "SCRATCH/film-1.2.png"`. For each target time t within a shot, inspect the source at sourceStart + (t - targetStart) / targetDuration * sourceDuration. Choose unique filenames, and sample the last visible frame before the end. Note that the first check may download a headless browser.
 

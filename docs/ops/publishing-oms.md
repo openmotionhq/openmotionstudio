@@ -1,8 +1,8 @@
 # Publishing oms
 
-> **Status:** Current · **Updated:** 2026-12-17
+> **Status:** Current · **Updated:** 2026-12-27
 
-How a version of `@motionhub/oms` reaches npm, and what a maintainer does for it.
+How a version of `@openmotionhq/oms` reaches npm, and what a maintainer does for it.
 
 A tag `oms-v<version>` on main runs `.github/workflows/publish-oms.yml`: it packs the tarball, drives it installed on
 Linux, macOS and Windows, and publishes it on npm with `npm publish`. The decisions are
@@ -49,27 +49,27 @@ A version npm has published never changes: a fix after it is a new version.
 
 ## Once, before the first version
 
-npm sets a trusted publisher only on a package that exists, so the first version is published by hand. This was done
-for 0.1.0; it is here for a package set up again.
+The new scope is a new package; the old scope's publication history and trusted publisher do not transfer.
+See [the migration checklist](openmotionhq-migration.md) for the cutover order and integration checks.
 
-1. Create the GitHub environment `npm-release` in the repository's settings (Environments), with the maintainers as
-   required reviewers if you want a second look before a version is published: nothing else stands between a tag and
-   npm.
-2. Push the tag `oms-v0.1.0`. `pack` and `verify` pass; `publish` fails, since npm has no trusted publisher for the
-   package yet.
-3. Download the run's `oms-tarball` artifact and publish that tarball, signed in to npm as a maintainer of the
-   `@motionhub` scope:
+1. Verify the GitHub environment `npm-release` exists with the intended protection settings.
+2. Choose an unused version and tag (never reuse an old scope's release tag). Update the CLI manifest and changelog
+   on reviewed `main`, then push `oms-v<version>`.
+3. Wait for `pack` and all three `verify` jobs to pass. The first `publish` can fail because the new package has no
+   trusted publisher yet. Download that run's `oms-tarball` artifact; do not substitute a locally rebuilt tarball.
+4. Sign in as a maintainer allowed to publish to the `@openmotionhq` scope, inspect the artifact, and publish it:
 
    ```bash
-   npm publish motionhub-oms-0.1.0.tgz --access public
+   npm login
+   npm publish ./openmotionhq-oms-<version>.tgz --access public --ignore-scripts
    ```
 
-4. On npmjs.com, in `@motionhub/oms`'s settings, add a trusted publisher:
+   For a prerelease, also pass `--tag next`. Replace `<version>` with the tested version.
+5. On npmjs.com, in `@openmotionhq/oms` Settings, configure a trusted publisher:
    - GitHub Actions;
-   - organisation `motionhubdev`, repository `openmotionstudio`;
+   - organisation `openmotionhq`, repository `openmotionstudio`;
    - workflow `publish-oms.yml`, environment `npm-release`, allowed to run `npm publish`.
+6. Within two days of saving it, tag and publish a subsequent unused patch version through CI to validate the
+   configuration. The bootstrap version is already published; do not try to publish it again.
 
-   It must publish within two days of being saved, or it expires: the next version's tag is that publish, so add it
-   when that version is ready.
-
-From then on, every version is the steps above.
+From then on, use the regular version procedure above.

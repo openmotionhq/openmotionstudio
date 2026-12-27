@@ -243,8 +243,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/oms"
           (cd apps/cli && pnpm pack --pack-destination "$RUNNER_TEMP/oms")
-          npm install -g "$RUNNER_TEMP"/oms/motionhub-oms-*.tgz
-          node apps/cli/scripts/test-installed.mjs "$(npm root -g)/@motionhub/oms"
+          npm install -g "$RUNNER_TEMP"/oms/openmotionhq-oms-*.tgz
+          node apps/cli/scripts/test-installed.mjs "$(npm root -g)/@openmotionhq/oms"
 
   release:
     if: github.event_name == 'workflow_dispatch' && inputs.draft_release

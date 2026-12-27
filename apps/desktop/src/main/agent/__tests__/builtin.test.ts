@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AgentEvent } from '../../../shared/api';
 import { BuiltInAdapter, type BuiltInOpening } from '../builtin';
-import type { Message, MessageParam } from '@motionhub/harness';
+import type { Message, MessageParam } from '@openmotionhq/harness';
 import type { ToolContext } from '../tools';
 
 vi.mock('electron', () => ({}));

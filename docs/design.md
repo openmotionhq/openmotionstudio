@@ -1,6 +1,6 @@
 # Design
 
-> **Status:** Current · **Updated:** 2026-12-26
+> **Status:** Current · **Updated:** 2026-12-27
 
 The Studio's visual system: its identity, colour, type, shape, icons, the workspace's layout, and the rules components follow.
 
@@ -14,7 +14,7 @@ into a deep and a mid vermilion, the curve drawn light along the seam. It is ani
 as the S of Studio. Vermilion is the mark and the one action a screen asks for; cobalt, the one cool colour, is where
 the person's attention is. The interface stays quiet so the film is loud: no colour on screen but the film's, the
 film sits on ink, and each colour has one job. The Studio and its website (openmotion.studio, kept in the private
-`motionhubdev/openmotionstudio-web`) share one palette, by the same token names and values.
+`openmotionhq/openmotionstudio-web`) share one palette, by the same token names and values.
 
 - **Vermilion (`--accent`)** is Export, and nothing else: the one action a screen asks for, in the mark's colour, raised
   as the website's Download is (`--accent-edge`, `--accent-lift`). At most one on a screen.

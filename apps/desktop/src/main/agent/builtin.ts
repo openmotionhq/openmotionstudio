@@ -9,7 +9,7 @@
 // between turns, keeping the latest turn. Either way only the native session changes; a failed summary changes nothing.
 
 import type Anthropic from '@anthropic-ai/sdk';
-import { type Cut, type MessageParam, NO_TOKENS, type Tokens, addTokens, isFull, joinSteered, stepCut, turnCut } from '@motionhub/harness';
+import { type Cut, type MessageParam, NO_TOKENS, type Tokens, addTokens, isFull, joinSteered, stepCut, turnCut } from '@openmotionhq/harness';
 import type { AgentEvent, Notice } from '../../shared/api';
 import { type AgentCaps, type AgentSession, type TurnOutcome, COMPACTED } from './external';
 import { type Turn, compact, pruneStills, runTurn } from './loop';

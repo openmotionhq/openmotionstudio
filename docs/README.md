@@ -38,8 +38,10 @@ Read [positioning](prd/positioning.md) first, then [the architecture](tech/archi
 
 ## Operations
 
+- [OpenMotionHQ migration](ops/openmotionhq-migration.md) — plan: repository transfers, new npm packages, manual cutover and acceptance.
+
 - [Code signing](ops/code-signing.md) — the signing policy, who approves, the privacy statement, and how CI signs a Windows release through SignPath.
-- [Publishing oms](ops/publishing-oms.md) — tagging a version of `@motionhub/oms`, which CI publishes on npm, and the first version published by hand.
+- [Publishing oms](ops/publishing-oms.md) — tagging a version of `@openmotionhq/oms`, which CI publishes on npm, and the first version published by hand.
 
 ## Decisions
 

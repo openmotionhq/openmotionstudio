@@ -1,4 +1,4 @@
-# Publishes @motionhub/oms (ADR 0020, ADR 0045, docs/ops/publishing-oms.md). A tag oms-v<version> on a commit main holds
+# Publishes @openmotionhq/oms (ADR 0020, ADR 0045, docs/ops/publishing-oms.md). A tag oms-v<version> on a commit main holds
 # packs the tarball once, drives that same tarball installed on Linux, macOS and Windows, and publishes it on npm with
 # `npm publish` by trusted publishing, with no token.
 name: Publish oms
@@ -75,8 +75,8 @@ jobs:
       - name: Install and drive the tarball
         shell: bash
         run: |
-          npm install -g "$RUNNER_TEMP"/oms/motionhub-oms-*.tgz
-          node apps/cli/scripts/test-installed.mjs "$(npm root -g)/@motionhub/oms"
+          npm install -g "$RUNNER_TEMP"/oms/openmotionhq-oms-*.tgz
+          node apps/cli/scripts/test-installed.mjs "$(npm root -g)/@openmotionhq/oms"
 
   publish:
     needs: verify
@@ -102,4 +102,4 @@ jobs:
         run: |
           tag=latest
           case "${GITHUB_REF_NAME#oms-v}" in *-*) tag=next ;; esac
-          npm publish "$RUNNER_TEMP"/oms/motionhub-oms-*.tgz --access public --tag "$tag"
+          npm publish "$RUNNER_TEMP"/oms/openmotionhq-oms-*.tgz --access public --tag "$tag"

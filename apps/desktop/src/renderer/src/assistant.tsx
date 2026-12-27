@@ -4,7 +4,7 @@
 // turn ends, what it changed in the film, with a way to undo it; a question the agent asks is a card
 // whose answers send themselves. The workspace owns queued turns, even while this editor is closed.
 
-import { type AnswerDraft, hasAnswer, selectOption, writeAnswer } from '@motionhub/harness/conversation';
+import { type AnswerDraft, hasAnswer, selectOption, writeAnswer } from '@openmotionhq/harness/conversation';
 import { MessageQueue, SendPicker, type SendMode } from './message-queue';
 import { RateLimitCard } from './rate-limit-card';
 import { isRateLimit } from '../../shared/rate-limit';

@@ -55,7 +55,7 @@ class SealedSignIn implements OAuthClientProvider {
   get clientMetadata(): OAuthClientMetadata {
     return {
       client_name: 'OpenMotionStudio',
-      client_uri: 'https://github.com/motionhubdev/openmotionstudio',
+      client_uri: 'https://github.com/openmotionhq/openmotionstudio',
       redirect_uris: [this.redirect],
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],

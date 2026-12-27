@@ -68,7 +68,7 @@ import { BuiltInAdapter, NATIVE_SESSION } from './agent/builtin';
 import { contextWindow } from './models/catalogue';
 import { markedMessage, readMarks, sentMarks } from './agent/marks';
 import { keptEvent, keptItem } from './pictures';
-import type { MessageParam } from '@motionhub/harness';
+import type { MessageParam } from '@openmotionhq/harness';
 import { caller, failure } from './agent/model';
 import { seesPicture, serviceModels, testProvider } from './agent/test-connection';
 import { allowsBuiltinTool, BROWSE_TOOLS, PLAYBOOK_TOOLS, TOOLS, type ToolContext, placeIn, stripSuggestionReminder } from './agent/tools';
@@ -111,7 +111,7 @@ import { COVER, STATE_DIR, checkTitle, fileNameOf, inLibrary, projectAt, project
 import { describeReferences, readReferences } from './agent/references';
 import { filmSpans } from '../shared/spans';
 import { type FileNote, ProjectHistory, changesBetween, inProject, noteFiles, putBack, recordAround } from './history';
-import { NO_TOKENS } from '@motionhub/harness';
+import { NO_TOKENS } from '@openmotionhq/harness';
 import { type Spent, type SuggestionStatus, readUsage, recordUsage, totals } from './usage';
 import { count } from './statistics';
 import { randomUUID } from 'node:crypto';

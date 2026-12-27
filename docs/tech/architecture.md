@@ -1,6 +1,6 @@
 # Architecture
 
-> **Status:** Plan — steps 1 to 3 and 6 built, 7 under way; signing waits for its accounts · **Updated:** 2026-12-26
+> **Status:** Plan — steps 1 to 3 and 6 built, 7 under way; signing waits for its accounts · **Updated:** 2026-12-27
 
 The components of the Studio and what each owns, the film, the agent and its providers, what is expensive to change, and the order of work.
 
@@ -126,7 +126,7 @@ plugins/               the Studio's plugins, by kind (ADR 0028, [plugins](plugin
                        sdk/, what they and their hosts share; built into apps/desktop/resources/plugins/ by
                        scripts/build-plugins.mjs
 apps/cli/
-  oms.mjs              the `oms` command (`@motionhub/oms`): install the skill, init, check, still, render, player,
+  oms.mjs              the `oms` command (`@openmotionhq/oms`): install the skill, init, check, still, render, player,
                        preview, sound, motion, font, voice
   worker.ts            check, still and render: the film built, reviewed and exported with film/ (bundled by
                        apps/desktop/scripts/build-cli.mjs)
@@ -850,7 +850,7 @@ Each step is a vertical slice that runs end to end before the next begins.
    folder, makes an empty one a project (its `.oms/`, ignored by git) and remembers the projects opened;
    `.github/workflows/build.yml` runs the gate and packages a DMG and zip, an NSIS installer, and an AppImage and tarball,
    signed and notarised once the secrets in `CLAUDE.md` are set, unsigned until then; a Windows release is signed
-   through SignPath Foundation ([code signing](../ops/code-signing.md)). Its `oms` job packs `@motionhub/oms`, installs it
+   through SignPath Foundation ([code signing](../ops/code-signing.md)). Its `oms` job packs `@openmotionhq/oms`, installs it
    and drives it on Linux, macOS and Windows; a tag `oms-v*` publishes it on npm ([publishing oms](../ops/publishing-oms.md)).
 2. **A film, one provider**: a film, a motion from motionhub, the agent on one Anthropic-protocol model, the preview,
    `still`, export to MP4. This is the whole product. *Built*, and driven end to end in the app:

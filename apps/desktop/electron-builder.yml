@@ -39,7 +39,7 @@ fileAssociations:
 # Generate update metadata with --publish never. CI attaches it to the draft release.
 publish:
   provider: github
-  owner: motionhubdev
+  owner: openmotionhq
   repo: openmotionstudio
 mac:
   category: public.app-category.video

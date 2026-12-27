@@ -9,20 +9,20 @@ Add `--detail` to `oms reference` for a short-window motion field, layer impleme
 The `oms` command and its skill let Claude Code or Codex author a film folder that the Studio opens as it is. Install
 it from npm (Node 22.12 or newer), then its skill for your host:
 
-    npm install -g @motionhub/oms && oms install claude
-    npm install -g @motionhub/oms && oms install codex
+    npm install -g @openmotionhq/oms && oms install claude
+    npm install -g @openmotionhq/oms && oms install codex
 
 Or take the skill with the `skills` installer, for Claude Code, Codex and the other agents it knows, and the command
 from npm. The skill then comes from this repository's main branch, so it can be newer than the command: `oms install`
 keeps the two the same version.
 
-    npx skills add motionhubdev/openmotionstudio --skill oms -g
-    npm install -g @motionhub/oms
+    npx skills add openmotionhq/openmotionstudio --skill oms -g
+    npm install -g @openmotionhq/oms
 
-The [root skills directory](https://github.com/motionhubdev/openmotionstudio/tree/main/skills) also offers video breakdown, reference recreation and motion extraction. The default install remains `oms`. Install one more with `oms install codex --skill oms-video-recreate` or `oms install claude --skill oms-motion-extract`. For recreation, keep the base skill installed too.
+The [root skills directory](https://github.com/openmotionhq/openmotionstudio/tree/main/skills) also offers video breakdown, reference recreation and motion extraction. The default install remains `oms`. Install one more with `oms install codex --skill oms-video-recreate` or `oms install claude --skill oms-motion-extract`. For recreation, keep the base skill installed too.
 
 To try this repository's own version, pack it instead: `pnpm install`, then `cd apps/cli && npm pack`, and install
-the `motionhub-oms-<version>.tgz` it writes.
+the `openmotionhq-oms-<version>.tgz` it writes.
 
 Start a new host session. Ask “Use OMS to make a 20-second portrait film from these screenshots. Hold the download address for the final two seconds.” The skill installs in the host's user skills directory and respects CLAUDE_CONFIG_DIR or CODEX_HOME. To upgrade, install the new version, move the previous host skills/oms folder aside, then rerun the install command.
 

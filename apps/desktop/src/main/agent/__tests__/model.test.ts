@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { askCatalogue, forgetCatalogue } from '../../models/catalogue';
-import { clearing, reasoningMark } from '@motionhub/harness';
+import { clearing, reasoningMark } from '@openmotionhq/harness';
 import { caller } from '../model';
 import { studioFetch } from '../../network';
 

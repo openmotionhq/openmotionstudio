@@ -12,7 +12,7 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import type { AgentChoice, AgentEvent, AgentModel, Approval, ApprovalAnswer } from '../../shared/api';
 import { moment, question, summary } from './loop';
-import { NO_TOKENS } from '@motionhub/harness';
+import { NO_TOKENS } from '@openmotionhq/harness';
 import { type Spent, addSpent, codexTokens } from '../usage';
 import { type Launch, type Opening, type OutsideSession, COMPACTED, agentEnv, planStatus, recovered, relayedServers, withHandoff } from './external';
 import { type Params, Refused, RpcChild, RpcError } from './rpc';

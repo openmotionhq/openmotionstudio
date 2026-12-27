@@ -7,7 +7,7 @@ import { BuiltInAdapter } from '../agent/builtin';
 import { CodexAdapter } from '../agent/codex';
 import { completionGuide } from '../agent/next-prompt';
 import { ProjectHistory } from '../history';
-import type { Message, MessageParam } from '@motionhub/harness';
+import type { Message, MessageParam } from '@openmotionhq/harness';
 import { createWorkspace } from '../workspace';
 import { projectAt } from '../project';
 import { askCatalogue, forgetCatalogue } from '../models/catalogue';

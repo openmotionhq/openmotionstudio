@@ -1,6 +1,6 @@
 # Model services
 
-> **Status:** Current · **Updated:** 2026-12-18
+> **Status:** Current · **Updated:** 2026-12-27
 
 How the built-in agent's model services are offered, connected and kept: the catalogue built on models.dev, the
 Models form, what reaches the disk, and the order the work landed in ([ADR 0031](../adr/0031-a-model-service-is-picked-from-a-catalogue-built-on-models-dev.md),
@@ -27,7 +27,7 @@ apps/desktop/src/main/models/
   marks/           each maker's mark
   catalogue.ts     the overlay read with what openmotion.studio answers: makers with their ways in, each with its
                    protocol, address and models
-motionhubdev/openmotionstudio-web: site/worker.js   GET /api/models?ways=a,b, read from https://models.dev/api.json
+openmotionhq/openmotionstudio-web: site/worker.js   GET /api/models?ways=a,b, read from https://models.dev/api.json
 ```
 
 `GET https://openmotion.studio/api/models?ways=<id>,…` (at most 64 models.dev provider ids) answers

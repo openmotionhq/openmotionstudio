@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentEvent, Approval, ApprovalAnswer } from '../../../shared/api';
-import { NO_TOKENS } from '@motionhub/harness';
+import { NO_TOKENS } from '@openmotionhq/harness';
 import { projectPath } from '../tools';
 import { AcpAdapter, AcpAgent, type AcpReading, agentCommand, agentFiles, choosingOf, listAcpModels, permissionFor, relayedTool, shownPath, showWaiting, studioTool, translateAcp } from '../acp';
 import type { Place } from '../codex';

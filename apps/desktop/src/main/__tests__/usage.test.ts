@@ -2,7 +2,7 @@ import { appendFile, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { chatTokens, messageTokens } from '@motionhub/harness';
+import { chatTokens, messageTokens } from '@openmotionhq/harness';
 import { type UsageLine, claudeResult, codexTokens, readUsage, recordUsage, totals, usageFile } from '../usage';
 
 vi.mock('electron', () => ({}));

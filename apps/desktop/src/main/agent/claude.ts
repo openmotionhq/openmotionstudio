@@ -20,7 +20,7 @@ import type { Place } from './codex';
 import { type Launch, type Opening, type OutsideSession, type TurnOutcome, AgentProblem, COMPACTED, claudeEnv, claudeSignedIn, planStatus, recovered, relayedServers, withHandoff } from './external';
 import { clonesRepository, protectedBesideScratch, REPOSITORY_GUIDANCE } from './shell';
 import { moment, question, summary } from './loop';
-import { NO_TOKENS, messageTokens } from '@motionhub/harness';
+import { NO_TOKENS, messageTokens } from '@openmotionhq/harness';
 import { type Spent, addSpent, claudeResult } from '../usage';
 import { PERMISSION_PATH } from './studio-mcp';
 import { STATE_DIR } from '../project';

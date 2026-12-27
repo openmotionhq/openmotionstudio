@@ -1,6 +1,6 @@
 # Skills distribution and the official catalog
 
-> **Status:** Current · **Updated:** 2026-12-20
+> **Status:** Current · **Updated:** 2026-12-27
 
 How do public packages reach Studio and external agents, and how do they differ from built-in actions?
 
@@ -10,7 +10,7 @@ The root [skills directory](../../skills/README.md), referenced by `skills.sh.js
 
 | Package | Studio ID | Entry | Additional requirements outside Studio |
 | --- | --- | --- | --- |
-| oms | film | Always active | Local filmmaking uses `@motionhub/oms` and FFmpeg |
+| oms | film | Always active | Local filmmaking uses `@openmotionhq/oms` and FFmpeg |
 | oms-video-breakdown | video-breakdown | `/video-breakdown` | Local FFmpeg, ffprobe and an agent that reads images |
 | oms-video-recreate | video-recreate | `/video-recreate` | The above plus the base oms skill and CLI |
 | oms-motion-extract | motion-extract | `/motion-extract` | As for breakdown, plus the MotionHub validator via npx |
@@ -26,7 +26,7 @@ The site lives in the separate openmotionstudio-web repository. Keep the origina
 1. In a clean checkout run `python3 scripts/skill-site/build.py` (Python 3.10+ and a current Node.js 22 with native TypeScript loading for the command registry). Open dist/site/skills/index.html for a bilingual preview. Pages provide offline instructions and complete ZIP downloads. The script checks scripts/skill-site/catalogue.json examples against the source directories.
 2. `/skills/index.json` exposes a schema and a skills array. Entries include id, name, title, summary, command, version, needs, optional companion, example, output, source, url, bytes and sha256. Only commands have cards. The website keeps the base ZIP in Quick start and redirects `/skills/oms/` there. Command routes are `/skills/video-breakdown/`, `/skills/video-recreate/` and `/skills/motion-extract/`.
 3. Details include example output, Studio command, requirements, original instructions, GitHub source and download digest. Copy supplies a prompt to install and use a skill; the browser executes nothing. A ZIP contains the entire package directory. Extract at the project root, then use e.g. `npx skills add ./oms-video-breakdown`. Recreation also needs oms. Compare digests with a trusted manifest.
-4. After merging to the default branch, check `npx skills add motionhubdev/openmotionstudio --list` and verify Codex and Claude Code separately in empty projects. From that commit, `python3 scripts/skill-site/build.py --published --out /tmp/oms-site` generates remote installation prompts. Sync /tmp/oms-site/skills into the site's site/skills, keeping older versioned ZIPs, and follow the site's release process. The default branch moves; use a digest-bearing ZIP to pin content.
+4. After merging to the default branch, check `npx skills add openmotionhq/openmotionstudio --list` and verify Codex and Claude Code separately in empty projects. From that commit, `python3 scripts/skill-site/build.py --published --out /tmp/oms-site` generates remote installation prompts. Sync /tmp/oms-site/skills into the site's site/skills, keeping older versioned ZIPs, and follow the site's release process. The default branch moves; use a digest-bearing ZIP to pin content.
 5. Publish static files and ZIPs before updating the index. Check Worker content types for /skills, details, ZIP and JSON, navigation in both languages and old /skill links. Cache digest-named ZIPs long term, HTML and index briefly. Roll back pages and index together.
 
 ## Shared skill articles

@@ -1,11 +1,11 @@
 // What each turn of an agent took, on one footing for every agent, and the project's log of it: one JSON line a turn
 // appended to .oms/usage.jsonl (ADR 0009), never rewritten, one for each voicing of the film (ADR 0012) and one for each
-// take a provider transcribed. Each agent counts its tokens its own way; the readers here and in `@motionhub/harness`
+// take a provider transcribed. Each agent counts its tokens its own way; the readers here and in `@openmotionhq/harness`
 // put them as the Messages API does, the input apart from what the prompt cache read or wrote.
 
 import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { NO_TOKENS, type Tokens, addTokens, count, messageTokens } from '@motionhub/harness';
+import { NO_TOKENS, type Tokens, addTokens, count, messageTokens } from '@openmotionhq/harness';
 import type { AgentKind, TurnUsage, UsageTotals } from '../shared/api';
 import { STATE_DIR } from './project';
 

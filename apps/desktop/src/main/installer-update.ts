@@ -97,7 +97,7 @@ export async function createUpdateDownloader() {
   return async (version: string): Promise<PreparedUpdate> => {
     client.setFeedURL({
       provider: 'generic',
-      url: `https://github.com/motionhubdev/openmotionstudio/releases/download/v${version}/`,
+      url: `https://github.com/openmotionhq/openmotionstudio/releases/download/v${version}/`,
       channel: mac ? `latest-${process.arch}` : 'latest',
     });
     const result = await client.checkForUpdates();

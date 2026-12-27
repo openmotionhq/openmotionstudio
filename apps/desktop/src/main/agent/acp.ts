@@ -12,7 +12,7 @@ import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import type Anthropic from '@anthropic-ai/sdk';
 import type { AgentManifest } from '../../../../../plugins/sdk/plugin';
 import type { AgentChoice, AgentEvent, AgentModel, Approval, ApprovalAnswer } from '../../shared/api';
-import { NO_TOKENS } from '@motionhub/harness';
+import { NO_TOKENS } from '@openmotionhq/harness';
 import type { Spent } from '../usage';
 import type { Place } from './codex';
 import { type AgentCaps, AgentProblem, COMPACTED, type Launch, type Opening, type OutsideSession, envOf, planStatus, recovered, relayedServers, trustedFolder, withHandoff } from './external';

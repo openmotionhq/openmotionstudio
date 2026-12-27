@@ -1,12 +1,12 @@
 {
-  "name": "@motionhub/harness",
+  "name": "@openmotionhq/harness",
   "version": "0.1.1",
   "description": "The rules an agent runs by, for a host to give storage, tools and a face: the turn, its model protocols and its context.",
   "license": "Apache-2.0",
   "author": "motionhub",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/motionhubdev/openmotionstudio.git",
+    "url": "git+https://github.com/openmotionhq/openmotionstudio.git",
     "directory": "packages/harness"
   },
   "type": "module",

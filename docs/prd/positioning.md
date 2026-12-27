@@ -1,6 +1,6 @@
 # Positioning
 
-> **Status:** Plan · **Updated:** 2026-12-11
+> **Status:** Plan · **Updated:** 2026-12-27
 
 What OpenMotionStudio is, who it is for, what it is instead of, what it will not do, and the smallest version worth shipping.
 
@@ -26,7 +26,7 @@ a render script together by hand, and who want to choose (and pay for) their own
 The same film is made in either, and opened in the other as it is:
 
 - **The Studio**, the desktop app, for a person who wants to watch, point and ask.
-- **`oms`** (`@motionhub/oms`, [ADR 0016](../adr/0016-terminal-agents-author-films-through-the-oms-command.md)), a
+- **`oms`** (`@openmotionhq/oms`, [ADR 0016](../adr/0016-terminal-agents-author-films-through-the-oms-command.md)), a
   command and a skill for Claude Code or Codex, for an agent in the person's terminal or on a server. It goes from a
   brief to a finished MP4 on its own, as Remotion's or HyperFrames' command line does: it writes the film, checks it,
   photographs it and renders it, with the Studio's own build, preview core and export, in a pinned headless Chrome and

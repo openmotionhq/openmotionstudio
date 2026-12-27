@@ -2,8 +2,8 @@
 // implements it with ipcRenderer on the channels below; the main process registers a
 // handler for each and validates whatever the renderer sends.
 
-import type { Plan as AgentPlan, PlanStep } from '@motionhub/harness/plan';
-import type { Tokens } from '@motionhub/harness/tokens';
+import type { Plan as AgentPlan, PlanStep } from '@openmotionhq/harness/plan';
+import type { Tokens } from '@openmotionhq/harness/tokens';
 
 export type { PlanStep };
 export interface Project {

@@ -5,7 +5,7 @@
 
 import { recordingNotes } from '../recording';
 import type Anthropic from '@anthropic-ai/sdk';
-import { type Plan, planOf, planTool } from '@motionhub/harness';
+import { type Plan, planOf, planTool } from '@openmotionhq/harness';
 import { lstatSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { lstat, mkdir, mkdtemp, rm, readFile, readdir, writeFile } from 'node:fs/promises';
