@@ -3,6 +3,14 @@
 Every key change to OpenMotionStudio, newest first, by date. What counts as key and the entry format are in
 `CLAUDE.md`, "The changelog".
 
+## 2026-12-27 — Build Mac installers on main and Studio releases
+
+- **What:** Build macOS ARM64 and x64 DMG/ZIP installers after pushes to main, Studio `v*` tags and draft-release dispatches on main. Restore signing, notarisation, packaged-tool checks and five-platform desktop release assembly. Mac jobs do not run typecheck/test suites and are absent from PRs and other branches.
+- **Why:** Keep Mac installers available without adding macOS to daily branch checks or oms publication gates.
+- **Breaking:** None. oms verification and npm publication remain Linux/Windows only.
+- **Upgrade:** Main CI artifacts and subsequent Studio release drafts include both Mac architectures again; existing releases are unchanged.
+- **Refs:** [Mac packaging policy](docs/adr/0073-macos-packages-are-built-on-main-and-studio-releases.md).
+
 ## 2026-12-27 — Run Studio and oms CI on Windows and Linux
 
 - **What:** Remove all macOS jobs from Studio build and oms verification matrices. npm publication requires Linux and Windows tarball verification; desktop release assembly expects Windows x64 and Linux x64/ARM64 artifacts.

@@ -117,3 +117,5 @@ Read [positioning](prd/positioning.md) first, then [the architecture](tech/archi
 - [0071 Project folders and provisional titles](adr/0071-project-folders-and-provisional-titles.md) — numbered local folders, a working label in Studio state, and a confirmed title in the film brief; replaces the naming part of 0015.
 
 - [0072 CI runs on Windows and Linux](adr/0072-ci-runs-on-windows-and-linux.md) — omit macOS from Studio and oms CI, including npm publication and installer assembly.
+
+- [0073 macOS packages are built on main and Studio releases](adr/0073-macos-packages-are-built-on-main-and-studio-releases.md) — Mac packaging and signing on main/release runs, no Mac jobs on PRs or other branches, and no macOS oms verification.

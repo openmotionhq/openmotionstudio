@@ -23,8 +23,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # macOS packages are built after main pushes and for Studio releases, never for PRs or other branches.
         # Package on the target CPU so esbuild and ffmpeg match Electron.
-        os: [windows-latest, ubuntu-latest, ubuntu-24.04-arm]
+        os: ${{ fromJSON(((github.event_name == 'push' && github.ref == 'refs/heads/main') || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.draft_release == true)) && '["windows-latest","ubuntu-latest","ubuntu-24.04-arm","macos-15","macos-15-intel"]' || '["windows-latest","ubuntu-latest","ubuntu-24.04-arm"]') }}
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -45,6 +46,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+        if: runner.os != 'macOS'
       # The built-in agent's shell sandboxes commands with the distribution's bubblewrap (ADR 0037): installed here so
       # its tests try the real sandbox. Ubuntu 24.04's AppArmor keeps an unprivileged bubblewrap from its namespaces.
       - name: Bubblewrap for the shell's sandbox tests
@@ -53,13 +55,34 @@ jobs:
           sudo apt-get install -y bubblewrap
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: pnpm test
+        if: runner.os != 'macOS'
       - name: Signing is configured whole, or not at all
         run: node apps/desktop/scripts/check-signing.mjs
         env:
+          CSC_LINK: ${{ runner.os == 'macOS' && secrets.CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.CSC_KEY_PASSWORD || '' }}
+          APPLE_ID: ${{ runner.os == 'macOS' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
           SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
           SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
       - name: Package
-        run: pnpm package
+        # An empty secret still arrives as an empty variable, and electron-builder reads an empty CSC_LINK as a path
+        # (the working directory: "not a file"), so each one that is empty is unset before packaging.
+        shell: bash
+        run: |
+          for name in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            [ -n "${!name}" ] || unset "$name"
+          done
+          pnpm package
+        env:
+          # macOS: sign only when a certificate is configured, notarise only when Apple credentials are.
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ runner.os == 'macOS' && secrets.CSC_LINK != '' }}
+          CSC_LINK: ${{ runner.os == 'macOS' && secrets.CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.CSC_KEY_PASSWORD || '' }}
+          APPLE_ID: ${{ runner.os == 'macOS' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
       # Windows, signed in two rounds: NSIS packs the program into the installer, so the program is signed first
       # (dist/win-unpacked, which `pnpm package` leaves beside the installer), the installer is built again around
       # the signed program, and then the installer itself is signed. The artifact configurations SignPath applies,
@@ -154,23 +177,42 @@ jobs:
           chrome=$(find "$tools_dir" -path "*/resources/chrome/*" \( -name chrome-headless-shell -o -name chrome-headless-shell.exe \) -type f -print -quit)
           if [[ -n "$chrome" ]]; then "$chrome" --no-sandbox --dump-dom 'data:text/html,<p>drawn</p>' | grep -q drawn; echo "$chrome draws"
           elif [[ "$RUNNER_ARCH" != ARM64 || "$RUNNER_OS" != Linux ]]; then echo "No Chrome in the package"; exit 1; fi
-      - name: Collect Linux update metadata
-        if: runner.os == 'Linux'
+      - name: Collect update metadata
         shell: bash
+        env:
+          # electron-builder skips signing in a pull request's build, so only a push or a release is notarised.
+          MAC_NOTARIZED: ${{ runner.os == 'macOS' && github.event_name != 'pull_request' && secrets.CSC_LINK != '' && secrets.APPLE_TEAM_ID != '' }}
         run: |
           cd apps/desktop/dist
-          if [[ "$RUNNER_ARCH" == X64 ]]; then
-            cp latest-linux.yml update-linux-x64.yml
-          else
-            cp latest-linux-arm64.yml update-linux-arm64.yml
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            if [[ "$RUNNER_ARCH" == X64 ]]; then
+              cp latest-linux.yml update-linux-x64.yml
+            else
+              cp latest-linux-arm64.yml update-linux-arm64.yml
+            fi
+          elif [[ "$MAC_NOTARIZED" == true ]]; then
+            if [[ "$RUNNER_ARCH" == ARM64 ]]; then arch=arm64; else arch=x64; fi
+            shopt -s failglob
+            zip=(OpenMotionStudio-*-mac-"$arch".zip)
+            extracted=$(mktemp -d)
+            trap 'rm -rf "$extracted"' EXIT
+            ditto -x -k "${zip[0]}" "$extracted"
+            bundle="$extracted/OpenMotionStudio.app"
+            codesign --verify --deep --strict -R '=anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists' "$bundle"
+            xcrun stapler validate "$bundle"
+            cp latest-mac.yml "update-mac-$arch.yml"
           fi
       - uses: actions/upload-artifact@v4
         with:
           name: installers-${{ runner.os }}-${{ runner.arch }}
           path: |
+            apps/desktop/dist/*.dmg
+            apps/desktop/dist/*.zip
             apps/desktop/dist/*.exe
             apps/desktop/dist/*.AppImage
             apps/desktop/dist/*.tar.gz
+            apps/desktop/dist/*.dmg.blockmap
+            apps/desktop/dist/*.zip.blockmap
             apps/desktop/dist/update-*.yml
           if-no-files-found: error
 
@@ -207,7 +249,7 @@ jobs:
           node apps/cli/scripts/test-installed.mjs "$(npm root -g)/@openmotionhq/oms"
 
   release:
-    if: github.event_name == 'workflow_dispatch' && inputs.draft_release
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.draft_release
     needs: build
     runs-on: ubuntu-latest
     permissions:

@@ -1,6 +1,6 @@
 # 72. CI runs on Windows and Linux
 
-> **Status:** Accepted · **Date:** 2026-12-27
+> **Status:** Amended by [0073](0073-macos-packages-are-built-on-main-and-studio-releases.md) · **Date:** 2026-12-27
 
 Which platforms must pass before Studio artifacts and the oms npm package are produced?
 

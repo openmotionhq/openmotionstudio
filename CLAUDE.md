@@ -64,7 +64,8 @@ pnpm package          # an installer for this platform into apps/desktop/dist/ (
 ```
 
 **The gate is `pnpm typecheck && pnpm test && pnpm build`**, and CI (`.github/workflows/build.yml`) runs it on
-Windows and Linux before packaging. macOS is excluded from CI; local macOS builds remain available. Run it before every push. Tests are Vitest and live beside the code in
+Windows and Linux before packaging. macOS packaging (without the typecheck/test suites) runs only after a push to main,
+a Studio `v*` tag, or a draft-release dispatch on main; PRs and other branches have no macOS jobs. Run it before every push. Tests are Vitest and live beside the code in
 `__tests__/`; a suite that needs the DOM opts in with `// @vitest-environment jsdom`.
 
 Signing is driven by CI secrets, and a build without them is unsigned: `CSC_LINK` and `CSC_KEY_PASSWORD` (the macOS

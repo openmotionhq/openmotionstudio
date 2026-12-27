@@ -8,13 +8,15 @@ require 'yaml'
 tag, output, *builds = ARGV
 version = tag.delete_prefix('v')
 abort 'Expected a stable release tag' unless tag.match?(/\Av\d+\.\d+\.\d+\z/)
-abort 'Expected three native build outputs' unless builds.size == 3
+abort 'Expected five native build outputs' unless builds.size == 5
 
 manifests = {
+  'update-mac-arm64.yml' => ['latest-arm64-mac.yml', 'mac-arm64.zip'],
+  'update-mac-x64.yml' => ['latest-x64-mac.yml', 'mac-x64.zip'],
   'update-linux-x64.yml' => ['latest-linux.yml', 'linux-x86_64.AppImage'],
   'update-linux-arm64.yml' => ['latest-linux-arm64.yml', 'linux-arm64.AppImage']
 }
-installer = /\AOpenMotionStudio-#{Regexp.escape(version)}-[\w-]+\.(?:exe|AppImage|tar\.gz)(?:\.blockmap)?\z/
+installer = /\AOpenMotionStudio-#{Regexp.escape(version)}-[\w-]+\.(?:dmg|zip|exe|AppImage|tar\.gz)(?:\.blockmap)?\z/
 installed_manifests = []
 
 builds.each do |build|
@@ -48,9 +50,11 @@ builds.each do |build|
 end
 
 abort 'Missing Linux update metadata' unless %w[update-linux-x64.yml update-linux-arm64.yml].all? { |name| installed_manifests.include?(name) }
+mac_count = installed_manifests.count { |name| name.start_with?('update-mac-') }
+abort 'Incomplete macOS update metadata' unless [0, 2].include?(mac_count)
 
 %w[
-  win-x64.exe
+  mac-arm64.dmg mac-arm64.zip mac-x64.dmg mac-x64.zip win-x64.exe
   linux-x86_64.AppImage linux-arm64.AppImage linux-x64.tar.gz linux-arm64.tar.gz
 ].each do |suffix|
   filename = "OpenMotionStudio-#{version}-#{suffix}"

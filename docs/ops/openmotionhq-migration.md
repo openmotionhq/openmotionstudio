@@ -103,8 +103,8 @@ update the CLI manifest and changelog in a reviewed commit, then push its new ta
 ## 6. Validate desktop delivery and retire old entry points
 
 - Choose a new desktop patch version, update its manifest/changelog, and publish through the existing `v*` release flow.
-  Validate both Windows SignPath signing rounds and Linux assets/update metadata. macOS is excluded from CI;
-  test and package it locally if distributing a macOS build.
+  Validate macOS signing/notarisation and both architectures' installers, both Windows SignPath signing rounds,
+  and Linux assets/update metadata. macOS packaging runs on main pushes and Studio release runs, without test suites.
 - With an installed pre-migration version, test update discovery and download through the old API and asset URLs,
   restart into the new version where automatic installation is supported, and verify existing projects still open.
   Windows currently uses the website download path; verify that path separately.
