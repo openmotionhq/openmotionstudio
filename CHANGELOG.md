@@ -3,6 +3,14 @@
 Every key change to OpenMotionStudio, newest first, by date. What counts as key and the entry format are in
 `CLAUDE.md`, "The changelog".
 
+## 2026-12-27 — Validate oms trusted publishing under OpenMotionHQ
+
+- **What:** Set oms to 0.5.2 for the first automated publication of `@openmotionhq/oms` through its new trusted publisher. The publication workflow verifies macOS on an Intel runner to avoid repeated ARM64 runner allocation cancellations.
+- **Why:** Verify the new npm scope's OIDC authorization after the manual 0.5.1 bootstrap publication.
+- **Breaking:** None.
+- **Upgrade:** Install `@openmotionhq/oms@0.5.2` after CI publishes it; the `oms` command and film format are unchanged.
+- **Refs:** [Publishing oms](docs/ops/publishing-oms.md), [Migration checklist](docs/ops/openmotionhq-migration.md).
+
 ## 2026-12-27 — Prepare oms 0.5.1 under OpenMotionHQ
 
 - **What:** Set the CLI version to 0.5.1 for the first publication of `@openmotionhq/oms`, verified from tag `oms-v0.5.1` on Linux, macOS and Windows.

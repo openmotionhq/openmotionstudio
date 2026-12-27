@@ -5,7 +5,9 @@
 How a version of `@openmotionhq/oms` reaches npm, and what a maintainer does for it.
 
 A tag `oms-v<version>` on main runs `.github/workflows/publish-oms.yml`: it packs the tarball, drives it installed on
-Linux, macOS and Windows, and publishes it on npm with `npm publish`. The decisions are
+Linux, macOS (Intel) and Windows, and publishes it on npm with `npm publish`.
+The CLI verification uses an Intel macOS runner because ARM64 runner allocation repeatedly cancelled runs;
+desktop Apple Silicon packaging remains in `build.yml`. The decisions are
 [ADR 0020](../adr/0020-oms-is-published-on-npm-from-a-tag.md) and
 [ADR 0045](../adr/0045-oms-is-published-without-a-staged-approval.md).
 
