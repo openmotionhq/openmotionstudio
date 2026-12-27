@@ -46,9 +46,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Verify the portable CLI on macOS without blocking publication on ARM64 runner capacity.
-        # Desktop Apple Silicon installers remain covered by build.yml.
-        os: [ubuntu-latest, macos-15-intel, windows-latest]
+        # Pin Apple Silicon macOS; Homebrew no longer supports Intel macOS.
+        os: [ubuntu-latest, macos-15, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       # Only for the test script and the fixtures it takes from the workspace (a Latin-only face): the tarball under test

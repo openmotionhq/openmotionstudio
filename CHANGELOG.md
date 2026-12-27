@@ -5,7 +5,7 @@ Every key change to OpenMotionStudio, newest first, by date. What counts as key 
 
 ## 2026-12-27 — Validate oms trusted publishing under OpenMotionHQ
 
-- **What:** Set oms to 0.5.2 for the first automated publication of `@openmotionhq/oms` through its new trusted publisher. The publication workflow verifies macOS on an Intel runner to avoid repeated ARM64 runner allocation cancellations.
+- **What:** Set oms to 0.5.2 for the first automated publication of `@openmotionhq/oms` through its new trusted publisher. The publication workflow verifies macOS on an Apple Silicon runner pinned to `macos-15`, avoiding unsupported Intel Homebrew installations.
 - **Why:** Verify the new npm scope's OIDC authorization after the manual 0.5.1 bootstrap publication.
 - **Breaking:** None.
 - **Upgrade:** Install `@openmotionhq/oms@0.5.2` after CI publishes it; the `oms` command and film format are unchanged.
