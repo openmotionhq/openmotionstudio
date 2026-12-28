@@ -3,6 +3,14 @@
 Every key change to OpenMotionStudio, newest first, by date. What counts as key and the entry format are in
 `CLAUDE.md`, "The changelog".
 
+## 2026-12-28 — Prepare OpenMotionStudio 0.5.3
+
+- **What:** Set Studio to 0.5.3 with the updated icon set, project status badges, browser activity indicators and preview drag fixes.
+- **Why:** Package the desktop changes since 0.5.2 independently of the CLI.
+- **Breaking:** None
+- **Upgrade:** Install the Studio 0.5.3 package. No project migration is needed.
+- **Refs:** `apps/desktop/package.json`
+
 ## 2026-12-28 — Unify Studio icons and separate project status
 
 - **What:** Films use a filmstrip, playbooks a scroll and motions a pair of dots. Project titles keep their filmstrip while a small badge shows background task status.
