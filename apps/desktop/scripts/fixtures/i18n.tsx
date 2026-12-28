@@ -534,10 +534,30 @@ const nav = async (label: string) => action(() => { const found = Array.from(doc
   await drag('.project-drop', 'drop');
   assert(!document.querySelector('.project-drop') && document.querySelector('.attachment-progress')?.textContent?.includes(clip.name), 'Show the file being prepared without blocking the window');
   await action(finishDrop);
-  assert(!document.querySelector('.attachment-progress') && document.activeElement === field && document.querySelector('.attachment-card')?.textContent?.includes('MP4'), 'Focus the composer with a ready file card');
+  assert(!document.querySelector('.attachment-progress') && document.activeElement === document.querySelector('.attachment-card input') &&
+    document.querySelector<HTMLInputElement>('.attachment-card input')?.placeholder === '这里需要怎样修改？', 'Focus the note for the uploaded file');
+  const fileNote = document.querySelector<HTMLInputElement>('.attachment-card input')!;
+  await action(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(fileNote, '作为片尾');
+    fileNote.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await action(() => fileNote.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true })));
+  assert(document.activeElement === fileNote, 'IME confirmation stays in the note');
+  await action(() => fileNote.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+  assert(document.activeElement === field && !field.value, 'Enter returns to the unchanged prompt');
   Object.assign(api, { addDroppedReferences: async () => added });
   await drag('.workspace', 'drop');
-  assert(document.querySelectorAll('.attachment-card').length === 1 && text().includes('文件已在本条消息中'), 'Do not attach duplicates');
+  assert(document.querySelectorAll('.attachment-card').length === 1 && document.querySelector('.attachment-card[data-highlighted]') !== null, 'Do not attach duplicates');
+  assert(document.activeElement === fileNote && fileNote.value === '作为片尾', 'Repeated uploads refocus the existing note');
+  const badge = document.querySelector('.attachment-card .reference-kind')!;
+  assert(badge.closest('li')!.getBoundingClientRect().height === 28, 'Keep the file reference on one line');
+  await action(() => badge.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 250)); });
+  const card = document.querySelector('.tray-preview');
+  assert(card?.textContent?.includes('MP4') && card.querySelector('video'), 'Show a video and its metadata on hover');
+  assert(card!.getBoundingClientRect().bottom < badge.getBoundingClientRect().top, 'Anchor the preview above the badge');
+  await action(() => badge.dispatchEvent(new MouseEvent('mouseout', { bubbles: true })));
+  assert(!document.querySelector('.tray-preview'), 'Dismiss the preview on mouse leave');
   await action(() => button('预览 intro.mp4').click());
   await action(() => button('移除引用 intro.mp4').click());
   assert(!document.querySelector('.attachment-card'), 'Remove should detach the file');

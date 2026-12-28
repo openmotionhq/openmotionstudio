@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Asset, ProjectMotion } from '../../../shared/api';
 import type { FilmInfo } from '../../../shared/preview';
-import { matchPicks, mentionAt, pickables, skillPicks, slashPicks } from '../reference-picker';
+import { insertReference, matchPicks, mentionAt, pickables, skillPicks, slashPicks } from '../reference-picker';
 import { BUILTIN_COMMANDS, BUILTIN_GROUPS } from '../../../shared/builtin-commands';
 import { commandAvailable, matchCommands, officialTask, resolveCommand } from '../../../shared/skill-commands';
 import { readReferences } from '../../../main/agent/references';
@@ -143,5 +143,22 @@ describe('the @ picker', () => {
     expect(picks).toEqual([{ group: 'Skills', skill: 'brand-acme', label: 'brand-acme', where: 'Acme rules' }]);
     expect(matchPicks(skillPicks(skills, []), 'explain').map((p) => p.label)).toEqual(['explainer']);
     expect(matchPicks(skillPicks(skills, []), 'acme rules').map((p) => p.label)).toEqual(['brand-acme']);
+  });
+});
+
+describe('insertReference', () => {
+  it('replaces only the query and leaves the caret before the remaining words', () => {
+    const result = insertReference('对 @遇 改为英文', { start: 2, query: '遇' }, '台词', '遇见新的可能');
+    expect(result.text).toBe('对 @[台词 · 遇见新的可能] 改为英文');
+    expect(result.text.slice(result.caret)).toBe('改为英文');
+    expect(mentionAt(result.text, result.caret - 1)).toBeNull();
+    expect(mentionAt(result.text, 5)).toBeNull();
+  });
+
+  it('keeps long names on one line and allows another mention', () => {
+    const { text, caret } = insertReference('@', { start: 0, query: '' }, 'line', 'one\ntwo ' + 'a'.repeat(40));
+    expect(text).toBe('@[line · one two ' + 'a'.repeat(23) + '…] ');
+    expect(caret).toBe(text.length);
+    expect(mentionAt(text + '@', caret + 1)?.start).toBe(caret);
   });
 });

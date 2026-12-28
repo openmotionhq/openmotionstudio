@@ -48,8 +48,8 @@ interface Props {
   usage: Map<string, AssetLocation[]>;
   attached: Set<string>;
   replaceKind?: Asset['kind'];
-  onReference(ref: Reference): void;
-  onReferences(refs: Reference[]): void;
+  onReference(ref: Reference, anchor: HTMLButtonElement): void;
+  onReferences(refs: Reference[], anchor: HTMLButtonElement): void;
   onBusy(value: boolean): void;
   onAssets(assets: Asset[]): void;
   onLocate(seconds: number): void;
@@ -194,9 +194,9 @@ export function AssetsPanel({ ref, disabled, revision, expanded = false, focusTa
     }
   };
   const open = (asset: Asset) => { mark([asset.path]); setPreview(true); };
-  const useAsset = (asset: Asset) => {
+  const useAsset = (asset: Asset, anchor: HTMLButtonElement) => {
     setPlaying(''); setPreview(false); setMenu(undefined);
-    onReference(assetReference(asset));
+    onReference(assetReference(asset), anchor);
   };
   const move = (asset: Asset, step: number, range = false) => {
     const next = shown[shown.indexOf(asset) + step];
@@ -230,7 +230,7 @@ export function AssetsPanel({ ref, disabled, revision, expanded = false, focusTa
   };
   const remove = (items: Asset[]) => { setMenu(undefined); setPlaying(''); setError(''); setTrash(items); };
   const referenceLabel = replaceKind ? t('Replace') : t('Quote in chat');
-  const useButton = (asset: Asset) => <button className="button primary" disabled={locked} onClick={() => useAsset(asset)}>
+  const useButton = (asset: Asset) => <button className="button primary" disabled={locked} onClick={e => useAsset(asset, e.currentTarget)}>
     {replaceKind ? <Replace size={14} /> : <AtSign size={14} />}{referenceLabel}
   </button>;
   const manage = (asset: Asset) => !protectedFile(asset) && !replaceKind && <>
@@ -334,7 +334,7 @@ export function AssetsPanel({ ref, disabled, revision, expanded = false, focusTa
               </button>}
               {multiple && <button className="icon-button asset-tick" aria-pressed={selectedCard} aria-label={t('Select {0}', { 0: asset.name })} onClick={event => choose(asset, true, event.shiftKey)}>{selectedCard && <Check size={13} />}</button>}
               <button type="button" className="icon-button asset-use" aria-label={replaceKind ? t('Replace with {0}', { 0: asset.name }) : t('Add {0} to the message', { 0: asset.name })}
-                data-tip={referenceLabel} disabled={locked} onClick={() => useAsset(asset)}>{replaceKind ? <Replace size={14} /> : <AtSign size={14} />}</button>
+                data-tip={referenceLabel} disabled={locked} onClick={e => useAsset(asset, e.currentTarget)}>{replaceKind ? <Replace size={14} /> : <AtSign size={14} />}</button>
             </li>;
           })}
         </ul>
@@ -344,13 +344,13 @@ export function AssetsPanel({ ref, disabled, revision, expanded = false, focusTa
     {multiple && selected.length > 1 && <div className="asset-batch">
       <strong>{t('{0} selected', { 0: selected.length })}</strong>
       <button className="quiet" onClick={() => mark(shown.map(item => item.path))}>{t('Select all')}</button>
-      <button className="button" disabled={locked} onClick={() => onReferences(selected.map(assetReference))}><AtSign size={14} />{referenceLabel}</button>
+      <button className="button" disabled={locked} onClick={e => onReferences(selected.map(assetReference), e.currentTarget)}><AtSign size={14} />{referenceLabel}</button>
       {!!removable.length && <button className="quiet asset-trash" disabled={locked} onClick={() => remove(removable)}><Trash2 size={14} />{t('Move unused to trash ({0})', { 0: removable.length })}</button>}
       <button className="icon-button" aria-label={t('Clear selection')} onClick={() => mark([])}><X size={15} /></button>
     </div>}
     {menu && createPortal(<div className="asset-menu" style={{ left: menu.x, top: menu.y }}>
       <button className="quiet" onClick={() => { setMenu(undefined); open(menu.asset); }}><Expand size={13} />{t('Preview')}</button>
-      <button className="quiet" disabled={locked} onClick={() => useAsset(menu.asset)}><AtSign size={13} />{referenceLabel}</button>
+      <button className="quiet" disabled={locked} onClick={e => useAsset(menu.asset, e.currentTarget)}><AtSign size={13} />{referenceLabel}</button>
       {manage(menu.asset)}
     </div>, document.body)}
     {preview && current && <Dialog label={current.name} onClose={() => { setPreview(false); setPlaying(''); }}>{detail}</Dialog>}

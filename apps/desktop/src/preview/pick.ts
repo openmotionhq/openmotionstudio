@@ -54,6 +54,17 @@ const STYLES = ['font-family', 'font-size', 'font-weight', 'color', 'background-
 /** Values not worth reporting, because they are what an element has unless told otherwise. */
 const DEFAULTS: Record<string, string> = { 'background-color': 'rgba(0, 0, 0, 0)', opacity: '1', transform: 'none' };
 
+function bounds(r: DOMRect, frame: DOMRect): Box {
+  const left = Math.max(0, Math.min(1, (r.left - frame.left) / frame.width));
+  const top = Math.max(0, Math.min(1, (r.top - frame.top) / frame.height));
+  return {
+    x: left,
+    y: top,
+    w: Math.max(0, Math.min(1, (r.right - frame.left) / frame.width) - left),
+    h: Math.max(0, Math.min(1, (r.bottom - frame.top) / frame.height) - top),
+  };
+}
+
 function describe(element: Element, frame: DOMRect): PickedElement & { box: Box } {
   const path: string[] = [];
   for (let e: Element | null = element; e && e !== document.body && path.length < 5; e = e.parentElement) path.unshift(name(e));
@@ -71,14 +82,7 @@ function describe(element: Element, frame: DOMRect): PickedElement & { box: Box 
       ([property, value]) => value && value !== DEFAULTS[property],
     ),
   );
-  const left = Math.max(0, Math.min(1, (r.left - frame.left) / frame.width));
-  const top = Math.max(0, Math.min(1, (r.top - frame.top) / frame.height));
-  const box = {
-    x: left,
-    y: top,
-    w: Math.max(0, Math.min(1, (r.right - frame.left) / frame.width) - left),
-    h: Math.max(0, Math.min(1, (r.bottom - frame.top) / frame.height) - top),
-  };
+  const box = bounds(r, frame);
   // In a film of scenes, the <Scene> and <Layer> it is drawn in (the runtime marks their boxes).
   const scene = element.closest('[data-scene]')?.getAttribute('data-scene');
   const layer = element.closest('[data-layer]')?.getAttribute('data-layer');
@@ -139,13 +143,22 @@ addEventListener('message', (event: MessageEvent<ToPreview>) => {
 });
 
 addEventListener('message', (event: MessageEvent<ToPreview>) => {
-  if (event.source !== parent || event.data?.type !== 'oms:pick') return;
+  if (event.source !== parent || (event.data?.type !== 'oms:pick' && event.data?.type !== 'oms:hover')) return;
   const frame = frameRect();
   const x = frame.left + event.data.x * frame.width;
   const y = frame.top + event.data.y * frame.height;
   const innermost = document
     .elementsFromPoint(x, y)
     .find((e) => e !== document.body && e !== document.documentElement && !e.hasAttribute('data-oms-mark') && visible(e));
+  // Hover is read-only. Never reset a tweak or change the target of a pending edit.
+  if (event.data.type === 'oms:hover') {
+    const target = innermost?.id === 'root' ? null : innermost;
+    parent.postMessage({
+      type: 'oms:hovered', request: event.data.request, tag: target?.localName ?? '',
+      box: target ? bounds(target.getBoundingClientRect(), frame) : null,
+    } satisfies FromPreview, '*');
+    return;
+  }
   // The innermost element and those around it, up to the film's own root, which a pick can step out through.
   const chain: Element[] = [];
   for (let e: Element | null = innermost ?? null; e && e !== document.body && e.id !== 'root'; e = e.parentElement)

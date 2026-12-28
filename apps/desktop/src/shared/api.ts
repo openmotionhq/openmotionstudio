@@ -684,6 +684,8 @@ export interface SentMark {
 
 /** A source-aware reference, attached separately from the creator's words. */
 export interface Reference {
+  /** The user's instruction for this object, independent of its identifying details. */
+  note?: string;
   kind: 'scene' | 'layer' | 'line' | 'asset' | 'motion' | 'issue' | 'code' | 'reference';
   label: string;
   scene?: string;

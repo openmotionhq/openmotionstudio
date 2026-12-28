@@ -145,7 +145,7 @@ export function MessageQueue({ queue, agent, canResume, working, heldSkills, onS
           const blocked = unavailable || item.staleFrame;
           const mode = !working ? 'send' : queue.canSteer && canAppendMessage(item, heldSkills) ? 'steer' : 'interrupt';
           const label = t(mode === 'send' ? 'Send now' : sendModes[mode]);
-          const attachments = [...refs.map(ref => ref.label), ...marks.map((mark, i) => `${i + 1}. ${mark.note || mark.t + 's'}`)].join(' · ');
+          const attachments = [...refs.map(ref => ref.note ? ref.label + ' — ' + ref.note : ref.label), ...marks.map((mark, i) => `${i + 1}. ${mark.note || mark.t + 's'}`)].join(' · ');
           if (edit?.id === id) return (
             <li key={id} data-queue-item={id} className="queue-edit">
               {edit.prefix && <span>{edit.prefix}</span>}

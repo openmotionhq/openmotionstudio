@@ -34,6 +34,7 @@ import { AgentChip } from './assistant';
 import { RetryNotice, useCatalogue } from './catalogue';
 import { fromView } from './model-service';
 import type { AgentKind, Agents, LibraryProject, ProjectTask, Providers, PlaybookEntry, SettingsTarget, WorkspaceSettings } from '../../shared/api';
+import { version as studioVersion } from '../../../package.json';
 import { Logo, Wordmark } from './logo';
 import { HelpPage } from './help';
 import { settingsSections, Settings, type SettingsSection, type SettingsNavigation, sectionOf } from './settings';
@@ -1237,6 +1238,7 @@ export function Home({ providers, workspace, tasks, busy, error, revision, setti
         <div className="home-brand">
           <Logo size={30} />
           <Wordmark />
+          <small className="home-version">v{studioVersion}</small>
         </div>
         <span className="spacer" />
         {/* The language and the look, one click each; Follow system stays in Settings. */}

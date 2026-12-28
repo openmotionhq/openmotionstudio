@@ -145,6 +145,7 @@ export type ToPreview =
   /** Whether the preview's sound is off. */
   | { type: 'oms:mute'; muted: boolean }
   /** The element drawn at a point, in fractions of the frame, or the one `depth` elements around it (studio/pick.js answers). */
+  | { type: 'oms:hover'; x: number; y: number; request: number }
   | { type: 'oms:pick'; x: number; y: number; depth?: number; request?: number }
   /** Tries a look (and, for an element of text alone, words) on the element last picked, replacing any tried before; none restores it. */
   | { type: 'oms:tweak'; styles: Partial<Record<Tweakable, string>>; text?: string }
@@ -160,6 +161,7 @@ export type FromPreview =
   | { type: 'oms:error'; message: string }
   /** Playing, what the film still loads (useAsset), by label: the frame drawn now is drawn without it. Empty once it has loaded. */
   | { type: 'oms:loading'; labels: string[] }
+  | { type: 'oms:hovered'; tag: string; box: Box | null; request: number }
   /** `levels` is how many elements, the innermost first, a pick at that point can step out through. */
   | { type: 'oms:picked'; element: PickedElement | null; box: Box | null; levels: number; request?: number; media?: string }
   /** oms's web player's frame, which loads nothing itself: asks its player for a clip the film carries beside it (clips/…). */

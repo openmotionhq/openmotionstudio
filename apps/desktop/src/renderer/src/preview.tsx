@@ -9,6 +9,9 @@ import {
   ChevronDown,
   ChevronsDown,
   ChevronsUp,
+  RotateCcw,
+  ArrowUp,
+  Plus,
   Crosshair,
   Loader,
   Maximize,
@@ -464,6 +467,7 @@ export function Stage({
   build,
   marks,
   lit,
+  onLocateMark,
   onMark,
   canApply,
   onAsk,
@@ -483,6 +487,7 @@ export function Stage({
   preview: WorkspaceRequest['preview'] | null;
   build: BuildResult | null;
   marks: Mark[];
+  onLocateMark(mark: Mark): void;
   /** The mark whose row in the composer is in hand, drawn lit at its moment. */
   lit: number | null;
   /** Adds a mark to the next message, and with `apply` sends that message at once. */
@@ -523,6 +528,8 @@ export function Stage({
   const [resolving, setResolving] = useState(false);
   /** What the person is trying on the picked element, shown at once on the picture. */
   const [look, setLook] = useState<Look>({});
+  const [expanded, setExpanded] = useState(true);
+  const [sizeInput, setSizeInput] = useState<string | null>(null);
   const ask = useRef<HTMLDivElement>(null);
   const askField = useRef<HTMLTextAreaElement>(null);
   const [askAt, setAskAt] = useState<{ left: number; top: number } | null>(null);
@@ -544,7 +551,10 @@ export function Stage({
   }, []);
 
   // A mark half made belongs to the build and the tool it was made with.
-  useEffect(() => setDraft(null), [build?.version, tool]);
+  useEffect(() => {
+    setDraft(null);
+    setDrag(null);
+  }, [build?.version, tool]);
   useEffect(() => {
     setChoice(null);
     setDropping(null);
@@ -588,13 +598,13 @@ export function Stage({
     const mark = anchor && place(anchor.box);
     if (!mark || !ask.current || !size) return setAskAt(null);
     setAskAt(askPlace(mark, ask.current.offsetWidth, ask.current.offsetHeight, size.width, size.height));
-  }, [draft, choice, size, box?.width]);
+  }, [draft, choice, size, box?.width, expanded]);
   // Only once it is placed, since a box still hidden cannot take the cursor.
   useEffect(() => {
-    if (!askAt) return;
+    if (!askAt || drag) return;
     if (choice) ask.current?.querySelector<HTMLButtonElement>('.primary')?.focus({ preventScroll: true });
     else askField.current?.focus();
-  }, [askAt, draft, choice]);
+  }, [!!askAt, draft, choice, !!drag]);
   // Esc lets the mark go wherever the cursor is; the workspace's own keys wait while the box is open.
   useEffect(() => {
     if (!draft && !choice) return;
@@ -616,6 +626,44 @@ export function Stage({
     return x >= 0 && x <= 1 && y >= 0 && y <= 1 ? { x, y } : null;
   }
 
+  const canHover = tool === 'pick' && !!film && !!box && !full && !hidden && !draft && !dropping && !choice && !resolving;
+  const [candidate, setCandidate] = useState<Extract<FromPreview, { type: 'oms:hovered' }> | null>(null);
+  const cursor = useRef<{ x: number; y: number } | null>(null);
+  const hoverFrame = useRef<number | null>(null);
+  const hoverRequest = useRef(0);
+  function clearHover() {
+    cursor.current = null;
+    hoverRequest.current++;
+    if (hoverFrame.current !== null) cancelAnimationFrame(hoverFrame.current);
+    hoverFrame.current = null;
+    setCandidate(null);
+  }
+  function inspectCursor() {
+    if (!cursor.current || hoverFrame.current !== null) return;
+    hoverFrame.current = requestAnimationFrame(() => {
+      hoverFrame.current = null;
+      if (cursor.current) player.tell({ type: 'oms:hover', ...cursor.current, request: ++hoverRequest.current });
+    });
+  }
+  useLayoutEffect(() => {
+    if (!canHover) return;
+    const receive = (event: MessageEvent<FromPreview>) => {
+      const hit = event.data;
+      if (event.source !== player.frame.current?.contentWindow || hit?.type !== 'oms:hovered' ||
+          hit.request !== hoverRequest.current || !cursor.current) return;
+      setCandidate(hit.box && hit.box.w > 0 && hit.box.h > 0 ? hit : null);
+    };
+    window.addEventListener('message', receive);
+    window.addEventListener('blur', clearHover);
+    return () => {
+      window.removeEventListener('message', receive);
+      window.removeEventListener('blur', clearHover);
+      clearHover();
+    };
+  }, [canHover, build?.version, size]);
+  // Animated elements can move under a stationary pointer.
+  useEffect(() => { if (canHover) inspectCursor(); }, [t, canHover]);
+
   /** Asks the page what is drawn at a point, `depth` steps out from the innermost element, and makes it the draft. */
   async function pickAt(at: number, x: number, y: number, depth: number) {
     const version = build?.version;
@@ -624,6 +672,8 @@ export function Stage({
     // Where nothing is drawn, the point itself is marked, as a small region.
     const fallback: Box = { x: Math.min(0.96, Math.max(0, x - 0.02)), y: Math.min(0.96, Math.max(0, y - 0.02)), w: 0.04, h: 0.04 };
     setLook({});
+    setSizeInput(null);
+    if (!depth) setExpanded(true);
     setDraft({
       t: at,
       box: message.box ?? fallback,
@@ -634,19 +684,27 @@ export function Stage({
 
   function down(event: PointerEvent) {
     const p = point(event);
-    if (!p || full) return;
+    if (!p || full || event.button !== 0) return;
     // A pick or a region marks the frame on screen: a film played on with the tool on stops where it is pointed at.
     if (tool && player.playing) player.tell({ type: 'oms:pause' });
     if (tool === 'pick') {
+      clearHover();
       setNote('');
       void pickAt(t, p.x, p.y, 0);
     } else if (tool === 'region') {
-      (event.target as Element).setPointerCapture(event.pointerId);
+      event.currentTarget.setPointerCapture(event.pointerId);
       setDrag({ x0: p.x, y0: p.y, x1: p.x, y1: p.y });
     }
   }
 
   function move(event: PointerEvent) {
+    if (canHover) {
+      if (event.buttons || (event.target as Element).closest('button')) return clearHover();
+      cursor.current = point(event);
+      if (!cursor.current) return clearHover();
+      inspectCursor();
+      return;
+    }
     if (!drag || !box || !stage.current) return;
     const r = stage.current.getBoundingClientRect();
     const clamp = (v: number) => Math.min(1, Math.max(0, v));
@@ -667,7 +725,8 @@ export function Stage({
     };
     setDrag(null);
     if (region.w > 0.01 && region.h > 0.01) {
-      setNote('');
+      // Redrawing changes the target of the same unsent note. Tiny drags keep the old draft.
+      if (!draft) setNote('');
       setDraft({ t, box: region, element: null });
     }
   }
@@ -751,7 +810,13 @@ export function Stage({
     setNote('');
   }
 
-  const set = (property: MarkChange['property'], value: string) => setLook((current) => ({ ...current, [property]: value }));
+  const set = (property: MarkChange['property'], value: string) => setLook(current => {
+    const original = draft?.element && lookOf(draft.element)[property];
+    const next = { ...current };
+    if (original === value || (original?.startsWith('rgb(') && hex(original) === value)) delete next[property];
+    else next[property] = value;
+    return next;
+  });
 
   function step(by: 1 | -1) {
     const picked = draft?.picked;
@@ -789,8 +854,10 @@ export function Stage({
         {film && box && (
           <div
             className={`marks${tool ? ` tool-${tool}` : ''}`}
-            onPointerDown={tool && !draft && !choice && !resolving ? down : undefined}
+            onPointerDown={tool && (!draft || tool === 'region') && !choice && !resolving ? down : undefined}
             onPointerMove={tool ? move : undefined}
+            onPointerLeave={canHover ? clearHover : undefined}
+            onPointerCancel={tool === 'region' ? () => setDrag(null) : canHover ? clearHover : undefined}
             onPointerUp={tool ? up : undefined}
           >
             {preview?.region && (
@@ -821,10 +888,26 @@ export function Stage({
               <span>{hoveredLayer.id}</span>
             </div>
           )}
+            {canHover && candidate?.box && (
+              <div className="pick-hover" style={place(candidate.box) ?? undefined} aria-hidden="true">
+                <span style={{
+                  top: candidate.box.y * box.height < 24 ? 2 : -23,
+                  left: Math.min(0, (1 - candidate.box.x) * box.width - 150),
+                }}>
+                  {candidate.tag} · {Math.round(candidate.box.w * film.width)} × {Math.round(candidate.box.h * film.height)}
+                </span>
+              </div>
+            )}
             {marks.map((mark, i) =>
               mark.end === undefined && Math.abs(mark.t - t) <= NEAR ? (
                 <div key={i} className={`mark${lit === i ? ' lit' : ''}`} style={place(mark.box) ?? undefined}>
-                  <span className="number">{i + 1}</span>
+                  <button
+                    type="button"
+                    className="number"
+                    aria-label={tr("Mark {0} at {1}", {0: i + 1, 1: timecode(mark.t)})}
+                    onPointerDown={event => event.stopPropagation()}
+                    onClick={() => onLocateMark(mark)}
+                  >{i + 1}</button>
                 </div>
               ) : null,
             )}
@@ -841,7 +924,7 @@ export function Stage({
                 }
               />
             )}
-            {draft && (
+            {draft && !drag && (
               <div className="mark drawing" style={place(draft.box) ?? undefined}>
                 <span className="number">{marks.length + 1}</span>
               </div>
@@ -866,104 +949,21 @@ export function Stage({
             </div>
           </div>
         )}
-        {draft && (
+        {draft && !drag && (
           <div
             ref={ask}
-            className="mark-ask" data-update-draft={true}
+            className="mark-ask pick-editor" data-update-draft={true}
             role="dialog"
             aria-label={tr("Mark {0}", {0: marks.length + 1})}
             style={askAt ?? { left: 0, top: 0, visibility: 'hidden' }}
             onPointerDown={(e) => e.stopPropagation()}
           >
-            <textarea
-              ref={askField}
-              value={note}
-              rows={2}
-              maxLength={MARK_NOTE}
-              aria-label={tr("What should change here")}
-              placeholder={tr("What should change here? (optional)")}
-              onChange={(e) => setNote(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') {
-                  e.stopPropagation();
-                  setDraft(null);
-                } else if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  add();
-                }
-              }}
-            />
-            <span className="found">
-              {draft.element ? `${elementName(draft.element)}${draft.element.layer ? ` · ${draft.element.layer}` : ''}` : tr("A region of the frame")} ·{' '}
-              {timecode(draft.t)}
-            </span>
-            {pickedPath && (
-              <div className="stage-asset-actions">
-                <button type="button" className="button" title={pickedPath} onClick={() => onViewAsset(pickedPath)}>{tr('View original')}</button>
-                <button type="button" className="button" disabled={full || disabled} onClick={() => {
-                  const text = [replacement(pickedPath), note.trim()].filter(Boolean).join('\n');
-                  onReplaceAsset(pickedPath, { t: draft.t, box: draft.box, element: draft.element, note: text.slice(0, MARK_NOTE), ...(changes.length ? { changes } : {}) });
-                  setDraft(null);
-                }}>{tr('Replace asset')}</button>
+            <div className="pick-heading">
+              <span className="number">{marks.length + 1}</span>
+              <div className="pick-identity">
+                <strong title={draft.element?.path}>{draft.element ? elementName(draft.element) : tr('A region of the frame')}</strong>
+                <small>{[draft.element?.layer, timecode(draft.t)].filter(Boolean).join(' · ')}</small>
               </div>
-            )}
-            {draft.element && (
-              // Tried on the picture at once; the agent makes them so in the film when they are applied.
-              <div className="mark-look">
-                {shown.text !== undefined && (
-                  <label className="wide">
-                    <span>{tr("Text")}</span>
-                    <input value={shown.text} maxLength={500} onChange={(e) => set('text', e.target.value)} />
-                  </label>
-                )}
-                {shown['font-size'] !== undefined && (
-                  <label>
-                    <span>{tr("Size")}</span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={2000}
-                      value={Math.round(parseFloat(shown['font-size']) || 0)}
-                      onChange={(e) => e.target.value && set('font-size', `${e.target.value}px`)}
-                    />
-                  </label>
-                )}
-                {shown['font-weight'] !== undefined && (
-                  <label>
-                    <span>{tr("Weight")}</span>
-                    <select value={shown['font-weight']} onChange={(e) => set('font-weight', e.target.value)}>
-                      {weightChoices(draft.element, shown['font-weight']).map((w) => (
-                        <option key={w} value={w}>
-                          {w}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                {shown.color !== undefined && (
-                  <label>
-                    <span>{tr("Color")}</span>
-                    <input type="color" value={shown.color.startsWith('#') ? shown.color : (hex(shown.color) ?? '#000000')} onChange={(e) => set('color', e.target.value)} />
-                  </label>
-                )}
-                {shown['background-color'] !== undefined && (
-                  <label>
-                    <span>{tr("Fill")}</span>
-                    <input
-                      type="color"
-                      value={shown['background-color'].startsWith('#') ? shown['background-color'] : (hex(shown['background-color']) ?? '#000000')}
-                      onChange={(e) => set('background-color', e.target.value)}
-                    />
-                  </label>
-                )}
-                <label className="wide">
-                  <span>{tr("Opacity")}</span>
-                  <input type="range" min={0} max={1} step={0.05} value={Number(shown.opacity ?? 1)} onChange={(e) => set('opacity', e.target.value)} />
-                  <output>{Math.round(Number(shown.opacity ?? 1) * 100)}%</output>
-                </label>
-              </div>
-            )}
-            <div className="ask-actions">
               {draft.picked && draft.picked.levels > 1 && (
                 <>
                   <button
@@ -988,30 +988,109 @@ export function Stage({
                   </button>
                 </>
               )}
-              <span className="spacer" />
-              <button type="button" className="button ghost" onClick={() => setDraft(null)}>
-                <Translated text="Cancel" />
+              <button type="button" className="icon-button" aria-label={tr('Cancel')} data-tip={tr('Cancel')} onClick={() => setDraft(null)}>
+                <X size={15} />
               </button>
-              {changes.length ? (
-                <>
-                  <button type="button" className="button" disabled={full} onClick={() => add()} data-tip={tr("Add it to the next message")}>
-                    {tr("Add to message")}
-                  </button>
-                  <button
-                    type="button"
-                    className="button primary"
-                    disabled={full || !canApply}
-                    onClick={() => add(true)}
-                    data-tip={tr("Ask the agent to make these changes in the film now")}
-                  >
-                    {tr("Apply")}
-                  </button>
-                </>
-              ) : (
-                <button type="button" className="button primary" disabled={full} onClick={() => add()}>
-                  {tr("Add mark")}
-                </button>
+            </div>
+            <div className="pick-body">
+              {pickedPath && (
+                <div className="stage-asset-actions">
+                  <button type="button" className="button" title={pickedPath} onClick={() => onViewAsset(pickedPath)}>{tr('View original')}</button>
+                  <button type="button" className="button" disabled={full || disabled} onClick={() => {
+                    const text = [replacement(pickedPath), note.trim()].filter(Boolean).join('\n');
+                    onReplaceAsset(pickedPath, { t: draft.t, box: draft.box, element: draft.element, note: text.slice(0, MARK_NOTE), ...(changes.length ? { changes } : {}) });
+                    setDraft(null);
+                  }}>{tr('Replace asset')}</button>
+                </div>
               )}
+              {draft.element && (
+                <section className="pick-settings">
+                  <div className="pick-summary">
+                    <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+                      <ChevronDown size={14} />{tr('Live preview')}
+                      {changes.length > 0 && <span>{tr('{0} changes', {0: changes.length})}</span>}
+                    </button>
+                    <button type="button" disabled={!changes.length} onClick={() => { setSizeInput(null); setLook({}); }} data-tip={tr('Reset preview changes')}>
+                      <RotateCcw size={12} />{tr('Reset')}
+                    </button>
+                  </div>
+                  {expanded && <div className="mark-look">
+                    {shown.text !== undefined && (
+                      <label className="pick-wide">
+                        <span>{tr('Text')}</span>
+                        <input value={shown.text} maxLength={500} onChange={e => set('text', e.target.value)} />
+                      </label>
+                    )}
+                    <div className="pick-properties">
+                      {shown['font-size'] !== undefined && (
+                        <label>
+                          <span>{tr('Font size')} · px</span>
+                          <input type="number" min={1} max={2000}
+                            value={sizeInput ?? parseFloat(shown['font-size'])}
+                            onChange={e => {
+                              setSizeInput(e.target.value);
+                              if (e.target.value && e.target.validity.valid) set('font-size', e.target.valueAsNumber + 'px');
+                            }}
+                            onBlur={() => setSizeInput(null)} />
+                        </label>
+                      )}
+                      {shown['font-weight'] !== undefined && (
+                        <label>
+                          <span>{tr('Weight')}</span>
+                          <select value={shown['font-weight']} onChange={e => set('font-weight', e.target.value)}>
+                            {weightChoices(draft.element, shown['font-weight']).map(w => <option key={w} value={w}>{w}</option>)}
+                          </select>
+                        </label>
+                      )}
+                      {(['color', 'background-color'] as const).map(property => {
+                        const value = shown[property];
+                        if (!value) return null;
+                        const colour = value.startsWith('#') ? value : hex(value) ?? '#000000';
+                        return <label key={property}>
+                          <span>{property === 'color' ? tr('Color') : tr('Fill')}</span>
+                          <span className="pick-colour">
+                            <i style={{ backgroundColor: colour }} />
+                            <span aria-hidden="true">{colour.toUpperCase()}</span>
+                            <input type="color" value={colour} onChange={e => set(property, e.target.value)} />
+                          </span>
+                        </label>;
+                      })}
+                    </div>
+                    <label className="pick-wide pick-opacity">
+                      <span>{tr('Opacity')}</span>
+                      <input type="range" min={0} max={1} step={0.01} value={Number(shown.opacity ?? 1)} onChange={e => set('opacity', e.target.value)} />
+                      <output>{Math.round(Number(shown.opacity ?? 1) * 100)}%</output>
+                    </label>
+                  </div>}
+                </section>
+              )}
+              <textarea
+                ref={askField}
+                value={note}
+                rows={2}
+                maxLength={MARK_NOTE}
+                aria-label={tr("What should change here")}
+                placeholder={tr("What should change here? (optional)")}
+                onChange={(e) => setNote(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.stopPropagation();
+                    setDraft(null);
+                  } else if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    add();
+                  }
+                }}
+              />
+            </div>
+            <div className="ask-actions pick-actions">
+              {draft.element && <button type="button" className="button" disabled={full || !canApply || (!changes.length && !note.trim())}
+                onClick={() => add(true)} data-tip={tr('Send this mark with the current message and all references')}>
+                <ArrowUp size={14} />{tr('Send now')}
+              </button>}
+              <button type="button" className="button primary" disabled={full} onClick={() => add()} data-tip={tr('Add it to the next message')}>
+                <Plus size={14} />{tr('Add mark')}
+              </button>
             </div>
           </div>
         )}

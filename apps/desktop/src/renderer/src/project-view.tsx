@@ -53,7 +53,7 @@ import {
   type FilmReview,
   type SceneStills,
 } from '../../shared/api';
-import { Assistant, type AssistantHandle } from './assistant';
+import { Assistant, sameReference, type TrayFeedback, type AssistantHandle } from './assistant';
 import { ProjectTitle } from './project-title';
 import { AssetsPanel, type AssetsPanelHandle, assetReference } from './assets-panel';
 import { CodeFiles, type CodeFocus, CodeView, ModelView } from './code-view';
@@ -69,6 +69,7 @@ import { HistoryPanel } from './history-panel';
 import { LIMITS, Splitter, useLayout } from './layout';
 import { MotionLibrary } from './motion-library';
 import { ReferencePane, shownReference } from './reference-view';
+import { ReferenceMarkPopover } from './tray-preview';
 import { Stage, silence, usePlayer } from './preview';
 import { editorShortcut, Fold, Timeline } from './timeline';
 import { reason } from './reason';
@@ -349,8 +350,6 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
   const [marks, setMarks] = useState<Mark[]>([]);
   /** The mark whose row in the composer is in hand, lit on the picture and the timeline. */
   const [lit, setLit] = useState<number | null>(null);
-  /** Asks the composer to put the cursor in a mark's note: its index, and a count that makes each ask new. */
-  const [noteRequest, setNoteRequest] = useState({ index: -1, n: 0 });
   const [side, setSide] = useState<'outline' | 'assets'>('outline');
 
   const [shortcuts, setShortcuts] = useState(false);
@@ -477,8 +476,14 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
   /** What was last selected in a panel, which goes with the next message unless it is put aside. */
   const [selection, setSelection] = useState<Reference | null>(null);
   const [refs, setRefs] = useState<Reference[]>([]);
+  const [pendingMarks, setPendingMarks] = useState<{ items: Reference[]; anchor: HTMLButtonElement; rect: DOMRect } | null>(null);
   const attached = useMemo(() => new Set(refs.flatMap(ref => ref.kind === 'asset' && ref.path ? [ref.path] : [])), [refs]);
-  const [focusRequest, setFocusRequest] = useState(0);
+  const [feedback, setFeedback] = useState<TrayFeedback | null>(null);
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = window.setTimeout(() => setFeedback(null), 1500);
+    return () => window.clearTimeout(timer);
+  }, [feedback]);
   /** What the person asked for on Home when they created this project, until the assistant sends it. */
   const [brief, setBrief] = useState<string | null>(null);
   /** The files that came with the brief, kept in the tray through the film's first builds until the brief goes. */
@@ -992,6 +997,7 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
     setReplacement(undefined);
     // A file attached to a later message survives the current turn's rebuild.
     setRefs(current => current.filter(ref => !ofPicture(ref)));
+    setPendingMarks(current => current?.items.some(ofPicture) ? null : current);
     setSelected(null);
     setSelection(null);
   }, [build?.version]);
@@ -999,21 +1005,36 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
   /** Selects a scene, a layer or a line in a panel: it is shown, and goes with the next message unless put aside. */
   function select(ref: Reference) {
     setSelected(ref);
-    setSelection(ref);
+    setSelection(refs.some(item => sameReference(item, ref)) ? null : ref);
+    setFeedback({ refs: [ref] });
     if (ref.time !== undefined) seek(ref.time);
+  }
+
+  const highlightedMark = feedback?.mark ? marks.indexOf(feedback.mark) : -1;
+  function locateMark(target: Mark) {
+    seek(target.t);
+    setLayout({ assistant: true });
+    setFeedback({ refs: [], mark: target });
   }
 
   function mark(next: Mark) {
     if (marks.length >= MAX_MARKS) return;
     setMarks([...marks, next]);
+    setFeedback({ refs: [], mark: next, focusNote: true });
     setLayout({ assistant: true });
-    // A stretch of time is said in the composer, which has room for it.
-    if (next.end !== undefined) setNoteRequest((r) => ({ index: marks.length, n: r.n + 1 }));
+  }
+  function annotate(items: Reference[], anchor: HTMLButtonElement) {
+    const existing = items.map(item => refs.find(ref => sameReference(ref, item)));
+    if (refs.length + existing.filter(ref => !ref).length > BRIEF_FILES) {
+      setToast({ text: 'A message carries up to eight references. Remove one to add another.', error: false });
+      return;
+    }
+    setPendingMarks({ items: items.map((item, i) => existing[i] ?? item), anchor, rect: anchor.getBoundingClientRect() });
   }
   function reference(ref: Reference) {
-    attach([ref]);
+    return attach([ref]);
   }
-  function attach(items: Reference[], position?: Mark) {
+  function attach(items: Reference[], position?: Mark, focusNote = true) {
     if (dropBlocked || !items.length) return false;
     if (!build?.ok && (position || items.some(ofPicture))) {
       setToast({ text: "Fix the current build before referencing the picture.", error: true });
@@ -1021,7 +1042,9 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
     }
     const next = [...refs];
     for (const item of items) {
-      if (!next.some(ref => item.kind === 'asset' ? ref.kind === 'asset' && item.path === ref.path : JSON.stringify(ref) === JSON.stringify(item))) next.push(item);
+      const index = next.findIndex(ref => sameReference(ref, item));
+      if (index < 0) next.push(item);
+      else if (item.note !== undefined) next[index] = { ...next[index]!, note: item.note };
     }
     if (next.length > BRIEF_FILES) {
       setToast({ text: "A message carries up to eight references. Remove one to add another.", error: false });
@@ -1042,7 +1065,8 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
     }
     setLayout({ assistant: true });
     setRefs(next);
-    setFocusRequest(n => n + 1);
+    setSelection(current => current && items.some(item => sameReference(item, current)) ? null : current);
+    setFeedback({ refs: items, mark: position, focusNote });
     return true;
   }
   async function dropOnPicture(input: Pick<Asset, 'path' | 'kind' | 'name'> | File[], position: Mark) {
@@ -1078,16 +1102,13 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
         ? [] : after.references.filter(file => file.id === id && !file.missing));
       if (!after.taken.length) return;
       setLayout({ assistant: true });
-      if (!fresh.length) {
-        setToast({ text: 'Already attached to this message.', error: false });
-        setFocusRequest(n => n + 1);
-        return;
-      }
+      const taken = after.references.filter(file => after.taken.includes(file.id) && !file.missing);
+      setFeedback({ refs: taken.map(referenceVideo), focusNote: true });
+      if (!fresh.length) return;
       if (fresh.length > BRIEF_FILES - refs.length) {
         setToast({ text: "A message carries up to eight references. Use @ to attach the remaining files later.", error: false });
       }
       setRefs(current => [...current, ...fresh.slice(0, BRIEF_FILES - current.length).map(referenceVideo)]);
-      setFocusRequest((n) => n + 1);
     } catch (e) {
       setToast({ text: reason(e), error: true });
     } finally {
@@ -1276,7 +1297,7 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
                 }, e => setToast({ text: reason(e), error: true }));
               }}
               version={build?.version ?? 0}
-              focusRequest={focusRequest}
+              feedback={feedback}
               brief={brief}
               onBriefTaken={() => {
                 setBrief(null);
@@ -1290,14 +1311,23 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
               }}
               title={project.title}
               fallbackTitle={project.provisionalTitle ?? project.name}
-              onReference={reference}
+              onReference={item => attach([item], undefined, false)}
               onPasteFiles={files => void addReferencesForMessage(() => window.studio.pathsOf(files).length
                 ? window.studio.addDroppedReferences(files) : window.studio.pasteReference(), files)}
               onAddReference={() => void addReferencesForMessage(() => window.studio.addReferences())}
-              onOpenPanel={panel => panel === 'motions' ? spaces.onOpen(panel) : openSide(panel)}
+              onOpenPanel={spaces.onOpen}
+              onNoteRef={(item, note) => {
+                // Pin an annotated outline selection before the user selects another object.
+                if (item === selection) {
+                  setSelection(null);
+                  setRefs(current => [...current, { ...item, note }]);
+                } else {
+                  setRefs(current => current.map(r => r === item ? { ...r, note } : r));
+                }
+              }}
               onRemoveRef={(i) => {
                 const gone = refs[i];
-                briefRefs.current = briefRefs.current.filter((ref) => ref !== gone);
+                briefRefs.current = briefRefs.current.filter(ref => !gone || !sameReference(ref, gone));
                 setRefs((items) => items.filter((_, n) => n !== i));
               }}
               onSettings={onSettings}
@@ -1308,7 +1338,7 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
               }}
               onNoteMark={(i, note) => setMarks((m) => m.map((mark, j) => (j === i ? { ...mark, note } : mark)))}
               onLight={setLit}
-              noteRequest={noteRequest}
+              onLocateMark={locateMark}
               selection={selection}
               onDropSelection={() => setSelection(null)}
               onDropAsset={reference}
@@ -1327,6 +1357,7 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
               }}
               onSeek={seek}
               onSelect={select}
+              stills={stills && stills.version === build?.version ? stills.scenes : null}
               film={player.film}
               onFresh={(keys) => setFresh(new Set(keys))}
               onUndone={() => setMarks([])}
@@ -1411,7 +1442,8 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
             player={player}
             build={build}
             marks={marks}
-            lit={lit}
+            lit={highlightedMark >= 0 ? highlightedMark : lit}
+            onLocateMark={locateMark}
             selected={selected}
             hovered={hovered}
             working={busy}
@@ -1507,9 +1539,10 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
                     attached={attached} usage={usage} onLocate={time => { closeCentre(); seek(time); if (compact) showTools(false); }}
                     replaceKind={replacement && (fileKind(replacement.path) === 'clip' ? 'clip' : 'image')}
                     onCancelReplace={() => setReplacement(undefined)}
-                    onReferences={items => attach(items)}
-                    onReference={ref => {
-                      if (attach([ref], replacement?.mark)) {
+                    onReferences={annotate}
+                    onReference={(ref, anchor) => {
+                      if (!replacement) return annotate([ref], anchor);
+                      if (attach([ref], replacement.mark)) {
                         setReplacement(undefined);
                         if (!expanded && compact) showTools(false);
                       }
@@ -1558,7 +1591,7 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
                   hovered={hovered}
                   onHover={setHovered}
                   onSelect={select}
-                  onReference={reference}
+                  onReference={(ref, anchor) => annotate([ref], anchor)}
                   onPlay={player.playRange}
                   onCode={(target) => {
                     setCode(was => ({ path: 'film.tsx', focus: { target, n: (was.focus?.n ?? 0) + 1 } }));
@@ -1585,7 +1618,8 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
                 selected={selected}
                 onSelect={select}
                 marks={marks}
-                lit={lit}
+                lit={highlightedMark >= 0 ? highlightedMark : lit}
+                onLocateMark={locateMark}
                 fresh={fresh}
                 issues={issues.filter((issue) => issue.time !== undefined)}
                 onIssue={(issue) => {
@@ -1661,6 +1695,22 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
         </div>
       )}
 
+      {pendingMarks && (
+        <ReferenceMarkPopover {...pendingMarks}
+          editing={pendingMarks.items.every(item => refs.includes(item))}
+          disabled={dropBlocked || (pendingMarks.items.some(ofPicture) && !build?.ok)}
+          onCancel={() => setPendingMarks(null)}
+          onConfirm={items => {
+            if (!attach(items, undefined, false)) return;
+            setPendingMarks(null);
+            if (!expanded && compact) showTools(false);
+            const target = items[0];
+            if (target && ofPicture(target)) {
+              setSelected(target);
+              if (target.time !== undefined) seek(target.time);
+            }
+          }} />
+      )}
       {dialog === 'history' && (
         <HistoryPanel busy={busy || importing || progress !== null} build={build}
           onRestored={restored} onClose={() => setDialog(null)} />

@@ -22,7 +22,7 @@
   box-shadow: var(--float-shadow);
   font-size: 12px;
 }
-.picture .mark-ask:has(.stage-asset-actions) {
+.picture .asset-choice {
   max-height: calc(100% - 16px);
   overflow-y: auto;
 }

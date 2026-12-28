@@ -2469,6 +2469,22 @@ input[type='radio'] {
   cursor: crosshair;
 }
 
+.pick-hover {
+  position: absolute;
+  pointer-events: none;
+  border: 1px solid var(--cobalt);
+  background: color-mix(in srgb, var(--cobalt) 10%, transparent);
+}
+.pick-hover span {
+  position: absolute;
+  padding: 3px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+  color: var(--on-cobalt);
+  background: var(--cobalt);
+  font: 11px/14px var(--font-mono);
+}
+
 .mark {
   position: absolute;
   border: 2px solid var(--cobalt);
@@ -2483,6 +2499,16 @@ input[type='radio'] {
   position: absolute;
   top: -10px;
   left: -10px;
+}
+
+.mark button.number {
+  pointer-events: auto;
+  cursor: pointer;
+  border: 0;
+  z-index: 1;
+}
+.mark button.number:is(:hover, :focus-visible) {
+  box-shadow: 0 0 0 2px var(--sheet);
 }
 
 .mark.lit {
@@ -2516,45 +2542,89 @@ input[type='radio'] {
   font: 12px/1.4 var(--font-ui);
 }
 
-.mark-ask .found {
-  font-size: 11px;
-  color: var(--muted);
+.mark-ask.pick-editor {
+  width: 332px;
+  max-height: calc(100% - 16px);
+  padding: 0;
+  gap: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-
-/* What can be tried on a picked element: shown at once on the picture, made so by the agent. */
+.pick-heading, .pick-summary, .pick-summary button, .pick-colour {
+  display: flex;
+  align-items: center;
+}
+.pick-heading {
+  padding: 9px 10px 9px 12px;
+  border-bottom: 1px solid var(--line);
+  gap: 3px;
+  flex: none;
+}
+.pick-heading .icon-button { width: 26px; height: 26px; flex: none; }
+.pick-heading .icon-button:last-child { margin-left: 4px; }
+.pick-identity {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  margin-inline: 5px;
+  font-size: 13px;
+}
+.pick-identity > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pick-identity small { color: var(--muted); font: 10px/14px var(--font-mono); }
+.pick-body {
+  overflow: auto;
+  min-height: 0;
+  display: grid;
+  grid-auto-rows: max-content;
+  gap: 10px;
+  padding: 10px 12px;
+}
+.pick-body textarea { width: 100%; }
+.pick-summary { justify-content: space-between; gap: 4px; }
+.pick-summary button {
+  gap: 4px;
+  padding: 0;
+  min-height: 22px;
+  border: 0;
+  background: none;
+  color: var(--text2);
+  font-size: 11px;
+}
+.pick-summary button:first-child { font-weight: 600; }
+.pick-summary button[aria-expanded=false] svg { transform: rotate(-90deg); }
+.pick-summary button:hover:not(:disabled), .pick-summary span { color: var(--cobalt); }
+.pick-summary span { margin-left: 3px; font-weight: 400; }
 .mark-look {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px 8px;
-  padding: 8px 0 2px;
-  border-top: 1px solid var(--line);
+  gap: 8px;
+  padding-top: 6px;
 }
-
-.mark-look label {
+.pick-properties {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pick-properties:empty { display: none; }
+.pick-properties label { flex: 1 0 86px; }
+.mark-look label {
+  display: grid;
+  align-content: end;
+  gap: 4px;
   min-width: 0;
   font-size: 11px;
   color: var(--muted);
 }
-
-.mark-look label.wide {
+.mark-look .pick-wide {
   grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) auto;
+  grid-template-columns: max-content minmax(0, 1fr);
   align-items: center;
   gap: 8px;
 }
-
-.mark-look input:not([type='range']),
-.mark-look select {
+.mark-look .pick-opacity { grid-template-columns: max-content minmax(0, 1fr) 36px; }
+.mark-look input:not([type='range'], [type='color']), .mark-look select, .pick-colour {
   width: 100%;
   min-width: 0;
-  height: 26px;
+  height: 28px;
   border: 1px solid var(--line);
   border-radius: var(--r-control);
   background: var(--bg);
@@ -2562,22 +2632,25 @@ input[type='radio'] {
   padding: 0 6px;
   font: 12px var(--font-ui);
 }
-
-.mark-look input[type='color'] {
-  padding: 2px;
+.pick-colour {
+  position: relative;
+  gap: 5px;
+  font: 10px var(--font-mono);
 }
-
-.mark-look input[type='range'] {
-  width: 100%;
-  accent-color: var(--cobalt);
+.pick-colour i { width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--line); }
+.pick-colour input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.pick-colour:focus-within { outline: 2px solid var(--cobalt); }
+.mark-look input[type='range'] { width: 100%; min-width: 0; accent-color: var(--cobalt); margin: 0; }
+.mark-look output { text-align: right; font: 11px var(--font-mono); color: var(--text); }
+.pick-editor .pick-actions {
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 9px 12px;
+  border-top: 1px solid var(--line);
 }
-
-.mark-look output {
-  min-width: 34px;
-  text-align: right;
-  font: 11px var(--font-mono);
-  color: var(--text);
-}
+.pick-actions .button { flex: 1; padding: 0 8px; gap: 5px; font-size: 12px; }
 
 .ask-actions {
   display: flex;
@@ -4024,15 +4097,14 @@ kbd {
   color: var(--text2);
 }
 
-/* On a Mac the window has no title bar: its buttons sit over the bar at the top of each page (the editor's top
-   bar, Home's header, Settings' header), which moves the window. */
+/* macOS window controls overlay only the Home header. Settings renders below it. */
 
-:root[data-platform='mac'] :is(.topbar, .home-header, .settings-header) {
-  padding-left: 84px;
+:root[data-platform='mac'] .home-header {
+  padding-left: 96px;
   -webkit-app-region: drag;
 }
 
-:root[data-platform='mac'] :is(.topbar, .home-header, .settings-header) :is(button, a, input, select) {
+:root[data-platform='mac'] .home-header :is(button, a, input, select) {
   -webkit-app-region: no-drag;
 }
 
@@ -4541,50 +4613,52 @@ kbd {
 .reference-cards {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
   list-style: none;
   margin: 0;
   padding: 10px 10px 0;
   border-top: 1px solid var(--line);
 }
-/* A reference one line, as a mark is: what it is, its name cut short (the whole on hover), when, and its remove. */
-.reference-cards > li {
+/* Object references and picture marks share one editable row. */
+:is(.reference-cards, .mark-tray) > li {
   display: flex;
   align-items: center;
-  min-height: 32px;
-  padding: 2px 2px 2px 4px;
+  gap: 4px;
+  min-height: 28px;
+  padding: 2px;
+  background: var(--bg);
   border-radius: var(--r-control);
 }
-.reference-cards > li:hover,
-.reference-cards > li:focus-within {
-  background: var(--s2);
-}
-.reference-locate {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  align-items: baseline;
-  gap: 6px;
-  background: none;
-  border: none;
-  padding: 2px;
-  text-align: left;
-}
-.reference-locate .eyebrow {
+:is(.reference-cards, .mark-tray) > li:is(:hover, :focus-within) { background: var(--s2); }
+.reference-cards > li > .icon-button,
+.mark-tray .mark-remove {
+  width: 24px;
+  height: 24px;
   flex: none;
 }
-.reference-locate strong {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  font-size: 12px;
-  font-weight: 500;
-  text-overflow: ellipsis;
+.tray { --reference-label-width: 62px; }
+.tray:lang(zh) { --reference-label-width: 49px; }
+.reference-kind {
+  display: inline-flex;
+  justify-content: center;
+  min-width: var(--reference-label-width);
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 3px 5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--cobalt) 9%, transparent);
+  color: var(--cobalt);
+  font-size: 11px;
+  line-height: 14px;
   white-space: nowrap;
 }
-.reference-locate small {
+.mark-time {
   flex: none;
-  font-size: 10px;
+  min-width: 44px;
+  font-size: 9px;
+  line-height: 12px;
+  white-space: nowrap;
   color: var(--muted);
 }
 .sent-ref {
@@ -5262,7 +5336,7 @@ kbd {
 }
 .project-drop strong { color: var(--text); font-size: 18px; font-weight: 600; }
 .project-drop span { color: var(--text2); font-size: 14px; }
-.attachment-progress, .attachment {
+.attachment-progress {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -5270,30 +5344,71 @@ kbd {
 }
 .attachment-progress { padding: 10px 14px; color: var(--cobalt); font-size: 12px; }
 .attachment-progress svg { flex: none; }
-.reference-cards > li.attachment-card {
-  flex: none;
-  padding: 4px 6px 4px 4px;
+.attachment-progress span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.mark-ask.reference-mark {
+  position: fixed;
+  z-index: 10000;
+  max-height: min(460px, calc(100vh - 16px));
+}
+.reference-mark .pick-body section { display: grid; gap: 4px; min-width: 0; }
+.reference-mark section strong { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.tray-preview {
+  position: static;
+  width: auto;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  pointer-events: auto;
+}
+.reference-mark .tray-preview strong { font-size: 13px; }
+.reference-mark .tray-preview > :is(img, video) { max-height: 108px; }
+.tray-preview {
+  position: fixed;
+  z-index: 10000;
+  pointer-events: none;
+  display: grid;
+  gap: 4px;
+  width: min(156px, calc(100vw - 16px));
+  max-height: min(300px, 48vh);
+  overflow: hidden;
+  padding: 6px;
   background: var(--sheet);
   border: 1px solid var(--line);
   border-radius: var(--r-button);
+  box-shadow: var(--float-shadow);
+  color: var(--text);
+  font: 12px/1.4 var(--font-ui);
+  overflow-wrap: anywhere;
 }
-.reference-cards > li.attachment-card:is(:hover, :focus-within) { border-color: var(--cobalt); }
-.attachment { flex: 1; padding: 2px; border: 0; color: var(--text); background: none; text-align: left; }
-.attachment-art {
-  display: grid;
-  place-items: center;
-  flex: 0 0 44px;
-  height: 36px;
+.tray-preview :is(strong, p, small) {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  background: var(--s2);
-  border-radius: var(--r-control);
-  color: var(--cobalt);
 }
-.attachment-art :is(img, video) { width: 44px; height: 36px; object-fit: cover; pointer-events: none; }
-.attachment > span:last-child { display: grid; gap: 2px; min-width: 0; }
-.attachment-progress span, .attachment strong, .attachment small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.attachment strong { font-size: 12px; font-weight: 500; }
-.attachment small { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tray-preview p { -webkit-line-clamp: 3; }
+.tray-preview small { color: var(--muted); font-size: 11px; }
+.tray-preview > :is(img, video), .tray-frame, .tray-specimen {
+  justify-self: center;
+  max-width: 100%;
+  max-height: 80px;
+  border-radius: var(--r-control);
+  background: var(--bg);
+}
+.tray-frame { position: relative; overflow: hidden; }
+.tray-frame img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.tray-frame span {
+  position: absolute;
+  border: 2px solid var(--cobalt);
+  box-shadow: 0 0 0 1px white, 0 0 0 300px rgb(0 0 0 / 25%);
+}
+.tray-interval { height: 5px; position: relative; border-radius: 4px; background: var(--s2); overflow: hidden; }
+.tray-interval span { position: absolute; height: 100%; min-width: 3px; background: var(--cobalt); }
+.tray-specimen { width: 100%; padding: 8px; text-align: center; font: 21px TraySpecimen, sans-serif; }
+
 
 /* Keep the file tree beside the viewer, even with the assistant open. */
 .workspace > .code-workspace {
@@ -5592,80 +5707,48 @@ kbd {
   padding: 10px 10px 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
   max-height: min(30vh, 240px);
   overflow-y: auto;
   flex-shrink: 0;
   border-top: 1px solid var(--line);
 }
 
-/* A mark one line: its number, when and what (the label narrow, the whole on hover), then what should change there
-   taking the rest of the line, and its remove shown with the row's hover or focus. */
-.mark-tray li {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 4px;
-  min-height: 32px;
-  padding: 2px 2px 2px 4px;
-  border-radius: var(--r-control);
-}
-
-.mark-tray li:hover,
-.mark-tray li:focus-within {
-  background: var(--s2);
-}
-
-.mark-locate {
+.reference-locate, .mark-locate, .mark-time {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-width: 0;
-  max-width: 156px;
-  padding: 2px;
+  min-height: 24px;
   border: 0;
   background: none;
-  text-align: left;
 }
-
-.mark-what {
-  display: flex;
+.reference-locate, .mark-locate { padding: 0 0 0 2px; }
+.mark-locate .reference-kind { gap: 6px; }
+.mark-locate b { font-variant-numeric: tabular-nums; }
+.mark-time {
   flex-direction: column;
-  min-width: 0;
-  line-height: 1.2;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+  margin-right: -4px;
 }
-
-.mark-what small {
-  color: var(--text);
-  font-size: 10.5px;
-  white-space: nowrap;
-}
-
-.mark-what strong {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 400;
+.mark-time:hover { color: var(--cobalt); }
+.tray-note {
+  flex: 1;
+  margin-left: -2px;
   text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.mark-tray input {
   min-width: 0;
-  height: 28px;
-  padding: 0 8px;
+  height: 24px;
+  padding: 0 3px;
   border: 1px solid transparent;
   border-radius: var(--r-control);
   background: transparent;
   color: var(--text);
   font: 12px var(--font-ui);
 }
+.tray-note:hover { border-color: var(--line); }
 
-.mark-tray input:hover {
-  border-color: var(--line);
-}
-
-.mark-tray input:focus {
+.tray-note:focus {
   border-color: var(--cobalt);
   outline: 2px solid var(--focus-halo);
   outline-offset: 0;
@@ -5673,24 +5756,12 @@ kbd {
 }
 
 /* An empty note asks for one: the field drawn until something is written. */
-.mark-tray input:placeholder-shown {
+.tray-note:placeholder-shown:not(:focus) {
   border-color: var(--line);
   background: var(--sheet);
 }
 
-.mark-tray .mark-remove {
-  opacity: 0;
-}
-
-.mark-tray li:hover .mark-remove,
-.mark-tray li:focus-within .mark-remove {
-  opacity: 1;
-}
-
-.reference-cards > li.selection {
-  border-style: dashed;
-  border-left-style: solid;
-}
+.reference-cards > li.selection { outline: 1px dashed var(--line); outline-offset: -1px; }
 
 /* The marks a sent message carried: the frame the model saw, its number, when and what was asked. */
 .sent-marks {
@@ -7584,6 +7655,17 @@ kbd {
   border-top: 0;
 }
 
+/* Keep the cue on the quoted rows, including repeat picks and batches. */
+.tray :is(.reference-cards, .mark-tray) > li[data-highlighted] {
+  background: color-mix(in srgb, var(--cobalt) 15%, var(--sheet));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cobalt) 55%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tray :is(.reference-cards, .mark-tray) > li:not([data-highlighted]) {
+    transition: background-color 220ms ease-out, box-shadow 220ms ease-out;
+  }
+}
+
 /* Send says how much goes with the message. */
 .composer .send.with-tray {
   width: auto;
@@ -8406,6 +8488,12 @@ input.select-trigger:disabled {
   align-items: center;
   gap: 10px;
   font-size: 18px;
+}
+
+.home-version {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
 }
 
 .wordmark {
@@ -9518,7 +9606,8 @@ input.select-trigger:disabled {
   .home-header {
     padding: 0 12px;
   }
-  .home-brand strong {
+  .home-brand strong,
+  .home-version {
     display: none;
   }
   .setup-steps {

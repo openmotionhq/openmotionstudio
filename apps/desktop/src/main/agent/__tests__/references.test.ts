@@ -51,3 +51,16 @@ it('finds where film.tsx writes a scene, a layer and a line', () => {
     { kind: 'asset', label: 'a.png', path: 'media/a.png' },
   ]);
 });
+
+it('keeps each instruction on its own reference across validation and prompt construction', () => {
+  const refs = readReferences([
+    { kind: 'scene', label: 'Intro', scene: 'intro', note: '  Use blue  ' },
+    { kind: 'asset', label: 'Intro', path: 'media/intro.png', note: 'Use as background' },
+  ]);
+  expect(JSON.parse(describeReferences(refs, 2).split('\n')[1]!).refs).toMatchObject([
+    { scene: 'intro', note: 'Use blue' }, { path: 'media/intro.png', note: 'Use as background' },
+  ]);
+  expect(() => readReferences([{ ...refs[0], note: 42 }])).toThrow();
+  expect(readReferences([{ ...refs[0], note: ' ' }])[0]).not.toHaveProperty('note');
+  expect(readReferences([{ ...refs[0], note: 'a'.repeat(500) }])[0]?.note).toHaveLength(300);
+});
