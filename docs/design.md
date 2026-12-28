@@ -1,6 +1,6 @@
 # Design
 
-> **Status:** Current · **Updated:** 2026-12-27
+> **Status:** Current · **Updated:** 2026-12-28
 
 The Studio's visual system: its identity, colour, type, shape, icons, the workspace's layout, and the rules components follow.
 
@@ -124,9 +124,10 @@ A top bar over a grid of panels (`project-view.tsx`):
   slides to the active mode (instantly with reduced motion). A primary click only switches. Middle-click closes a mode;
   right-click or hold for 500 ms on touch to close one, others or all. Sliding cancels the hold. Tools sits outside the switch with separate close buttons for
   open modes and a Close all action. Video editor always stays open and reports preview updates
-  and failures. **Tools** opens Asset library, Motions, Voice (for a film with lines or a voice), Browser, Code and
+  and failures. **Tools** opens Asset library, Motions, Browser, Code and
   Playbook (to draft one for an unlinked film). Linking a playbook pins it second after Video editor without switching
-  modes. Its tooltip names the playbook and version. Close actions leave both pinned tabs open. Each workspace replaces
+  modes. Its tooltip names the playbook and version. Lines, enabled captions, narration clips or a configured film voice
+  pin Voice after the linked playbook (otherwise after Video editor) without switching modes. Close actions leave all pinned tabs open. Each workspace replaces
   the area beside the assistant. Tool headers start with the same name as the active tab. Use the Video editor tab or Esc to return. When space runs out, the current and pinned tabs take priority; Tools lists overflow first.
 - **Agent activity** can surface a temporary tab without selecting it: browsing or recording with elapsed time,
   searching for or adding a motion, or generating narration with line progress. Visiting a tab keeps it open.
@@ -186,7 +187,7 @@ A top bar over a grid of panels (`project-view.tsx`):
   **Cancel** before importing. Replacement targets the selected element, not every use of the file. If the target is
   unknown, keep the position without guessing an element. No drop sends a message or edits the film on its own.
 - The assistant's width (280 to 560 px) and the right panel's (280 to 480 px) are dragged at their edges, and the
-  timeline's height (120 to 420 px) at its top: the handles sit in the gaps between the panels and take the arrow keys
+  timeline's height limit (120 to 420 px, stopping at the last lane) at its top: the handles sit in the gaps between the panels and take the arrow keys
   too. The stage takes the height the timeline leaves, and keeps 200 px in a short window, where the timeline gives way. The timeline folds to its head, and the
   stage then takes the rest; `layout.tsx` keeps the sizes in that window's session-local storage.
 - The timeline (`timeline.tsx`) is a head (its zoom, fit, follow and fold), a ruler, a Scenes lane for a film of scenes (each scene a block named by its title over a strip of its frames, as many
@@ -205,6 +206,11 @@ A top bar over a grid of panels (`project-view.tsx`):
   (`--bad` for an error, muted for a warning), and the moment under the pointer is an ink label on it
   with its scene. Ctrl and the wheel zoom about the pointer (1× to 32×); a playhead out of view is a chip at the edge
   it went past.
+- Delete or the context menu acts on a scene, layer or line in the timeline or outline, or a mark in the player or
+  timeline. The playhead and hover alone never select a deletion target. Confirm a scene or global layer first.
+  The last scene stays. Ctrl/Cmd+Z undoes a source deletion; adding Shift redoes it. Draft marks are not source edits.
+- Drag the middle of a time mark to move it, or either edge to trim it to at least three frames. A region flag can
+  move in time; a picked element stays on the frame it describes. A click still locates the mark.
 - Pick and Region mark the frame on screen: turning one on pauses the film, and so does pointing at the picture with
   one on while the film plays.
 - A mark being made is a dashed cobalt box with its number, and beside it a floating sheet that asks what should change

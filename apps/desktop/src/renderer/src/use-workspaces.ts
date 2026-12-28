@@ -14,6 +14,7 @@ export function useWorkspaces(available: Workspace[], locate: (request: Workspac
   const live = available.filter(id => activity[id]);
   const pending = requests.find(r => r.participation && available.includes(r.workspace))?.workspace ?? null;
   const fixed: Workspace[] = playbook ? ['edit', 'playbook'] : ['edit'];
+  if (available.includes('voice')) fixed.push('voice');
   const tabs = [...new Set([...fixed, ...pinned, ...live.filter(id => !hidden.includes(id)), ...requests.map(r => r.workspace), active])].filter(id => available.includes(id));
 
   function open(id: Workspace, target = requests.find(r => r.workspace === id)) {

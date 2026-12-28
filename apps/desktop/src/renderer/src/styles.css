@@ -2860,8 +2860,42 @@ input[type='radio'] {
   background: color-mix(in srgb, var(--cobalt) 34%, transparent);
 }
 
-.mark-range .number {
-  margin-left: -1px;
+.mark-range .number { margin-left: 4px; pointer-events: none; }
+.marks-lane :is(button.mark-range, .flag[data-movable]) {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.marks-lane button[data-dragging] { cursor: grabbing; z-index: 2; }
+.mark-range [data-grip] {
+  position: absolute;
+  inset-block: -3px;
+  width: 9px;
+  cursor: ew-resize;
+  display: grid;
+  place-items: center;
+}
+.mark-range [data-grip=start] { right: calc(100% - min(4px, 25%)); }
+.mark-range [data-grip=end] { left: calc(100% - min(4px, 25%)); }
+.mark-range:is(:hover, :focus-visible, [data-dragging]) [data-grip]::after {
+  content: '';
+  background: var(--cobalt);
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+}
+.mark-timing {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 6px;
+  border-radius: var(--r-button);
+  color: var(--sheet);
+  background: var(--text);
+  font: 11px var(--font-mono);
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .playhead {
@@ -4110,6 +4144,19 @@ kbd {
 }
 
 /* Quiet, recoverable work: history and source-aware navigation. */
+.film-edit-menu {
+  position: fixed;
+  z-index: 30;
+  width: 176px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--r-button);
+  box-shadow: var(--lift-shadow);
+  padding: 5px;
+}
+.film-edit-menu .button { width: 100%; justify-content: space-between; color: var(--bad); }
+.film-edit-menu kbd { color: var(--muted); font: 11px var(--font-mono); }
+.film-edit-confirm { overflow-wrap: anywhere; }
 .panel-intro {
   display: flex;
   flex-direction: column;

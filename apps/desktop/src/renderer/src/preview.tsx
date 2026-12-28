@@ -467,7 +467,7 @@ export function Stage({
   build,
   marks,
   lit,
-  onLocateMark,
+  editButton,
   onMark,
   canApply,
   onAsk,
@@ -487,7 +487,7 @@ export function Stage({
   preview: WorkspaceRequest['preview'] | null;
   build: BuildResult | null;
   marks: Mark[];
-  onLocateMark(mark: Mark): void;
+  editButton: import('./use-film-edits').EditButton;
   /** The mark whose row in the composer is in hand, drawn lit at its moment. */
   lit: number | null;
   /** Adds a mark to the next message, and with `apply` sends that message at once. */
@@ -904,9 +904,9 @@ export function Stage({
                   <button
                     type="button"
                     className="number"
+                    {...editButton(mark)}
                     aria-label={tr("Mark {0} at {1}", {0: i + 1, 1: timecode(mark.t)})}
                     onPointerDown={event => event.stopPropagation()}
-                    onClick={() => onLocateMark(mark)}
                   >{i + 1}</button>
                 </div>
               ) : null,

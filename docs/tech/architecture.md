@@ -1,6 +1,6 @@
 # Architecture
 
-> **Status:** Plan — steps 1 to 3 and 6 built, 7 under way; signing waits for its accounts · **Updated:** 2026-12-27
+> **Status:** Plan — steps 1 to 3 and 6 built, 7 under way; signing waits for its accounts · **Updated:** 2026-12-28
 
 The components of the Studio and what each owns, the film, the agent and its providers, what is expensive to change, and the order of work.
 
@@ -38,7 +38,7 @@ apps/desktop/
     dev-control.ts     a dev build's control server, for a script to drive the Studio as its UI does (ADR 0023); not in a release
     oms-file.ts        a project as one film file (.oms) and back: `oms pack`, Home's Import and a .oms the system opens (ADR 0019, 0056)
     statistics.ts      anonymous usage statistics, a fixed list of events sent to PostHog unless turned off (ADR 0025)
-    history.ts         local checkpoints of the agent's source writes in .oms/history/ (blobs named by digest and
+    history.ts         local checkpoints of source writes in .oms/history/ (blobs named by digest and
                        entries.json), and restoring one only when no file it touches was changed since (ADR 0007, 0036)
     playbooks.ts       playbooks (ADR 0047, 0048): built in, in ~/.oms/playbooks/, a new film from one, carrying its
                        lessons back, and a .omp packed and installed
@@ -803,8 +803,16 @@ preview and timeline with Outline and Assets. The project menu opens Version his
 then builds a read-only overlay for a dedicated sandboxed preview host. The current film and playbook example
 stay separate. Closing the dialog releases the temporary bundle. Checks and Export are adjacent
 buttons in the top bar, each opening its own dialog. Tools opens the asset library, Motions, Voice,
-Browser, Code or Playbook as available. Browser state, motion tool calls and narration progress feed activity tabs
-independently of the selected workspace. The panels, built and planned, each show a part of the project:
+Browser, Code or Playbook as available. Voice stays pinned for films with a script, captions, narration or a voice.
+Browser state, motion tool calls and narration progress feed activity tabs independently of the selected workspace.
+
+The timeline and outline send `editFilmElement` a build version and typed IDs, never a path, offset or replacement
+source. The main process resolves a static JSX element in `film.tsx` by syntax and scope, not the approximate
+`filmSpans` used for navigation. Ambiguous or generated targets and sources over 2 MiB go back to the person.
+The edit must bundle in memory first. `ProjectHistory.write` checks the watched entry bytes and records the change;
+if the live rebuild fails, the same check protects a subsequent external edit from rollback. Bundling does not run
+the film. Local undo and redo keep up to 20 steps per open project, work even after a preview runtime error, and
+do not rewind the agent conversation. The panels, built and planned, each show a part of the project:
 
 | Panel | What it does | Writes |
 | --- | --- | --- |
@@ -815,7 +823,7 @@ independently of the selected workspace. The panels, built and planned, each sho
 | **Motion** | A view across the workspace: the project's motions as poster cards, each marked used when the film's code names it (`projectSource`); one opened shows its colours, its components with their previews and its MOTION.md (`motionDetail`); the whole catalogue from the start, narrowed by words and tags, a reel played on a poster pointed at; Apply to the video takes a motion and asks the agent to restyle the film with it; a hub motion the film does not use is removed with its line in the lock (`removeMotion`) (built) | Through `useMotion`, `removeMotion` and the agent |
 | **Browser** | A view across the workspace: back, forward, reload, the address the person may type, and while the agent drives it, The agent is browsing, or Recording with Stop the take; the page itself is the main process's view over the pane's box, put away under a dialog or menu, and the take's own frames shown while it records ([built-in browser](built-in-browser.md)) (built) | Through `browse` and the agent |
 | **Code** | The project's files as a tree (`projectFiles`, without dot folders or node_modules, then the managed `.oms/jobs/` walked last and folded away unless every file is asked for), each recognised as Blender source, Blender script, 3D model or clip (`fileKind` in `shared/api.ts`), a code file read-only beside the tree with its syntax coloured by sugar-high (`readProjectFile`: text up to 1 MB, inside the project, through no symbolic link), opened in the person's own program (`openProjectFile`, refusing with why when no program opens it, and on Windows refusing a file the opener would run rather than open, `runsWhenOpened`) or shown in its folder (`showProjectFile`, `shell.showItemInFolder`); a model or a clip goes with the message as an `asset` reference naming its project path, which `readReferences` refuses outside the project; the outline's rows show the lines of film.tsx that write them (`filmSpans`, now in `shared/spans.ts`), and lines selected go with the message as a `code` reference (built) | Nothing: lines picked go to the agent |
-| **Timeline** | Read-only: a ruler to seek on (the moment under the pointer named with its scene), the film's scenes, each with a strip of its frames (a scene clicked seeks to its start), the marks (a drag along their lane marks a stretch), the check's issues at their moments (clicked, to the assistant) and the playhead; zoom about the pointer, a view that follows the playhead while it plays, and a chip that brings back a playhead out of view (built) | Nothing |
+| **Timeline** | A ruler to seek on, scenes with frame strips, lines, layers, marks, check issues and the playhead; zoom about the pointer, follow playback and bring an offscreen playhead back into view. | Delete a scene, layer or line through `editFilmElement`, as in Outline. Marks belong to the draft. |
 | **Export** | Queue, progress, open the file | Nothing |
 | **Settings** | Pages in Home, reached from its sidebar or by a request from an editor: General (theme, language, launch at login), providers and keys in two panes, with a connection test (`testProvider`: one call as the form stands, asking for a tool call, with the typed key or the stored one; the reply carries no key), and the person's own coding agents with where each stands and the one action that fixes it (built); permissions are planned | App settings |
 
@@ -864,7 +872,7 @@ Each step is a vertical slice that runs end to end before the next begins.
    models, which needs their keys and a local model.
 4. **Remotion** and 5. **HyperFrames**: built as adapters behind an engine contract, driven end to end, then removed
    with the contract ([ADR 0005](../adr/0005-the-studio-has-one-engine-its-own.md)). The git history keeps them.
-6. **Pointing**: marks, the pick bridge, the read-only timeline. *Marks built*, and driven in the app: an element picked
+6. **Pointing**: marks, the pick bridge, the timeline. *Marks built*, and driven in the app: an element picked
    and a region dragged out, sent with a message, the agent given both described and each frame outlined. *Timeline
    built*: a ruler, the film's scenes, the marks and the playhead.
 

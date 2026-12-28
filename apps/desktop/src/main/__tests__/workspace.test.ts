@@ -8,6 +8,7 @@ import { defaultPreferences } from '../../shared/export-presets';
 import * as review from '../film/review';
 import * as capture from '../film/capture';
 import * as chrome from '../film/chrome';
+import { watchFilm } from '../film/film';
 import { answerNextSave, createWorkspace, renamedExport } from '../workspace';
 import { CodexAdapter } from '../agent/codex';
 import * as harness from '../agent/external';
@@ -33,7 +34,7 @@ vi.mock('electron', () => ({
 vi.mock('../film/film', async (original) => ({
   ...await original<typeof import('../film/film')>(),
   watchFilm: vi.fn(async (dir, onBuild) => {
-    const watcher = { dir, dispose: vi.fn(), rebuild: vi.fn() };
+    const watcher = { dir, dispose: vi.fn(), rebuild: vi.fn(), onBuild };
     mocks.watchers.push(watcher);
     onBuild({ ok: true, version: 1, errors: [] });
     return watcher;
@@ -121,6 +122,70 @@ it('keeps projects, build events and cleanup with the window that opened them', 
   expect(mocks.watchers.find((w) => w.dir === a).dispose).toHaveBeenCalledOnce();
   expect(mocks.watchers.find((w) => w.dir === b).dispose).not.toHaveBeenCalled();
   expect(second.state.previewSource()).toBe(b);
+});
+
+const editable = `import { Film, Scene, Layer, Line } from '@motionhub/runtime';
+export default function Main() { return <Film>
+  <Scene id="a" duration={3}><Layer id="title"/><Line id="hello">Hello</Line></Scene>
+  <Scene id="b" duration={3}/>
+</Film>; }`;
+
+it('publishes deletes, undo and redo from the watched source and discards redo on a new edit', async () => {
+  const { state, window } = workspace();
+  const file = join(a, 'film.tsx');
+  await writeFile(file, editable);
+  const actual = await vi.importActual<typeof import('../film/film')>('../film/film');
+  vi.mocked(watchFilm).mockImplementationOnce(actual.watchFilm);
+  await state.open(projectAt(a));
+  const version = () => window.webContents.send.mock.calls.findLast(([channel]) => channel === EVENTS.build)?.[1].version;
+  await vi.waitFor(() => expect(version()).toBe(1));
+  const edit = (action: unknown) => call(state, CHANNELS.editFilmElement, version(), action);
+  const layer = { kind: 'layer', scene: 'a', layer: 'title' };
+  await expect(edit({ kind: 'layer', layer: 'title' })).resolves.toBe('unsupported');
+  await expect(edit({ kind: 'line', scene: 'a' })).rejects.toThrow('Choose a scene');
+  await expect(edit('undo')).resolves.toBe('empty');
+  const deleting = edit(layer);
+  await expect(edit(layer)).rejects.toThrow('Wait for the current task');
+  await expect(deleting).resolves.toBe('done');
+  expect(version()).toBeGreaterThan(1);
+  await expect(call(state, CHANNELS.editFilmElement, 1, layer)).rejects.toThrow('film changed');
+  const withoutLayer = editable.replace('<Layer id="title"/>', '');
+  expect(await readFile(file, 'utf8')).toBe(withoutLayer);
+  await expect(edit({ kind: 'line', scene: 'a', line: 'hello' })).resolves.toBe('done');
+  expect(await readFile(file, 'utf8')).not.toContain('Hello');
+  await expect(edit('undo')).resolves.toBe('done');
+  expect(await readFile(file, 'utf8')).toBe(withoutLayer);
+  await expect(edit('undo')).resolves.toBe('done');
+  expect(await readFile(file, 'utf8')).toBe(editable);
+  await expect(edit('redo')).resolves.toBe('done');
+  expect(await readFile(file, 'utf8')).toBe(withoutLayer);
+  await expect(edit({ kind: 'scene', scene: 'b' })).resolves.toBe('done');
+  await expect(edit('redo')).resolves.toBe('empty');
+  await expect(edit({ kind: 'scene', scene: 'a' })).resolves.toBe('unsupported');
+});
+
+it('never overwrites an external edit and rolls back a failed live rebuild', async () => {
+  const { state } = workspace();
+  const file = join(a, 'film.tsx');
+  await state.open(projectAt(a));
+  const watcher = mocks.watchers[0];
+  watcher.onBuild({ ok: true, version: 2, errors: [] }, ['film.tsx'], Buffer.from(editable));
+  const edit = () => call(state, CHANNELS.editFilmElement, 2, { kind: 'scene', scene: 'a' });
+  await writeFile(file, 'external');
+  await expect(edit()).rejects.toThrow('changed');
+  expect(await readFile(file, 'utf8')).toBe('external');
+  const missing = `import './missing';\n${editable}`;
+  await writeFile(file, missing);
+  watcher.onBuild({ ok: true, version: 2, errors: [] }, ['film.tsx'], Buffer.from(missing));
+  await expect(edit()).rejects.toThrow('could not be built');
+  expect(await readFile(file, 'utf8')).toBe(missing);
+  expect(watcher.rebuild).not.toHaveBeenCalled();
+  await writeFile(file, editable);
+  watcher.onBuild({ ok: true, version: 2, errors: [] }, ['film.tsx'], Buffer.from(editable));
+  watcher.rebuild.mockRejectedValueOnce(new Error('Dependency disappeared'));
+  await expect(edit()).rejects.toThrow('could not be built');
+  expect(await readFile(file, 'utf8')).toBe(editable);
+  expect(await call(state, CHANNELS.history)).toEqual([]);
 });
 
 it('rejects unknown paths and unrelated library films without replacing the editor preview', async () => {

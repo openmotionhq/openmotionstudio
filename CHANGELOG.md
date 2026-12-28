@@ -3,6 +3,30 @@
 Every key change to OpenMotionStudio, newest first, by date. What counts as key and the entry format are in
 `CLAUDE.md`, "The changelog".
 
+## 2026-12-28 — Move and trim timeline marks
+
+- **What:** Drag a time range to move it or adjust either edge. Region flags can move; picked elements stay with their original frame.
+- **Why:** A draft annotation can be retimed without recreating its note.
+- **Breaking:** None
+- **Upgrade:** Nothing
+- **Refs:** `docs/design.md`
+
+## 2026-12-28 — Delete elements from the timeline and outline
+
+- **What:** Delete a scene, layer or script line from the timeline or outline, with undo and redo. Remove a draft mark and its note from the player or timeline.
+- **Why:** A simple removal no longer needs an agent turn. For generated elements the Studio offers to ask the assistant instead of guessing which source to delete.
+- **Breaking:** None
+- **Upgrade:** Nothing
+- **Refs:** `docs/tech/creator-workflow.md`, `docs/design.md`
+
+## 2026-12-28 — Pin Voice for narrated films
+
+- **What:** Voice stays in the workspace bar when a film has lines, captions, narration clips or a selected voice.
+- **Why:** People can reach narration directly without opening Tools or leaving their current workspace automatically.
+- **Breaking:** None
+- **Upgrade:** Nothing
+- **Refs:** `docs/design.md`
+
 ## 2026-12-28 — Keep the message caret visible at the start of a line
 
 - **What:** The message field keeps its rounded outer frame without clipping the caret at the left edge.

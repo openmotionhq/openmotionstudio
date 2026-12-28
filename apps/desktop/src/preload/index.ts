@@ -90,6 +90,7 @@ const api: StudioApi = {
   previewHistory: id => ipcRenderer.invoke(CHANNELS.previewHistory, id),
   closeHistoryPreview: () => ipcRenderer.invoke(CHANNELS.closeHistoryPreview),
   restoreCheckpoint: (id) => ipcRenderer.invoke(CHANNELS.restoreCheckpoint, id),
+  editFilmElement: (version, action) => ipcRenderer.invoke(CHANNELS.editFilmElement, version, action),
   agents: (fresh) => ipcRenderer.invoke(CHANNELS.agents, fresh === true),
   useAgent: (kind) => ipcRenderer.invoke(CHANNELS.useAgent, kind),
   grokUsage: () => ipcRenderer.invoke(CHANNELS.grokUsage),

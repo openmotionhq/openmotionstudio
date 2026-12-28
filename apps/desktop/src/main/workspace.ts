@@ -79,6 +79,7 @@ import { coverJpeg, exportFrames, keepCover, renderStages, sceneStills, type Sta
 import { describePath, drawPath, openChromeStage, studioChrome } from './film/chrome';
 import { studioStage } from './film/stage';
 import { type HistoricalSource, studioScripts } from './film/preview';
+import { ElementEdits } from './film/element-edits';
 import ffmpegStatic from 'ffmpeg-static';
 import { filePeaks, soundPeaks } from './film/mix';
 import { voiceFilm, type VoiceRequest } from './narration';
@@ -358,7 +359,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
   const taskKinds = new Map<string, ProjectTask['kind']>([
     [CHANNELS.sendMessage, 'agent'], [CHANNELS.compactConversation, 'agent'],
     [CHANNELS.exportFilm, 'export'], [CHANNELS.exportFilmFile, 'export'], [CHANNELS.exportRemotion, 'export'],
-    [CHANNELS.voiceFilm, 'voice'], [CHANNELS.fillLines, 'voice'],
+    [CHANNELS.voiceFilm, 'voice'], [CHANNELS.fillLines, 'voice'], [CHANNELS.editFilmElement, 'work'],
     [CHANNELS.importAssets, 'work'], [CHANNELS.pasteReference, 'work'], [CHANNELS.addReferences, 'work'],
     [CHANNELS.addDroppedReferences, 'work'], [CHANNELS.useMotion, 'work'], [CHANNELS.undoTurn, 'work'], [CHANNELS.restoreCheckpoint, 'work'],
   ]);
@@ -422,7 +423,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
   }
   const handle = (channel: string, listener: Handler) => handlers.set(channel, (event, ...args) => {
     if (disposing) throw new Error('The window was closed.');
-    if ((dispatching || switchingAgent || inFlight) && (channel === CHANNELS.sendMessage || channel === CHANNELS.compactConversation ||
+    if ((dispatching || switchingAgent || inFlight) && (channel === CHANNELS.sendMessage || channel === CHANNELS.compactConversation || channel === CHANNELS.editFilmElement ||
       channel === CHANNELS.useAgent || channel === CHANNELS.resetConversation || (!inFlight && taskKinds.has(channel)))) {
       return Promise.reject(new Error('Wait for the current task to finish.'));
     }
@@ -681,6 +682,9 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
     project: Project;
     watcher: BuildContext | null;
     build: BuildResult | null;
+    builtSource?: Buffer;
+    editHistory?: ElementEdits;
+    announced?: Promise<void>;
     /** The files the bundler read for `build`: what its content revision is made of (film/verify.ts). */
     inputs: string[];
     messages: MessageParam[] | null;
@@ -1139,13 +1143,14 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
 
   async function watchOpenFilm(state: NonNullable<typeof open>) {
     const { project } = state;
-    const watcher = await watchFilm(project.path, (result, inputs) => {
+    const watcher = await watchFilm(project.path, (result, inputs, source) => {
       if (open !== state) return;
       state.check.clear();
       state.build = result;
+      state.builtSource = source;
       state.inputs = inputs;
       log(result.ok ? 'film.built' : 'film.build-failed', { projectPath: project.path, version: result.version, errors: result.errors });
-      if (result.ok) void tellBuild(state);
+      if (result.ok) state.announced = tellBuild(state);
       else send(EVENTS.build, result);
     });
     if (host.isDestroyed() || open !== state) {
@@ -2653,6 +2658,28 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
       }
     });
     handle(CHANNELS.history, () => new ProjectHistory(requireOpen().project.path).list());
+    handle(CHANNELS.editFilmElement, async (_event, version: unknown, action: unknown) => {
+      const state = requireOpen();
+      if (working || exporting || opening || addingReferences || queueEdits) throw new Error('Wait for the current task to finish.');
+      const controller = new AbortController();
+      const checkCurrent = () => {
+        controller.signal.throwIfAborted();
+        if (open !== state || !state.build?.ok || state.build.version !== version || !state.watcher)
+          throw new Error('The film changed. Select the element again.');
+      };
+      checkCurrent();
+      if (!state.builtSource) return 'unsupported';
+      working = controller;
+      try {
+        const edits = state.editHistory ??= new ElementEdits();
+        return await edits.apply(state.project.path, state.builtSource, action, checkCurrent, async () => {
+          await state.watcher!.rebuild();
+          await state.announced;
+        });
+      } finally {
+        if (working === controller) working = null;
+      }
+    });
     handle(CHANNELS.undoTurn, async (_event, checkpoint: unknown) => {
       const state = requireOpen();
       if (typeof checkpoint !== 'string') throw new Error('Choose a turn to undo.');

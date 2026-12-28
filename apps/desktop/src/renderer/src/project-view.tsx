@@ -72,13 +72,14 @@ import { ReferencePane, shownReference } from './reference-view';
 import { ReferenceMarkPopover } from './tray-preview';
 import { Stage, silence, usePlayer } from './preview';
 import { editorShortcut, Fold, Timeline } from './timeline';
+import { useFilmEdits } from './use-film-edits';
 import { reason } from './reason';
 import { WorkspaceNav, WorkspaceTitle, type Workspace } from './workspace-nav';
 import { useWorkspaces } from './use-workspaces';
 import { usePreviewFollow } from './use-preview-follow';
 
 /** A toast: its words, and what it offers beside them: the file it made, and after an export what the film may become. */
-type ToastMessage = { text: string; error: boolean; file?: string; offer?: 'save' | 'form' };
+type ToastMessage = { text: string; error: boolean; file?: string; offer?: 'save' | 'form'; history?: 'undo' | 'redo' };
 
 /** The width of a side panel put away to its rail, in pixels. */
 const RAIL = 40;
@@ -100,6 +101,9 @@ const SHORTCUTS: [group: string, keys: string[], what: string][] = [
   ['Pointing', ['Esc'], 'Let a mark go, then put the tool down, then clear the selection'],
   ['Timeline', ['+', '−'], 'Zoom in or out (Ctrl and the wheel, about the pointer)'],
   ['Timeline', ['Shift', 'Z'], 'Fit the whole film'],
+  ['Timeline', ['Del/⌫'], 'Delete the selected scene, layer, line or mark'],
+  ['Timeline', ['Ctrl/⌘', 'Z'], 'Undo deletion'],
+  ['Timeline', ['Ctrl/⌘', 'Shift', 'Z'], 'Redo deletion'],
   ['Message', ['Enter'], 'Send the message; during a turn, queue it unless another mode is selected'],
   ['Message', ['Ctrl/⌘', 'Enter'], 'Stop the turn and send'],
   ['Message', ['Shift', 'Enter'], 'A new line in the message'],
@@ -398,7 +402,8 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
     return locations;
   }, [player.assetLocations]);
   const available: Workspace[] = ['edit', 'assets', 'motions'];
-  if (player.film && (player.film.voice || player.film.scenes.some(scene => scene.lines.length))) available.push('voice');
+  const film = player.film;
+  if (film && (film.voice || film.captions || film.narration.length || film.scenes.some(scene => scene.lines.length))) available.push('voice');
   available.push('browser', 'code');
   if (series !== undefined) available.push('playbook');
   const bookLabel = series ? `${(chinese && series.playbook.name_zh) || series.playbook.name} · v${series.playbook.version}` : undefined;
@@ -770,11 +775,30 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
     return () => removeEventListener('pointerdown', close);
   }, [menu]);
 
+  const edits = useFilmEdits({
+    active: !wide && project.film && !shortcuts && !menu && !dialog && !pendingMarks,
+    version: build?.ok ? build.version : undefined,
+    scenes: player.ready && player.film ? player.film.scenes : null,
+    busy: busy || importing || progress !== null,
+    selected,
+    marked: !!marks.length || refs.some(ofPicture),
+    select,
+    locate: locateMark,
+    remove: mark => removeMark(marks.indexOf(mark)),
+    draft: (ref, instruction) => {
+      setLayout({ assistant: true });
+      select(ref);
+      assistant.current?.prefill(instruction, true);
+    },
+    notify: setToast,
+  });
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (document.querySelector('.studio-settings')) return;
       if (event.key === 'Escape' && shortcuts) return setShortcuts(false);
       if (event.key === 'Escape' && menu) return setMenu(false);
+      edits.historyKey(event);
       if (!editorShortcut(event)) return;
       if (wide && !['b', '?', '['].includes(event.key.toLowerCase())) {
         if (event.key === 'Escape' && (expanded || inBook)) closeCentre();
@@ -1011,6 +1035,11 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
   }
 
   const highlightedMark = feedback?.mark ? marks.indexOf(feedback.mark) : -1;
+  function removeMark(index: number) {
+    setMarks(items => items.filter((_, i) => i !== index));
+    setLit(null);
+  }
+
   function locateMark(target: Mark) {
     seek(target.t);
     setLayout({ assistant: true });
@@ -1331,10 +1360,7 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
               }}
               onSettings={onSettings}
               marks={marks}
-              onRemoveMark={(i) => {
-                setMarks((m) => m.filter((_, j) => j !== i));
-                setLit(null);
-              }}
+              onRemoveMark={removeMark}
               onNoteMark={(i, note) => setMarks((m) => m.map((mark, j) => (j === i ? { ...mark, note } : mark)))}
               onLight={setLit}
               onLocateMark={locateMark}
@@ -1442,7 +1468,7 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
             build={build}
             marks={marks}
             lit={highlightedMark >= 0 ? highlightedMark : lit}
-            onLocateMark={locateMark}
+            editButton={edits.button}
             selected={selected}
             hovered={hovered}
             working={busy}
@@ -1589,7 +1615,7 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
                   stills={stills?.scenes ?? null}
                   hovered={hovered}
                   onHover={setHovered}
-                  onSelect={select}
+                  editButton={edits.button}
                   onReference={(ref, anchor) => annotate([ref], anchor)}
                   onPlay={player.playRange}
                   onCode={(target) => {
@@ -1615,10 +1641,9 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
                 t={player.t}
                 playing={player.playing}
                 selected={selected}
-                onSelect={select}
+                editButton={edits.button}
                 marks={marks}
                 lit={highlightedMark >= 0 ? highlightedMark : lit}
-                onLocateMark={locateMark}
                 fresh={fresh}
                 issues={issues.filter((issue) => issue.time !== undefined)}
                 onIssue={(issue) => {
@@ -1632,6 +1657,7 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
                   });
                 }}
                 onRange={(start, end) => mark({ t: start, end, box: { x: 0, y: 0, w: 1, h: 1 }, element: null, note: '' })}
+                onRetime={(original, updated) => setMarks(items => items.map(item => item === original ? updated : item))}
                 onSeek={seek}
                 onFold={(folded) => setLayout({ folded })}
                 stills={stills?.scenes ?? null}
@@ -1753,6 +1779,7 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
           <SystemMessage text={result.activity} error={result.status === 'failed'} />
         </Toast>
       )}
+      {edits.overlay}
       {toast && (
         <Toast
           key={toastKey}
@@ -1763,7 +1790,11 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
             setToast(null);
           }}
           actions={
-            toast.file || toast.offer ? (
+            toast.history && !wide ? (
+              <button type="button" className="button" onClick={() => edits.request(toast.history!)}>
+                {toast.history === 'undo' ? tr('Undo') : tr('Redo')}
+              </button>
+            ) : toast.file || toast.offer ? (
               <>
                 {toast.file && (
                   <button type="button" className="button" onClick={showExported}>

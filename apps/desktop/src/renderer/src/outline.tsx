@@ -12,6 +12,7 @@ import type { Reference, SceneStills } from '../../shared/api';
 import type { FilmInfo, LayerBox, SceneInfo } from '../../shared/preview';
 import { timecode } from './preview';
 import { changeKey } from './activity';
+import type { EditButton } from './use-film-edits';
 
 export const sceneTitle = (scene: SceneInfo): string => scene.lines[0]?.text || scene.id.replace(/[-_]/g, ' ');
 export const sameSelection = (a: Reference | null, b: Reference): boolean =>
@@ -37,7 +38,7 @@ export function Outline({
   stills,
   hovered,
   onHover,
-  onSelect,
+  editButton,
   onReference,
   onPlay,
   onCode,
@@ -52,7 +53,7 @@ export function Outline({
   stills: SceneStills | null;
   hovered: Hovered;
   onHover(hovered: Hovered): void;
-  onSelect(ref: Reference): void;
+  editButton: EditButton;
   onReference(ref: Reference, anchor: HTMLButtonElement): void;
   /** Plays a span, with one layer alone when `solo` names it. */
   onPlay(start: number, end: number, solo?: string): void;
@@ -144,7 +145,7 @@ export function Outline({
           className="outline-pick"
           aria-pressed={sameSelection(selected, ref)}
           title={tr("{0} · {1} × {2} at ({3}, {4}) · z {5}", {0: layer.id, 1: layer.w, 2: layer.h, 3: layer.x, 4: layer.y, 5: layer.z})}
-          onClick={() => onSelect(ref)}
+          {...editButton(ref)}
         >
           <Layers size={13} />
           <span className="outline-layer">{layer.id}</span>
@@ -213,7 +214,7 @@ export function Outline({
             </span>
             <span className="outline-node" aria-hidden="true" />
             <div className={classes(ref, ' outline-scene-row')} onPointerEnter={() => onHover(null)}>
-              <button className="outline-pick" aria-pressed={sameSelection(selected, ref)} onClick={() => onSelect(ref)}>
+              <button className="outline-pick" aria-pressed={sameSelection(selected, ref)} {...editButton(ref)}>
                 {frames?.length ? (
                   <img className="outline-thumb" src={frames[Math.floor(frames.length / 2)]} alt="" />
                 ) : (
@@ -258,7 +259,7 @@ export function Outline({
                   const lineRef: Reference = { kind: 'line', label: line.text, scene: scene.id, line: line.id, time: scene.start };
                   return (
                     <div key={line.id} className={classes(lineRef, ' outline-line')} onPointerEnter={() => onHover(null)}>
-                      <button className="outline-pick" aria-pressed={sameSelection(selected, lineRef)} onClick={() => onSelect(lineRef)}>
+                      <button className="outline-pick" aria-pressed={sameSelection(selected, lineRef)} {...editButton(lineRef)}>
                         <q>{line.text}</q>
                       </button>
                       <span className="row-actions">

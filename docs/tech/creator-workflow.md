@@ -1,6 +1,6 @@
 # The creator's workflow
 
-> **Status:** Current · **Updated:** 2026-12-26
+> **Status:** Current · **Updated:** 2026-12-28
 
 How a creator explores a film, points at a change, checks the result and returns to earlier source.
 
@@ -51,10 +51,16 @@ person's own `film.md` would be read as one.
 
 The Outline lists global layers, scenes, their layers and script lines. Picking one pauses and locates the preview;
 its message action attaches an explicit reference and focuses the composer. A layer's dashed box is its declared
-layout, not a measured claim about its rendered contents. Script lines are read-only. The timeline shows scenes,
+layout, not a measured claim about its rendered contents. The timeline shows scenes,
 marks and declared layer spans, with fit and zoom controls; no keyframes or timings are edited there. A scene's Play
 control plays only its span, with the endpoint enforced inside the player. Manual seeking and normal playback leave
 that scoped playback. F focuses the film and restores the previous panel visibility; panel widths are retained.
+
+Delete or the context menu removes a scene, layer or line from its source, not a media file. Removing a scene also
+removes its children; removing a line removes the text used for its automatic captions and narration, not a separate
+title layer. Scenes and global layers require confirmation. A film keeps at least one scene. If the Studio cannot
+identify a single static element it offers to ask the assistant instead. Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z step through
+local deletions, not agent turns. Removing a mark in the player or timeline affects only the unsent draft.
 
 The Motions panel can preview a catalogue reel before adding it. The main process caches same-host MP4 reels and HTML-player resources under
 `.oms/reels/`, capped at 50 MB, and the renderer plays the local preview URL. HTML players use an opaque sandbox and a separate catalogue host/CSP

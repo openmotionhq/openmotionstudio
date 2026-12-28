@@ -15,6 +15,7 @@ import { type Hovered, sameHovered, sceneTitle } from './outline';
 import { changeKey } from './activity';
 import { type FilmSound, soundGain, soundRegion, soundSpan } from '../../shared/sound';
 import { reason } from './reason';
+import type { EditButton } from './use-film-edits';
 
 /** The seek slider keeps focus after scrubbing but belongs to the player's keyboard controls. */
 export function editorShortcut(event: KeyboardEvent): boolean {
@@ -157,20 +158,37 @@ export function Fold({ folded, onFold }: { folded: boolean; onFold(folded: boole
   );
 }
 
+type Grip = 'start' | 'move' | 'end';
+
+/** Keep the original sub-frame timing, moving in whole frames from the pointer-down position. */
+export function retimeMark(mark: Mark, grip: Grip, delta: number, seconds: number, fps: number): Mark {
+  if (mark.element) return mark;
+  const shift = Math.round(delta * fps) / fps;
+  if (!shift) return mark;
+  const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+  if (mark.end === undefined) return { ...mark, t: clamp(mark.t + shift, 0, Math.max(0, seconds - 1 / fps)) };
+  const length = mark.end - mark.t;
+  const min = Math.min(length, 3 / fps);
+  if (grip === 'start') return { ...mark, t: clamp(mark.t + shift, 0, mark.end - min) };
+  if (grip === 'end') return { ...mark, end: clamp(mark.end + shift, mark.t + min, seconds) };
+  const t = clamp(mark.t + shift, 0, seconds - length);
+  return { ...mark, t, end: Math.min(seconds, t + length) };
+}
+
 export function Timeline({
   film,
   t,
   playing,
   marks,
   lit,
-  onLocateMark,
+  editButton,
   fresh,
   issues,
   onIssue,
   onRange,
+  onRetime,
   onSeek,
   selected,
-  onSelect,
   onFold,
   stills,
   stillsError,
@@ -182,7 +200,7 @@ export function Timeline({
   t: number;
   playing: boolean;
   marks: Mark[];
-  onLocateMark(mark: Mark): void;
+  editButton: EditButton;
   lit: number | null;
   /** What the agent's last turn changed (changeKey), lit for a moment. */
   fresh: Set<string>;
@@ -191,9 +209,9 @@ export function Timeline({
   /** Takes an issue to the assistant. */
   onIssue(issue: FilmIssue): void;
   onRange(start: number, end: number): void;
+  onRetime(original: Mark, updated: Mark): void;
   onSeek(t: number): void;
   selected: Reference | null;
-  onSelect(ref: Reference): void;
   /** Folds the timeline to its head. */
   onFold(folded: boolean): void;
   /** Each scene's frames, by scene id, drawn as a strip in its block; null until they are made. */
@@ -221,6 +239,16 @@ export function Timeline({
   const [hover, setHover] = useState<number | null>(null);
   /** A stretch being dragged out on the marks lane, in seconds. */
   const [range, setRange] = useState<{ from: number; to: number } | null>(null);
+  const drag = useRef<{ original: Mark; grip: Grip; x: number; width: number; pointer: number } | null>(null);
+  const moved = useRef(false);
+  const [preview, setPreview] = useState<{ original: Mark; updated: Mark } | null>(null);
+  // Removing a captured button (for example, sending the draft) loses capture on the document instead.
+  useEffect(() => {
+    if (drag.current && !marks.includes(drag.current.original)) {
+      drag.current = null;
+      setPreview(null);
+    }
+  }, [marks]);
   const seconds = film.seconds || 1;
   const waves = useWaveforms(film.sounds);
   /** Every line, with its scene, when it is said. */
@@ -251,6 +279,45 @@ export function Timeline({
     return Math.max(0, Math.min(seconds, ((event.clientX - rect.left) / rect.width) * seconds));
   };
   const full = marks.length >= MAX_MARKS;
+  function dragMark(event: PointerEvent<HTMLButtonElement>) {
+    const start = drag.current;
+    if (!start || start.pointer !== event.pointerId) return;
+    const dx = event.clientX - start.x;
+    if (!moved.current && Math.abs(dx) < 3) return;
+    moved.current = true;
+    const updated = retimeMark(start.original, start.grip, dx / start.width * seconds, seconds, film.fps);
+    if (event.type === 'pointermove') setPreview({ original: start.original, updated });
+    else if (marks.includes(start.original) && (updated.t !== start.original.t || updated.end !== start.original.end)) {
+      onRetime(start.original, updated);
+      onSeek(start.grip === 'end' ? updated.end! : updated.t);
+    }
+  }
+  function markButton(mark: Mark) {
+    const edit = editButton(mark);
+    if (mark.element) return edit;
+    return {
+      ...edit,
+      onPointerDown(event: PointerEvent<HTMLButtonElement>) {
+        if (event.button !== 0 || !event.isPrimary || drag.current) return;
+        const button = event.currentTarget;
+        const grip = (event.target as HTMLElement).dataset.grip as Grip | undefined;
+        moved.current = false;
+        drag.current = { original: mark, grip: grip ?? 'move', x: event.clientX, width: button.parentElement!.getBoundingClientRect().width, pointer: event.pointerId };
+        button.setPointerCapture(event.pointerId);
+      },
+      onPointerMove: dragMark,
+      onPointerUp: dragMark,
+      onLostPointerCapture(event: PointerEvent<HTMLButtonElement>) {
+        if (drag.current?.pointer !== event.pointerId) return;
+        drag.current = null;
+        setPreview(null);
+      },
+      onClick(event: MouseEvent<HTMLButtonElement>) {
+        if (!event.detail || !moved.current) edit.onClick?.(event);
+        moved.current = false;
+      },
+    };
+  }
   const endRange = () => {
     if (!range) return;
     const [start, end] = range.from < range.to ? [range.from, range.to] : [range.to, range.from];
@@ -456,7 +523,7 @@ export function Timeline({
                     aria-pressed={selected?.kind === 'scene' && selected.scene === scene.id}
                     style={{ left: at(scene.start), width: at(scene.duration) }}
                     title={`${sceneTitle(scene)} · ${timecode(scene.start)}–${timecode(scene.start + scene.duration)}`}
-                    onClick={() => onSelect({ kind: 'scene', label: sceneTitle(scene), scene: scene.id, time: scene.start })}
+                    {...editButton({ kind: 'scene', label: sceneTitle(scene), scene: scene.id, time: scene.start })}
                   >
                     <span className="scene-title">{sceneTitle(scene)}</span>
                     {stills?.[scene.id] && (
@@ -515,29 +582,37 @@ export function Timeline({
                 onPointerCancel={() => setRange(null)}
               >
                 {!marks.length && !range && <span className="hint">{tr("Drag here to mark a stretch of the film")}</span>}
-                {marks.map((mark, i) =>
-                  mark.end !== undefined ? (
+                {marks.map((original, i) => {
+                  const dragging = preview?.original === original;
+                  const mark = dragging ? preview.updated : original;
+                  return mark.end !== undefined ? (
                     <button
                       key={i}
                       className={`mark-range${lit === i ? ' lit' : ''}`}
+                      {...markButton(original)}
+                      data-dragging={dragging || undefined}
                       style={{ left: at(mark.t), width: at(mark.end - mark.t) }}
                       aria-label={tr("Mark {0}, {1} to {2}", {0: i + 1, 1: timecode(mark.t), 2: timecode(mark.end)})}
-                      onClick={() => onLocateMark(mark)}
                     >
+                      <span data-grip="start" aria-hidden="true" />
                       <span className="number">{i + 1}</span>
+                      <span data-grip="end" aria-hidden="true" />
+                      {dragging && <span className="mark-timing">{timecode(mark.t)} – {timecode(mark.end)}</span>}
                     </button>
                   ) : (
                     <button
                       key={i}
                       className={`number flag${lit === i ? ' lit' : ''}`}
+                      {...markButton(original)}
+                      data-movable={!mark.element || undefined}
+                      data-dragging={dragging || undefined}
                       style={{ left: at(mark.t) }}
                       aria-label={tr("Mark {0} at {1}", {0: i + 1, 1: timecode(mark.t)})}
-                      onClick={() => onLocateMark(mark)}
                     >
-                      {i + 1}
+                      {i + 1}{dragging && <span className="mark-timing">{timecode(mark.t)}</span>}
                     </button>
-                  ),
-                )}
+                  );
+                })}
                 {range && (
                   <span
                     className="mark-range drawing"
@@ -592,7 +667,7 @@ export function Timeline({
                       style={{ left: at(line.start), width: at(line.end - line.start) }}
                       aria-label={tr("{0}, {1} to {2}", {0: line.text, 1: timecode(line.start), 2: timecode(line.end)})}
                       title={`“${line.text}” · ${timecode(line.start)}–${timecode(line.end)}`}
-                      onClick={() => onSelect({ kind: 'line', label: line.text, scene, line: line.id, time: line.start })}
+                      {...editButton({ kind: 'line', label: line.text, scene, line: line.id, time: line.start })}
                     >
                       {line.text}
                     </button>
@@ -610,15 +685,13 @@ export function Timeline({
                       aria-label={`${span.layer.id}${span.scene ? tr(" in {0}", {0: span.scene}) : ', global layer'}`}
                       title={tr("Declared scene span; content may animate within it")}
                       style={{ left: at(span.start), width: `max(2px, ${at(span.end - span.start)} - 2px)` }}
-                      onClick={() =>
-                        onSelect({
-                          kind: 'layer',
-                          label: span.layer.id,
-                          layer: span.layer.id,
-                          scene: span.scene,
-                          time: span.start + Math.min(0.5, (span.end - span.start) / 2),
-                        })
-                      }
+                      {...editButton({
+                        kind: 'layer',
+                        label: span.layer.id,
+                        layer: span.layer.id,
+                        scene: span.scene,
+                        time: span.start + Math.min(0.5, (span.end - span.start) / 2),
+                      })}
                     >
                       {span.layer.id}
                     </button>

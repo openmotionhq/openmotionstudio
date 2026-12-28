@@ -682,6 +682,12 @@ export interface SentMark {
   image?: string;
 }
 
+/** An element in the current build. Only the main process resolves it to source. */
+export type FilmDeleteTarget =
+  | { kind: 'scene'; scene: string }
+  | { kind: 'layer'; scene?: string; layer: string }
+  | { kind: 'line'; scene: string; line: string };
+
 /** A source-aware reference, attached separately from the creator's words. */
 export interface Reference {
   /** The user's instruction for this object, independent of its identifying details. */
@@ -1689,6 +1695,8 @@ export interface StudioApi {
   previewHistory(id: string): Promise<HistoryPreview>;
   closeHistoryPreview(): Promise<void>;
   restoreCheckpoint(id: string): Promise<void>;
+  /** Delete a static element or step through local edits, independently of agent turns. */
+  editFilmElement(version: number, action: FilmDeleteTarget | 'undo' | 'redo'): Promise<'done' | 'unsupported' | 'empty'>;
   /**
    * Takes back the agent's last turn: its files as they were before it (its History entry, which must be the latest)
    * and the conversation as it was before the person's message, whose words come back to put in the composer.
@@ -2032,6 +2040,7 @@ export const CHANNELS = {
   previewHistory: 'project:preview-history',
   closeHistoryPreview: 'project:close-history-preview',
   restoreCheckpoint: 'project:restore',
+  editFilmElement: 'project:edit-film-element',
   undoTurn: 'agent:undo-turn',
   openProject: 'project:open',
   createProject: 'project:create',

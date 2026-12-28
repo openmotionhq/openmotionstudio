@@ -13,8 +13,8 @@ let browser: (state: Pick<BrowserState, 'driver' | 'seconds'>) => void;
 let snapshot: typeof browser;
 let voice: (progress: { done: number; of: number }) => void;
 const locate = vi.fn();
-function Probe() {
-  current = useWorkspaces(['edit', 'browser', 'assets', 'voice', 'motions'], locate);
+function Probe({ narrated = false, book }: { narrated?: boolean; book?: string }) {
+  current = useWorkspaces(['edit', 'browser', 'assets', 'motions', 'playbook', ...(narrated ? ['voice' as const] : [])], locate, book);
   return null;
 }
 
@@ -48,7 +48,23 @@ it('keeps live recording ahead of a stale snapshot and stops when control return
   expect(current).toMatchObject({ activity: {}, recording: false });
 });
 
+it('fixes Voice after the linked playbook without taking focus and drops it when narration is removed', () => {
+  act(() => current.onOpen('assets'));
+  act(() => root.render(<Probe narrated />));
+  expect(current.tabs).toEqual(['edit', 'voice', 'assets']);
+  expect(current.active).toBe('assets');
+  act(() => root.render(<Probe narrated book="Weekly" />));
+  expect(current.fixed).toEqual(['edit', 'playbook', 'voice']);
+  act(() => current.onOpen('voice'));
+  act(() => current.onClose('voice'));
+  expect(current.active).toBe('voice');
+  act(() => root.render(<Probe book="Weekly" />));
+  expect(current.tabs).toEqual(['edit', 'playbook', 'assets']);
+  expect(current.active).toBe('edit');
+});
+
 it('tracks overlapping calls by id, ignores manual narration and clears interrupted turns', () => {
+  act(() => root.render(<Probe narrated />));
   act(() => voice({ done: 1, of: 2 }));
   expect(current.activity).toEqual({});
   act(() => {

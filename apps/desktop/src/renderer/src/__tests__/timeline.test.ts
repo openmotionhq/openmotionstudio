@@ -1,6 +1,17 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest';
-import { TILE, ZOOM, editorShortcut, scrollToKeep, stripOf, zoomBy } from '../timeline';
+import { TILE, ZOOM, editorShortcut, retimeMark, scrollToKeep, stripOf, zoomBy } from '../timeline';
+
+it('moves draft marks in frames and trims either edge without crossing or losing the note', () => {
+  const point = { t: 2, box: { x: 0, y: 0, w: 1, h: 1 }, element: null, note: 'Pause here' };
+  const span = { ...point, end: 5 };
+  expect(retimeMark(point, 'move', 0.23, 10, 10)).toEqual({ ...point, t: 2.2 });
+  expect(retimeMark(point, 'move', 12, 10, 10).t).toBe(9.9);
+  expect(retimeMark(span, 'move', -5, 10, 10)).toEqual({ ...span, t: 0, end: 3 });
+  expect(retimeMark(span, 'move', 8, 10, 10)).toEqual({ ...span, t: 7, end: 10 });
+  expect(retimeMark(span, 'start', 8, 10, 10)).toEqual({ ...span, t: 4.7 });
+  expect(retimeMark(span, 'end', -6, 10, 10)).toEqual({ ...span, end: 2.3 });
+});
 
 it('keeps player keys after scrubbing, but leaves fields, other sliders and dialogs alone', () => {
   const probe = (html: string, key = ' ', options: KeyboardEventInit = {}) => {

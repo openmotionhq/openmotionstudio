@@ -1013,7 +1013,7 @@ export interface AssistantHandle {
   /** Sends the composer and its tray, as the send button does. */
   submit(): void;
   /** Puts words of the workspace's own in the composer, in place of what is there, for the person to read and send. */
-  prefill(text: string): void;
+  prefill(text: string, append?: boolean): void;
   /** Sends words of the workspace's own now if the agent can take them, else puts them in the composer to send later. */
   ask(text: string): void;
   quotePlaybook(heading: string, text: string): void;
@@ -1552,8 +1552,11 @@ export function Assistant({
   }
 
   // Workspace actions use the same conversation, progress and error handling as a message from the composer.
-  const prefill = (text: string) => {
-    setDraft(text);
+  const prefill = (text: string, append = false) => {
+    if (append && draft) {
+      text = `${draft}\n${text}`;
+      setEntry({ ...entry, text });
+    } else setDraft(text);
     requestAnimationFrame(() => {
       composer.current?.focus();
       composer.current?.setSelectionRange(text.length, text.length);

@@ -505,14 +505,47 @@ export async function buildFilmOnce(dir: string, output: string, overlay?: Histo
   return built ?? failed(new Error('The film build reported no result.'));
 }
 
+/** Capture the exact entry bytes consumed by esbuild, not a later read after a possible external edit. */
+function filmEntry(file: string, load: () => Promise<Buffer>): Plugin {
+  return {
+    name: 'film-entry',
+    setup(build) {
+      build.onLoad({ filter: /film\.tsx$/ }, async ({ path }) => {
+        if (relative(file, path)) return;
+        return { contents: await load(), loader: 'tsx', resolveDir: dirname(path), watchFiles: [path] };
+      });
+    },
+  };
+}
+
+/** Bundle a proposed edit with the normal loaders and guards, without publishing any output. */
+export async function checkFilmEdit(dir: string, code: string): Promise<void> {
+  let checked = false;
+  const entry = filmEntry(join(await realpath(dir), FILM), async () => {
+    checked = true;
+    return Buffer.from(code);
+  });
+  await build({ ...filmOptions(dir, buildDir(dir), [entry]), write: false });
+  if (!checked) throw new Error('The film changed. Select the element again.');
+}
+
 /**
  * Bundles film.tsx and keeps it bundled: every change to a file it imports rebuilds it,
  * and `onBuilt` hears each result. Returns the context, to dispose when the project closes.
  */
-export async function watchFilm(dir: string, onBuilt: (result: BuildResult, inputs: string[]) => void): Promise<BuildContext> {
+export async function watchFilm(dir: string, onBuilt: (result: BuildResult, inputs: string[], source?: Buffer) => void): Promise<BuildContext> {
   log('film.build-start', { projectPath: dir });
   try {
-    const ctx = await context(filmOptions(dir, buildDir(dir), [reporter(onBuilt, dir)]));
+    const file = join(await realpath(dir), FILM);
+    let source: Buffer | undefined;
+    const entry = filmEntry(file, async () => {
+      source = await readFile(file);
+      return source;
+    });
+    const ctx = await context(filmOptions(dir, buildDir(dir), [entry, reporter((result, inputs) => {
+      onBuilt(result, inputs, source);
+      source = undefined;
+    }, dir)]));
     await ctx.watch();
     return ctx;
   } catch (error) {
