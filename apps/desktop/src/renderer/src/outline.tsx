@@ -216,7 +216,7 @@ export function Outline({
             <div className={classes(ref, ' outline-scene-row')} onPointerEnter={() => onHover(null)}>
               <button className="outline-pick" aria-pressed={sameSelection(selected, ref)} {...editButton(ref)}>
                 {frames?.length ? (
-                  <img className="outline-thumb" src={frames[Math.floor(frames.length / 2)]} alt="" />
+                  <img className="outline-thumb" src={frames[Math.floor(frames.length / 2)]} alt="" draggable={false} />
                 ) : (
                   <span className="outline-thumb" aria-hidden="true" />
                 )}

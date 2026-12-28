@@ -543,6 +543,8 @@ async function start(): Promise<void> {
   watchWebGL();
   const inline = window.__omsInline;
   const render = inline !== undefined || new URLSearchParams(location.search).get('render') === '1';
+  // Chromium can present a dragged scene image to the editor as a file. Leave incoming drops alone.
+  if (!render) window.addEventListener('dragstart', event => event.preventDefault(), true);
   const version = new URLSearchParams(location.search).get('v') ?? '';
   try {
     if (inline) (globalThis as { __omsFilm?: unknown }).__omsFilm = inline();

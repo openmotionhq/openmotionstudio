@@ -529,7 +529,7 @@ export function Timeline({
                     {stills?.[scene.id] && (
                       <span className="strip" aria-hidden="true">
                         {stripOf(stills[scene.id]!, (scene.duration / seconds) * grid).map((src, i) => (
-                          <img key={i} src={src} alt="" />
+                          <img key={i} src={src} alt="" draggable={false} />
                         ))}
                       </span>
                     )}

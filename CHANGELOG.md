@@ -3,6 +3,14 @@
 Every key change to OpenMotionStudio, newest first, by date. What counts as key and the entry format are in
 `CLAUDE.md`, "The changelog".
 
+## 2026-12-28 — Keep scene drags out of reference attachments
+
+- **What:** Images in the film preview and scene thumbnails in the outline and timeline no longer start native file drags.
+- **Why:** The editor could mistake a scene image for an incoming reference file.
+- **Breaking:** None
+- **Upgrade:** Nothing
+- **Refs:** `apps/desktop/src/preview/core.tsx`, `apps/desktop/src/renderer/src/outline.tsx`, `apps/desktop/src/renderer/src/timeline.tsx`
+
 ## 2026-12-28 — Follow browser work from the workspace strip
 
 - **What:** Browser shows actions, approvals, recording time and outcomes without switching views. Closing it during work leaves a compact indicator.
