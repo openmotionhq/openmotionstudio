@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpCircle, Check, Download, Loader, Search, Sparkles, X } from 'lucide-react';
+import { ArrowUpCircle, Check, Download, Loader, Search, Puzzle, X } from 'lucide-react';
 import type { OfficialSkill } from '../../shared/api';
 import { stories } from './skill-stories';
 import { SkillStory } from './skill-story';
@@ -198,7 +198,7 @@ export function OfficialSkills() {
       {shown.map(s => <article className="home-playbook" key={s.id} data-skill-id={s.id}>
         <button type="button" className="skill-open" onClick={() => { clear(); setSelected(s.id); }}>
           <div className="playbook-art">
-            {covers.has(s.id) ? <img src={covers.get(s.id)} alt=""/> : <Sparkles size={42} />}
+            {covers.has(s.id) ? <img src={covers.get(s.id)} alt=""/> : <Puzzle size={42} />}
             {update(s) && <span className="playbook-tag newer">{t('Version {0} is out', {0: s.latest!})}</span>}
           </div>
           <strong title={chinese ? s.nameZh : s.name}>{chinese ? s.nameZh : s.name}</strong>

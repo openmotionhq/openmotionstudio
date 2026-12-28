@@ -9,25 +9,22 @@ import {
   Check,
   ChevronDown,
   CircleHelp,
-  Clapperboard,
   FileInput,
-  FilePlus2,
-  Folder,
-  FolderOpen,
+  Film,
+  GalleryVerticalEnd,
   Home as HomeIcon,
   Languages,
   Moon,
   MoreHorizontal,
   Search,
   Sun,
-  Layers,
   Paperclip,
-  Plus,
   GraduationCap,
   Rocket,
   ChartColumn,
   X,
 } from 'lucide-react';
+import { FilmImport, FilmOpen, FilmPlus, OmsPlaybook } from './oms-icons';
 import { BRIEF_FILES, MAX_ASSET_BYTES, MAX_BRIEF } from '../../shared/api';
 import { displayTitle, ProjectTitle } from './project-title';
 import { AgentChip } from './assistant';
@@ -38,7 +35,7 @@ import { version as studioVersion } from '../../../package.json';
 import { Logo, Wordmark } from './logo';
 import { HelpPage } from './help';
 import { settingsSections, Settings, type SettingsSection, type SettingsNavigation, sectionOf } from './settings';
-import { TaskRing } from './task-ring';
+import { ProjectMark, TaskRing } from './task-ring';
 import { Select } from './select';
 import { SystemMessage, usePreferences } from './preferences';
 import { reason } from './reason';
@@ -124,8 +121,8 @@ function MineCard({ playbook, films, disabled, onOpen, onNewFilm }: { playbook: 
         <small>{t('Version {0} · films: {1} · lessons: {2}', { 0: playbook.version, 1: films, 2: playbook.lessons ?? 0 })}</small>
       </button>
       <button className="button primary mine-new" disabled={disabled || playbook.tooNew} onClick={onNewFilm}>
+        <FilmPlus size={15} />
         {t('New film')}
-        <ArrowRight size={15} />
       </button>
     </article>
   );
@@ -296,7 +293,8 @@ function ProjectCard({ project, task, menuOpen, disabled, work, onOpen, onMenu }
     <article className="home-project">
       <button className="project-open" disabled={disabled || project.missing} onClick={onOpen}>
         <div className="project-art">
-          {project.cover ? <img src={project.cover} alt="" decoding="async" /> : <span aria-hidden="true">{[...displayTitle(project, t('Untitled'))].slice(0, 2).join('').toUpperCase()}</span>}
+          <FilmOpen className="project-open-icon" size={28} aria-hidden="true" />
+          {project.cover ? <img src={project.cover} alt="" decoding="async" /> : <Film size={32} aria-hidden="true" />}
           {task && <TaskRing task={task} />}
           {task?.status === 'running' && task.progress !== undefined && (
             <span className="task-progress" style={{ width: `${Math.round(task.progress * 100)}%` }} aria-hidden="true" />
@@ -373,7 +371,7 @@ function OpenProjects({ tasks, disabled, onOpen, children }: {
           const title = displayTitle(task.project, untitled);
           return (
             <button key={task.project.path} disabled={disabled} title={`${title}\n${task.project.path}`} onClick={() => onOpen(task)}>
-              <TaskRing task={task} />
+              <ProjectMark task={task} />
               <span className="open-project-title"><ProjectTitle project={task.project} /></span>
             </button>
           );
@@ -610,7 +608,7 @@ function Prompt({ field, available, agents, providers, disabled, onCreate, onEmp
             disabled={disabled || files.length >= BRIEF_FILES}
             onClick={() => window.studio.chooseFiles().then(add, fail)}
           >
-            <Plus size={16} />
+            <Paperclip size={16} />
           </button>
           {(Object.keys(OPTIONS) as Option[]).map((key) => (
             <Select
@@ -705,11 +703,11 @@ function Prompt({ field, available, agents, providers, disabled, onCreate, onEmp
           ))}
         </div>
         <button type="button" className="quiet home-start-empty" disabled={disabled} onClick={onEmpty} data-tip={t('A film with a starter scene, to make with the agent in the project')}>
-          <FilePlus2 size={14} />
+          <FilmPlus size={14} />
           {t('Start with an empty film')}
         </button>
         <button type="button" className="quiet home-import" disabled={disabled} onClick={onImport} data-tip={t('A project folder, or a film file (.oms)')}>
-          <FileInput size={14} />
+          <FilmImport size={14} />
           {t('Import project')}
         </button>
       </div>
@@ -1003,7 +1001,7 @@ export function Home({ providers, workspace, tasks, busy, error, revision, setti
         />
         {origins.length > 0 && (
           <button className="tool-toggle" aria-pressed={grouped} onClick={() => setGrouped(!grouped)}>
-            <Layers size={15} />
+            <OmsPlaybook size={15} />
             {t('Group by playbook')}
           </button>
         )}
@@ -1196,16 +1194,18 @@ export function Home({ providers, workspace, tasks, busy, error, revision, setti
                 [...origins.sort((a, b) => found.findIndex((p) => originKey(p) === a[0]) - found.findIndex((p) => originKey(p) === b[0])), ['', t('Not from a playbook')] as const].map(([key, label]) => {
                   const films = found.filter((p) => originKey(p) === key);
                   if (!films.length) return null;
+                  const openGroup = groupOpener(key);
+                  const heading = key ? <><OmsPlaybook size={16} aria-hidden="true" />{label}</> : label;
                   return (
                     <section key={key || 'none'} className="project-group">
                       <h2>
-                        {groupOpener(key) ? (
-                          <button className="group-open" onClick={groupOpener(key)!} data-tip={t('Open the playbook')}>
-                            {label}
+                        {openGroup ? (
+                          <button className="group-open" onClick={openGroup} data-tip={t('Open the playbook')}>
+                            {heading}
                             <ArrowRight size={15} />
                           </button>
                         ) : (
-                          label
+                          heading
                         )}
                         <span className="count">{films.length}</span>
                       </h2>
@@ -1228,8 +1228,8 @@ export function Home({ providers, workspace, tasks, busy, error, revision, setti
 
   const pages = [
     ['home', 'Home', HomeIcon],
-    ['projects', 'My projects', FolderOpen],
-    ['playbooks', 'Playbooks', Clapperboard],
+    ['projects', 'My projects', GalleryVerticalEnd],
+    ['playbooks', 'Playbooks', OmsPlaybook],
   ] as const;
 
   return (

@@ -1,6 +1,6 @@
 // Personal skills can be installed after preview. Existing skills and conversation drafts share an editor.
 
-import { ArrowLeft, Bot, Check, Copy, ChevronRight, Download, FileArchive, FolderOpen, Loader, Pencil, ScrollText, Search, Sparkles, Terminal } from 'lucide-react';
+import { ArrowLeft, Bot, Check, Copy, ChevronRight, Download, FileArchive, FolderOpen, Loader, Pencil, ScrollText, Search, Puzzle, Terminal } from 'lucide-react';
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { AgentSkill, ChatItem, SkillChoices, SkillFields, SkillPreview, SkillSource, SkillView } from '../../shared/api';
 import { Dialog } from './dialog';
@@ -99,8 +99,8 @@ export function MySkills({ skills, error }: { skills: SkillView[] | null; error:
         const title = skill.name.replace(/[-_]+/g, ' ').replace(/^./, c => c.toUpperCase());
         return <article key={skill.name} className="home-playbook" data-skill={skill.name}>
           <button className="skill-open" type="button" disabled={!!skill.broken} onClick={() => setEditing(skill.name)}>
-            <span className="playbook-art personal-cover" aria-hidden="true">
-              {installed ? <ScrollText size={42} /> : <Sparkles size={42} />}
+            <span className="playbook-art personal-cover" data-installed={installed} aria-hidden="true">
+              <Puzzle size={42} />
             </span>
             <strong title={title}>{title}</strong>
             <code title={'/' + skill.name}>/{skill.name}</code>

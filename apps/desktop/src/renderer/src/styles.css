@@ -1084,12 +1084,39 @@ input[type='radio'] {
   min-width: 0;
   max-width: min(18vw, 240px);
 }
+.project-mark { position: relative; display: inline-flex; flex: none; }
+.project-switcher-button .project-mark { margin-inline-end: var(--title-gap); color: var(--muted); }
+.project-switcher-button:is(:hover, [aria-expanded='true']) .project-mark { color: inherit; }
+.project-switcher-button .project-mark > svg { width: 16px; height: 16px; }
+
+/* Cut a small gap around the badge even on hover and translucent backgrounds. */
+.project-mark:has(.task-ring) > svg {
+  mask-image: radial-gradient(circle at calc(100% - 1px) calc(100% - 1px), transparent 4.5px, black 5px);
+}
+.project-mark .task-ring {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+}
+.project-mark .task-ring.running {
+  right: -3px;
+  bottom: -3px;
+  width: 8px;
+  height: 8px;
+  background: transparent;
+}
+.project-mark .task-ring:not(.running) svg { display: none; }
+.project-mark .task-ring.stopped { border-radius: 1px; }
 .project-switcher-button > svg { flex: none; }
 .project-switcher-button {
+  --title-gap: 6px;
   max-width: 100%;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--title-gap);
   border: none;
   background: transparent;
   color: var(--text);
@@ -1187,7 +1214,7 @@ input[type='radio'] {
 @media (max-width: 1100px) {
   .topbar { gap: 4px; padding-inline: 8px; }
   .project-switcher { max-width: 14vw; }
-  .project-switcher-button { gap: 4px; }
+  .project-switcher-button { --title-gap: 4px; }
 }
 
 /* Export is one split button: the MP4 on its left, the other ways to export behind the chevron on its right. */
@@ -5341,6 +5368,14 @@ kbd {
 .add-picker {
   display: contents;
 }
+.composer .add-menu [role='menuitem'] {
+  display: grid;
+  grid-template-columns: 15px 1fr;
+  column-gap: 9px;
+}
+
+.composer .add-menu svg { grid-row: 1 / 3; margin-top: 2px; }
+
 .composer .add-menu {
   top: auto;
   bottom: calc(100% + 6px);
@@ -8653,8 +8688,11 @@ input.select-trigger:disabled {
 }
 
 .open-projects-list button:last-child::before { bottom: 50%; }
-.open-projects-list .task-ring { margin-inline: 4px; }
-.open-projects-list button:hover .task-ring { background: inherit; }
+.open-projects-list .project-mark {
+  margin-inline: 3px;
+  background: var(--bg);
+}
+.open-projects-list button:hover .project-mark { background: inherit; }
 
 .open-project-title {
   overflow: hidden;
@@ -9131,8 +9169,20 @@ input.select-trigger:disabled {
   overflow: hidden;
 }
 
-.project-art > span:not(.task-ring, .task-progress) {
-  font-size: 32px;
+.project-open-icon {
+  display: none;
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  z-index: 1;
+  padding: 5px;
+  border-radius: 6px;
+  background: var(--sheet);
+}
+
+.project-open:not(:disabled):is(:hover, :focus-visible) .project-open-icon { display: block; }
+
+.project-art > .lucide-film {
   color: var(--muted);
 }
 
@@ -9470,14 +9520,14 @@ input.select-trigger:disabled {
   color: inherit;
   font: inherit;
 }
-.group-open svg {
+.group-open svg:last-child {
   color: var(--muted);
   transition: transform 0.15s ease-out, color 0.15s;
 }
 .group-open:hover {
   color: var(--cobalt);
 }
-.group-open:hover svg {
+.group-open:hover svg:last-child {
   color: var(--cobalt);
   transform: translateX(2px);
 }
@@ -11206,7 +11256,7 @@ label[data-invalid]::after {
   background: radial-gradient(#6267a52b 1px, transparent 1px) 0 0 / 10px 10px, #dedff6;
   color: #544393;
 }
-.skill-open .personal-cover:has(.lucide-scroll-text) { background-color: #f3dfc7; color: #984129; }
+.skill-open .personal-cover[data-installed='true'] { background-color: #f3dfc7; color: #984129; }
 .skill-grid [data-skill] small { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .skill-open .playbook-tag.newer { top: 6px; left: 6px; max-width: calc(100% - 12px); }
 .skill-open > strong, .skill-open > code {

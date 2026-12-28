@@ -26,7 +26,7 @@ import {
   SkipForward,
   SquareDashed,
   X,
-  Clapperboard,
+  Image as ReferenceImage,
   AlertTriangle,
   Copy,
 } from 'lucide-react';
@@ -1272,7 +1272,7 @@ function Controls({
             data-key="R"
             onClick={onReference}
           >
-            <Clapperboard size={14} />
+            <ReferenceImage size={14} />
             <span>{tr("Reference")}</span>
           </button>
         )}

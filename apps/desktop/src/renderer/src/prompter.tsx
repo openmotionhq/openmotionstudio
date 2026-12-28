@@ -4,7 +4,7 @@
 // script. A whole take: one recording of the lines in turn, Space marking where each ends, R reading the line again,
 // Backspace going back a line; the main process cuts it by those marks into each line's take.
 
-import { Circle, Square } from 'lucide-react';
+import { Circle, CircleDot, Square } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { FilmTakeDone, LineMark, TakeDone } from '../../shared/api';
 import { usePreferences } from './preferences';
@@ -263,7 +263,7 @@ export function Prompter({ lines, device, onSaved, onFilmSaved, onChanged, onErr
         )}
         <span className="voice-meter prompter-meter" aria-hidden="true"><span style={{ width: `${running ? meterFill(level) * 100 : 0}%` }} /></span>
         <button type="button" className={`button${running ? '' : ' primary'}`} disabled={phase.kind === 'saving'} onClick={next}>
-          {running ? <><Square size={13} /> {tr(whole ? (index + 1 < lines.length ? 'Next line' : 'Finish') : 'Keep and go on')}</> : <><Circle size={13} /> {tr("Start")}</>}
+          {running ? <><Square size={13} /> {tr(whole ? (index + 1 < lines.length ? 'Next line' : 'Finish') : 'Keep and go on')}</> : <><CircleDot size={13} /> {tr("Start")}</>}
         </button>
       </div>
       <p className="prompter-keys note">

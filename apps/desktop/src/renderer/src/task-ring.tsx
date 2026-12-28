@@ -1,6 +1,16 @@
+import { Film } from 'lucide-react';
 import { taskDescription } from '../../shared/i18n';
 import type { ProjectTask } from '../../shared/api';
 import { usePreferences } from './preferences';
+
+export function ProjectMark({ task }: { task?: ProjectTask }) {
+  return (
+    <span className="project-mark">
+      <Film size={15} aria-hidden="true" />
+      {task && task.status !== 'idle' && <TaskRing task={task} />}
+    </span>
+  );
+}
 
 export function TaskRing({ task }: { task: ProjectTask }) {
   const { t } = usePreferences();

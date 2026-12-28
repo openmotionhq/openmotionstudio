@@ -9,7 +9,7 @@
 
 import { SystemMessage, usePreferences } from './preferences';
 import { WorkspaceTitle } from './workspace-nav';
-import { AtSign, Check, Circle, FileAudio, FolderOpen, Loader, Mic, MoreHorizontal, Play, Search, Settings, Square, Star, Volume2 } from 'lucide-react';
+import { AtSign, Check, CircleDot, Sparkles, FileAudio, FolderOpen, Loader, Mic, MoreHorizontal, Play, Search, Settings, Square, Star, Volume2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FilmTakeDone, LineTakes, RecordedFilm, Marked, MyVoice, Microphone, Reference, RoomMeasure, VoiceChoice, VoicedFilm, VoiceKind, VoiceView as VoiceSetUp } from '../../shared/api';
 import type { FilmInfo } from '../../shared/preview';
@@ -462,7 +462,7 @@ export function VoiceView({
   const ownVoice = !film.voice && (
     <button type="button" className="button" onClick={onOwnVoice} disabled={!canGenerate}
       data-tip={tr("The agent sets the film’s voice to your recording; you record each line here")}>
-      <Circle size={14} /> {tr("Use my own voice")}
+      <Mic size={14} /> {tr("Use my own voice")}
     </button>
   );
 
@@ -514,7 +514,7 @@ export function VoiceView({
           <div className="voice-actions">
             {ownFirst && ownVoice}
             <button type="button" className={ownFirst ? 'button' : 'button primary'} onClick={() => onGenerate(selectedVoice)} disabled={!canGenerate}>
-              <Mic size={14} /> {tr("Generate with agent")}
+              <Sparkles size={14} /> {tr("Generate with agent")}
             </button>
             {!ownFirst && ownVoice}
           </div>
@@ -696,7 +696,7 @@ export function VoiceView({
                               disabled={(!!take.take && !taking) || !!taking?.saving || (busy && !taking)}
                               onClick={() => (taking ? take.stop() : void take.start(line.id))}
                             >
-                              {taking?.saving ? <Loader size={14} className="spin" /> : taking ? <Square size={12} /> : <Circle size={12} />}
+                              {taking?.saving ? <Loader size={14} className="spin" /> : taking ? <Square size={12} /> : <CircleDot size={12} />}
                             </button>
                           )}
                           {recording && (
@@ -761,7 +761,7 @@ export function VoiceView({
                   </p>
                   <button type="button" className="button primary" disabled={!!take.take || busy || !!prompting} onClick={recordNext}
                     data-tip={busy ? tr("Record when the agent has finished its turn") : undefined}>
-                    <Circle size={14} /> {tr("Record {0} lines", { 0: toRecord.length })}
+                    <CircleDot size={14} /> {tr("Record {0} lines", { 0: toRecord.length })}
                   </button>
                 </>
               ) : (

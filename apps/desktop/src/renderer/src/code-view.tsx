@@ -6,7 +6,7 @@
 
 import { WorkspaceTitle } from './workspace-nav';
 import { SystemMessage, usePreferences } from './preferences';
-import { AtSign, Box, ChevronRight, Clapperboard, Copy, ExternalLink, File, FileCode, Folder, FolderOpen, MessageSquare, Quote, Shapes } from 'lucide-react';
+import { AtSign, Box, ChevronRight, Video, Copy, ExternalLink, File, FileCode, Folder, FolderOpen, MessageSquare, Quote, Shapes } from 'lucide-react';
 import { type ReactNode, memo, useEffect, useMemo, useRef, useState } from 'react';
 import { parse, type TokenType } from 'sugar-high/core';
 import { tokenize as css } from 'sugar-high/lang/css';
@@ -418,7 +418,7 @@ const KINDS: Record<FileKind, { label: string; Icon: typeof File }> = {
   blend: { label: 'Blender source', Icon: Shapes },
   script: { label: 'Blender script', Icon: FileCode },
   model: { label: '3D model', Icon: Box },
-  clip: { label: 'Clip', Icon: Clapperboard },
+  clip: { label: 'Clip', Icon: Video },
 };
 
 /** The files the tree draws: the managed intermediates in .oms/jobs/ only when every file is asked for. */

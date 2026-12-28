@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, Crosshair, Download, RefreshCw, Sparkles, TriangleAlert, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Crosshair, FileOutput, RefreshCw, WandSparkles, TriangleAlert, X } from 'lucide-react';
 import type { FilmReview } from '../../shared/api';
 import { Dialog } from './dialog';
 import { SystemMessage, usePreferences } from './preferences';
@@ -72,7 +72,7 @@ export function ReviewPanel({
                         )}
                       </div>
                       <button className="quiet" disabled={!canAsk || disabled} onClick={() => onFix([issue])}>
-                        <Sparkles size={13} />{tr('Ask AI to fix')}
+                        <WandSparkles size={13} />{tr('Ask AI to fix')}
                       </button>
                     </li>
                   ))}
@@ -88,12 +88,12 @@ export function ReviewPanel({
         </button>
         {errors.length > 1 && (
           <button className="button primary" disabled={!canAsk || disabled} onClick={() => onFix(errors)}>
-            <Sparkles size={14} />{tr('Ask AI to fix all errors')}
+            <WandSparkles size={14} />{tr('Ask AI to fix all errors')}
           </button>
         )}
         {result && !errors.length && (
           <button className="button accent" disabled={disabled} onClick={onExport}>
-            <Download size={14} />{tr('Export MP4')}
+            <FileOutput size={14} />{tr('Export MP4')}
           </button>
         )}
       </div>

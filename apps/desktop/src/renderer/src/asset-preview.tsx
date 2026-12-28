@@ -1,4 +1,4 @@
-import { ImageOff, Minus, Plus, Scan, Type, AudioLines } from 'lucide-react';
+import { ImageOff, ZoomOut, ZoomIn, Scan, Type, AudioLines } from 'lucide-react';
 import { type SyntheticEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { Asset } from '../../shared/api';
 import { usePreferences } from './preferences';
@@ -66,9 +66,9 @@ function Picture({ asset, detail, onMetadata, onBroken }: VisualProps) {
         onError={onBroken} style={{ width: `${zoom * 100}%`, height: `${zoom * 100}%` }} />
     </span>
     {detail && <span className="av-tools">
-      <button type="button" className="icon-button" aria-label={t('Zoom out')} disabled={zoom <= 1} onClick={() => setZoom(zoom / 2)}><Minus size={15} /></button>
+      <button type="button" className="icon-button" aria-label={t('Zoom out')} disabled={zoom <= 1} onClick={() => setZoom(zoom / 2)}><ZoomOut size={15} /></button>
       <button type="button" className="icon-button" aria-label={t('Fit image')} data-tip={t('Fit image')} onClick={() => setZoom(1)}><Scan size={15} /></button>
-      <button type="button" className="icon-button" aria-label={t('Zoom in')} disabled={zoom >= 8} onClick={() => setZoom(zoom * 2)}><Plus size={15} /></button>
+      <button type="button" className="icon-button" aria-label={t('Zoom in')} disabled={zoom >= 8} onClick={() => setZoom(zoom * 2)}><ZoomIn size={15} /></button>
     </span>}
   </>;
 }

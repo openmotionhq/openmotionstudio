@@ -1,6 +1,6 @@
 import type { AssetLocation } from '../../shared/preview';
 // One project collection: browse and manage in the workspace, preview or drag directly beside the film.
-import { AtSign, Check, ChevronLeft, ChevronRight, Expand, Image, LayoutGrid, List, Pause, Pencil, Play, Plus, Replace, Search, Trash2, X } from 'lucide-react';
+import { AtSign, Check, ChevronLeft, ChevronRight, Expand, Image, Grid2x2, List, Pause, Pencil, Play, Plus, Replace, Search, Trash2, X } from 'lucide-react';
 import { type DragEvent, type KeyboardEvent, type Ref, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Asset, Reference } from '../../shared/api';
@@ -296,7 +296,7 @@ export function AssetsPanel({ ref, disabled, revision, expanded = false, focusTa
       {expanded && <div className="asset-options">
         {!replaceKind && <Select aria-label={t('Usage')} value={filter} options={[{ value: 'all', label: t('All statuses') }, { value: 'used', label: t('In use') }, { value: 'unused', label: t('Unused') }]} onValueChange={value => { mark([]); setFilter(value); }} />}
         <Select aria-label={t('Sort by')} value={sort} options={[{ value: 'recent', label: t('Recently imported') }, { value: 'name', label: t('Name') }, { value: 'size', label: t('File size') }]} onValueChange={setSort} />
-        <button className="icon-button" aria-label={t('Grid view')} data-tip={t('Grid view')} aria-pressed={!list} onClick={() => setList(false)}><LayoutGrid size={15} /></button>
+        <button className="icon-button" aria-label={t('Grid view')} data-tip={t('Grid view')} aria-pressed={!list} onClick={() => setList(false)}><Grid2x2 size={15} /></button>
         <button className="icon-button" aria-label={t('List view')} data-tip={t('List view')} aria-pressed={list} onClick={() => setList(true)}><List size={16} /></button>
       </div>}
     </div>

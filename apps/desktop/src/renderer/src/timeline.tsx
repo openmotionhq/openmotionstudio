@@ -7,7 +7,7 @@
 
 import { Translated, usePreferences } from './preferences';
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type WheelEvent } from 'react';
-import { ChevronDown, ChevronUp, ChevronsLeft, ChevronsRight, Locate, Minus, Plus, Scan, TriangleAlert } from 'lucide-react';
+import { ChevronDown, ChevronUp, ChevronsLeft, ChevronsRight, Focus, ZoomOut, ZoomIn, Scan, TriangleAlert } from 'lucide-react';
 import { MAX_MARKS, type FilmIssue, type Mark, type Reference, type SceneStills } from '../../shared/api';
 import type { FilmInfo, LayerBox } from '../../shared/preview';
 import { timecode } from './preview';
@@ -408,7 +408,7 @@ export function Timeline({
           data-tip={follow ? tr("Following the playhead while it plays") : tr("Follow the playhead while it plays")}
           onClick={() => setFollow(!follow)}
         >
-          <Locate size={12} />
+          <Focus size={12} />
         </button>
         <button
           className="icon-button"
@@ -418,7 +418,7 @@ export function Timeline({
           disabled={zoom === ZOOM.min}
           onClick={() => zoomTo(zoomBy(zoomNow.current, 0.5))}
         >
-          <Minus size={12} />
+          <ZoomOut size={12} />
         </button>
         <span className="mono" title={tr("Ctrl and the wheel zoom about the pointer")}>
           {Math.round(zoom * 10) / 10}×
@@ -431,7 +431,7 @@ export function Timeline({
           disabled={zoom === ZOOM.max}
           onClick={() => zoomTo(zoomBy(zoomNow.current, 2))}
         >
-          <Plus size={12} />
+          <ZoomIn size={12} />
         </button>
         <button className="icon-button" aria-label={tr("Fit timeline")} data-tip={tr("Fit the whole film")} data-key="Shift Z" onClick={() => zoomTo(ZOOM.min)}>
           <Scan size={12} />

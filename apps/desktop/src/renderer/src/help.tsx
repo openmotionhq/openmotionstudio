@@ -4,7 +4,8 @@ import { matchCommands } from '../../shared/skill-commands';
 import { Example, SkillNotice } from './skill-panel';
 import { useToast } from './toast';
 import { Dialog } from './dialog';
-import { Folder, Search, X, BookOpen, Clapperboard, ClipboardCheck, Download, Images, Mic, Orbit } from 'lucide-react';
+import { Folder, Search, X, Film, ClipboardCheck, FileOutput, Images, Mic } from 'lucide-react';
+import { OmsMotion, OmsPlaybook } from './oms-icons';
 import { SystemMessage, usePreferences } from './preferences';
 import { reason } from './reason';
 
@@ -18,7 +19,7 @@ const shortcuts = [
   ['Show editor shortcuts', ['?']],
 ] as const;
 
-const groupIcons = { Film: Clapperboard, Playbook: BookOpen, Motion: Orbit, Voice: Mic, Media: Images, Review: ClipboardCheck, Export: Download };
+const groupIcons = { Film, Playbook: OmsPlaybook, Motion: OmsMotion, Voice: Mic, Media: Images, Review: ClipboardCheck, Export: FileOutput };
 const groups = BUILTIN_GROUPS.map(group => ({ ...group, Icon: groupIcons[group.name],
   commands: BUILTIN_COMMANDS.filter(c => c.group === group.name) }));
 

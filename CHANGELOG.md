@@ -3,6 +3,14 @@
 Every key change to OpenMotionStudio, newest first, by date. What counts as key and the entry format are in
 `CLAUDE.md`, "The changelog".
 
+## 2026-12-28 — Unify Studio icons and separate project status
+
+- **What:** Films use a filmstrip, playbooks a scroll and motions a pair of dots. Project titles keep their filmstrip while a small badge shows background task status.
+- **Why:** The same items were hard to recognise across Home, the editor and chat, especially when task state replaced the project icon.
+- **Breaking:** None
+- **Upgrade:** Nothing
+- **Refs:** `apps/desktop/src/renderer/src/oms-icons.ts`, `apps/desktop/src/renderer/src/task-ring.tsx`
+
 ## 2026-12-28 — Keep scene drags out of reference attachments
 
 - **What:** Images in the film preview and scene thumbnails in the outline and timeline no longer start native file drags.

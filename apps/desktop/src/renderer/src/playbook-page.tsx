@@ -6,6 +6,7 @@
 // starts where the last one left the playbook.
 
 import { ArrowLeft, ArrowRight, Quote, Image as ImageIcon, Pause, Pencil, Play, Volume2, VolumeX, X } from 'lucide-react';
+import { FilmPlus, OmsPlaybookCheck } from './oms-icons';
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CoverSource, PlaybookMdChapter, PlaybookMdLesson, LibraryProject, PlaybookEntry, PlaybookExample, PlaybookNeed, PlaybookSource, PlaybookTexts, ShareInfo } from '../../shared/api';
 import { Dialog } from './dialog';
@@ -723,7 +724,7 @@ export function PlaybookPage({ playbook, films, disabled, notes, onBack, onUse, 
           <div className="playbook-page-actions">
             <button className="button primary" disabled={disabled || playbook.tooNew} onClick={() => { silence(); onUse(); }}>
               {t(mine ? 'New film' : 'Use this playbook')}
-              <ArrowRight size={16} />
+              {mine ? <FilmPlus size={16} /> : <OmsPlaybookCheck size={16} />}
             </button>
             {mine && (
               <button className="quiet" disabled={disabled || !playbook.coverImage} onClick={() => setSharing(true)}>

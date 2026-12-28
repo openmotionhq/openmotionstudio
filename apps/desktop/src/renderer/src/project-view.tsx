@@ -9,26 +9,26 @@ import { SystemMessage, Translated, usePreferences } from './preferences';
 import { translate } from '../../shared/i18n';
 import {
   Maximize2,
-  FilePlus2,
   Plus,
   CircleAlert,
   ChevronDown,
   CircleHelp,
   Copy,
-  Download,
+  FileOutput,
   FolderOpen,
   History,
-  ListChecks,
+  ClipboardCheck,
   Home,
   PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
-  Pencil,
   FolderPen,
   X,
   RefreshCw,
-  Clapperboard,
+  Trash2,
 } from 'lucide-react';
+import { ProjectMark } from './task-ring';
+import { FilmPen, FilmPlus } from './oms-icons';
 import { Activity, type DragEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type AgentKind,
@@ -180,7 +180,7 @@ function Shortcuts({ onClose, onSettings }: { onClose(): void; onSettings(): voi
  * The project's title and its menu, about this project alone: rename the film (a double-click on the title does too),
  * rename or open its folder, and copy it as a new project.
  */
-export function ProjectMenu({ project, onResult, onError, onVersions, onReferences }: { project: Project; onResult?(): void; onError(error: unknown): void; onVersions(): void; onReferences(list: ReferenceList): void }) {
+export function ProjectMenu({ project, task, onResult, onError, onVersions, onReferences }: { project: Project; task?: ProjectTask; onResult?(): void; onError(error: unknown): void; onVersions(): void; onReferences(list: ReferenceList): void }) {
   const { t: tr } = usePreferences();
   const [open, setOpen] = useState(false);
   /** What is being renamed, the film's title or its folder, and the name typed so far. */
@@ -249,6 +249,7 @@ export function ProjectMenu({ project, onResult, onError, onVersions, onReferenc
           onClick={() => setOpen(!open)}
           onDoubleClick={editTitle}
         >
+          <ProjectMark task={task} />
           <span className={project.title || project.provisionalTitle !== undefined ? 'name' : 'name untitled'} title={project.path}><ProjectTitle project={project} /></span>
           <ChevronDown size={13} />
         </button>
@@ -263,7 +264,7 @@ export function ProjectMenu({ project, onResult, onError, onVersions, onReferenc
             </button>
           )}
           <button type="button" role="menuitem" className="icon-item" onClick={editTitle}>
-            <Pencil size={15} aria-hidden="true" />
+            <FilmPen size={15} aria-hidden="true" />
             {tr("Rename…")}
           </button>
           <button type="button" role="menuitem" className="icon-item" onClick={() => { setOpen(false); setNaming({ what: 'folder', text: project.name }); }}>
@@ -288,7 +289,7 @@ export function ProjectMenu({ project, onResult, onError, onVersions, onReferenc
           </button>
           {references > 0 && (
             <button type="button" role="menuitem" className="icon-item" onClick={() => act(() => window.studio.removeReferences().then(onReferences))}>
-              <Clapperboard size={15} aria-hidden="true" />
+              <Trash2 size={15} aria-hidden="true" />
               {tr("Move the {0} reference files to the trash", { 0: references })}
             </button>
           )}
@@ -1173,7 +1174,7 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
       }}>
       {fileDrop && <div className="project-drop" role="status" data-blocked={blocked} data-target={fileDrop}>
         <div>
-          {blocked ? <CircleAlert size={44} /> : <FilePlus2 size={44} strokeWidth={1.6} />}
+          {blocked ? <CircleAlert size={44} /> : <FilmPlus size={44} strokeWidth={1.6} />}
           <strong>{blocked ? tr('Wait for the current task to finish')
             : fileDrop === 'assets' ? tr('Drop to import into this project')
             : fileDrop === 'picture' ? tr('Import and mark this position') : tr('Drop to attach reference files')}</strong>
@@ -1192,7 +1193,7 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
         </button>
         <span className="project-divider" />
 
-        <ProjectMenu project={project} onResult={result ? () => setDismissedResult(null) : undefined} onError={(e) => setToast({ text: reason(e), error: true })} onVersions={() => { silence(); setDialog('history'); }} onReferences={refreshReferences} />
+        <ProjectMenu project={project} task={task} onResult={result ? () => setDismissedResult(null) : undefined} onError={(e) => setToast({ text: reason(e), error: true })} onVersions={() => { silence(); setDialog('history'); }} onReferences={refreshReferences} />
         {project.film ? <WorkspaceNav {...spaces} failed={build?.ok === false} activity={{ ...spaces.activity,
           ...(!build ? { edit: tr('Updating preview…') } : !build.ok ? { edit: tr('Preview failed') } : {}),
           ...(seen && stamp && seen !== stamp ? { playbook: tr('The playbook changed since you last looked') } : {}),
@@ -1215,7 +1216,7 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
               <button type="button" className="button film-check" aria-haspopup="dialog"
                 data-state={blocking || checkError ? 'error' : issues.length ? 'warning' : undefined}
                 disabled={checkDisabled} onClick={() => setDialog('review')}>
-                {checking ? <RefreshCw className="spin" size={15} /> : blocking || checkError ? <CircleAlert size={15} /> : <ListChecks size={15} />}
+                {checking ? <RefreshCw className="spin" size={15} /> : blocking || checkError ? <CircleAlert size={15} /> : <ClipboardCheck size={15} />}
                 <span>{tr('Checks')}</span>
                 {issues.length > 0 && <strong>{issues.length}</strong>}
               </button>
@@ -1227,7 +1228,7 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
                 onClick={() => setDialog('export')}
                 disabled={checkDisabled}
               >
-                <Download size={15} />
+                <FileOutput size={15} />
                 <Translated text="Export" />
               </button>
               <button
@@ -1715,7 +1716,7 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
         <div className="empty">
           <p>{tr("This folder holds no film yet.")}</p>
           <button type="button" className="button primary" onClick={startFilm}>
-            {tr("Start a film here")}
+            <FilmPlus size={16} /> {tr("Start a film here")}
           </button>
         </div>
       )}

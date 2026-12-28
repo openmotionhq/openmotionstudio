@@ -12,10 +12,11 @@ import { isRateLimit } from '../../shared/rate-limit';
 import { SystemMessage, Translated, usePreferences } from './preferences';
 import { type CSSProperties, type FormEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type Ref, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import {
-  Scan, Timer, MousePointer2, Layers, Captions, FileBox, Braces, Loader, AlertTriangle, ArrowUp, ListEnd, AtSign, AudioLines, Ban, BookOpen, Check, ChevronDown, ShieldQuestion, ChevronLeft, ChevronRight, Clapperboard, Clock,
-  Download, FilePen, FileText, Globe, Image, ListChecks, MessageCircleQuestion, Search, Settings2, ShieldCheck, Sparkles, SquareTerminal, Copy,
+  Scan, Timer, MousePointer2, Layers, Captions, FileBox, CodeXml, Loader, AlertTriangle, ArrowUp, ListEnd, AtSign, AudioLines, Ban, Check, ChevronDown, ShieldQuestion, ChevronLeft, ChevronRight, Clapperboard, Clock,
+  Download, FilePen, FileText, Globe, Image, ListChecks, MessageCircleQuestion, Search, Settings2, ClipboardCheck, FileOutput, Film, Video, Paperclip, Images, Cpu, Puzzle, SquareTerminal, Copy,
   FoldVertical, ListRestart, PanelLeftClose, Plus, RotateCcw, Square, Type, Wrench, X, type LucideIcon,
 } from 'lucide-react';
+import { FilmPen, OmsMotion, OmsPlaybook, OmsPlaybookPlus } from './oms-icons';
 import {
   ofPicture,
   type AgentEvent,
@@ -134,16 +135,18 @@ type Tool = Extract<Row, { kind: 'tool' }>;
  */
 const TOOL_MARKS: [RegExp, LucideIcon][] = [
   [/ask|question/i, MessageCircleQuestion],
-  [/title/i, Type],
+  [/title/i, FilmPen],
   [/plan|todo|checklist/i, ListChecks],
-  [/check|verify|review/i, ShieldCheck],
+  [/check|verify|review/i, ClipboardCheck],
   [/still|shot|screenshot|frame|look|image/i, Image],
   [/voice|speak|audio|sound|tts/i, AudioLines],
   [/browse|web|fetch|url|navigate/i, Globe],
-  [/render|export|film/i, Clapperboard],
-  [/playbook|lesson|rule|reference/i, BookOpen],
+  [/render|export/i, FileOutput],
+  [/motion/i, OmsMotion],
+  [/skill/i, Puzzle],
+  [/film/i, Film],
+  [/playbook|lesson|rule|reference/i, OmsPlaybook],
   [/save|download|take|use_/i, Download],
-  [/motion/i, Sparkles],
   [/search|grep|glob|find|list|ls\b/i, Search],
   [/write|edit|patch|change|create|apply|multi/i, FilePen],
   [/read|view|cat|open|get/i, FileText],
@@ -440,7 +443,7 @@ function ApprovalCard({ item, working, onError }: { item: Extract<ChatItem, { ki
 
 const referenceIcons: Record<Reference['kind'], LucideIcon> = {
   scene: Clapperboard, layer: Layers, line: Captions, asset: FileBox,
-  motion: Sparkles, issue: AlertTriangle, code: Braces, reference: Image,
+  motion: OmsMotion, issue: AlertTriangle, code: CodeXml, reference: Image,
 };
 
 /** Bytes as megabytes to one place, for a download's progress. */
@@ -845,7 +848,7 @@ export function AgentChip({
                 }),
               )}
               <button type="button" role="menuitem" className="agent-menu-models" onClick={() => { open(false); onSettings(); }}>
-                <Plus size={14} aria-hidden="true" />
+                <Cpu size={14} aria-hidden="true" />
                 <span className="agent-row-text">
                   <strong>{providers.length ? tr("Add a model service") : tr("Set up a model")}</strong>
                 </span>
@@ -2113,7 +2116,7 @@ export function Assistant({
         })}
         {playbookOffer && !working && (
           <div className="book-offer" role="status">
-            <strong><BookOpen size={15} />{tr('Make more films like this one')}</strong>
+            <strong><OmsPlaybookPlus size={15} />{tr('Make more films like this one')}</strong>
             <p className="note">{tr('The assistant will draft a playbook with your method and starting files. Review it before saving.')}</p>
             <div>
               <button type="button" className="quiet" onClick={playbookOffer.dismiss}>{tr('Not now')}</button>
@@ -2193,7 +2196,7 @@ export function Assistant({
         <ul className="reference-cards" aria-label={tr("References for the next message")}>
           {sending.map((ref, i) => {
             const file = ref.kind === 'reference' ? referenceFiles.find(item => item.id === ref.path && !item.missing) : undefined;
-            const KindIcon = file ? ({ image: Image, clip: Clapperboard, font: Type, audio: AudioLines })[file.kind ?? 'clip'] : referenceIcons[ref.kind];
+            const KindIcon = file ? ({ image: Image, clip: Video, font: Type, audio: AudioLines })[file.kind ?? 'clip'] : referenceIcons[ref.kind];
             return <TrayRow key={file ? file.id : i} card={<TrayPreview item={ref} file={file} film={film} stills={stills} />}
               data-highlighted={feedback?.refs.some(item => sameReference(item, ref)) || undefined}
               className={file ? 'attachment-card' : ref === selectionRef ? 'selection' : undefined}>
@@ -2344,7 +2347,7 @@ export function Assistant({
           <ul className="composer-quotes" aria-label={tr('Playbook excerpts')}>
             {quotes.map((quote, i) => (
               <li key={i}>
-                <BookOpen size={14} />
+                <OmsPlaybook size={14} />
                 <details>
                   <summary>{quote.heading}</summary>
                   <p>{quote.text}</p>
@@ -2442,11 +2445,11 @@ export function Assistant({
               <span className="menu add-menu" role="menu">
                 {(
                   [
-                    ['Add reference files…', 'Videos, images, fonts and audio from your computer', () => onAddReference()],
-                    ['From the assets', 'Choose assets in the library to quote in chat', () => onOpenPanel('assets')],
-                    ['From the motion library', 'A look from motionhub to apply', () => onOpenPanel('motions')],
+                    [Paperclip, 'Add reference files…', 'Videos, images, fonts and audio from your computer', () => onAddReference()],
+                    [Images, 'From the assets', 'Choose assets in the library to quote in chat', () => onOpenPanel('assets')],
+                    [OmsMotion, 'From the motion library', 'A look from motionhub to apply', () => onOpenPanel('motions')],
                   ] as const
-                ).map(([label, line, act]) => (
+                ).map(([Icon, label, line, act]) => (
                   <button
                     key={label}
                     type="button"
@@ -2456,6 +2459,7 @@ export function Assistant({
                       act();
                     }}
                   >
+                    <Icon size={15} aria-hidden="true" />
                     {tr(label)}
                     <span>{tr(line)}</span>
                   </button>

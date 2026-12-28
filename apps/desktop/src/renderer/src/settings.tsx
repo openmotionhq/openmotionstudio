@@ -7,7 +7,7 @@ import { UpdateSettings } from './updates';
 import { flushSync } from 'react-dom';
 import { Dialog } from './dialog';
 import { Select } from './select';
-import { ArrowLeft, BookOpen, Check, ChevronRight, ClipboardPaste, ExternalLink, Folder, KeyRound, Loader, LogIn, Mic, Plus, RefreshCw, SlidersHorizontal, Sparkles, Volume2, Wrench, X } from 'lucide-react';
+import { ArrowLeft, Puzzle, Check, ChevronRight, ClipboardPaste, ExternalLink, Folder, KeyRound, Loader, LogIn, Mic, Plus, RefreshCw, SlidersHorizontal, Bot, Volume2, Wrench, X } from 'lucide-react';
 import { type FormEvent, type Ref, useContext, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { ModelCatalogue, ModelCatalogueNotice } from './catalogue';
 import type {
@@ -1481,10 +1481,10 @@ function RemoveFromStudio({ lead, kept, after, busy, onRemove }: { lead: string;
 /** Settings' sections, in the order a sidebar lists them: by what the person comes to do (ADR 0067). */
 export const settingsSections = (chinese: boolean) => [
   ['general', 'General', SlidersHorizontal],
-  ['assistants', 'Assistants', Sparkles],
+  ['assistants', 'Assistants', Bot],
   ['voices', chinese ? 'Voice services' : 'Voice', Mic],
   ['tools', 'MCP Tools', Wrench],
-  ['skills', 'Skills', BookOpen],
+  ['skills', 'Skills', Puzzle],
 ] as const;
 export type SettingsSection = ReturnType<typeof settingsSections>[number][0];
 

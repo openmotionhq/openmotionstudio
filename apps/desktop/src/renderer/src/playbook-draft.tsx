@@ -3,7 +3,8 @@
 // editable on demand, what it needs, the files it keeps). Nothing is saved until they save (savePlaybookDraft), which
 // builds its files as a new film first and refuses a playbook whose films would not build.
 
-import { BookOpen, Check, ChevronRight, Pencil, X } from 'lucide-react';
+import { Check, ChevronRight, Pencil, X } from 'lucide-react';
+import { OmsPlaybook } from './oms-icons';
 import { useState } from 'react';
 import type { ChatItem, PlaybookDraft, PlaybookDraftView, PlaybookNeed } from '../../shared/api';
 import { Dialog } from './dialog';
@@ -118,7 +119,7 @@ export function DraftCard({ item }: { item: DraftItem }) {
           )}
           <div className="ask-options">
             <button type="button" className="button primary" disabled={saving || !name.trim()} onClick={() => void save()}>
-              <BookOpen size={14} />
+              <OmsPlaybook size={14} />
               {saving ? tr('Saving…') : tr('Save the playbook')}
             </button>
             <button type="button" className="button quiet" disabled={saving} onClick={() => setOpen(true)}>

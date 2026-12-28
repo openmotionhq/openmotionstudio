@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { BookOpen, Code2, Film, Globe, Images, LayoutGrid, Mic, Sparkles, X } from 'lucide-react';
+import { CodeXml, Film, Globe, Images, LayoutGrid, Mic, X } from 'lucide-react';
+import { OmsMotion, OmsPlaybook } from './oms-icons';
 import { usePreferences } from './preferences';
 import './workspace-nav.css';
 
 export type Workspace = import('../../shared/api').WorkspaceRequest['workspace'];
 
-const icons = { edit: Film, assets: Images, motions: Sparkles, voice: Mic, browser: Globe, code: Code2, playbook: BookOpen };
+const icons = { edit: Film, assets: Images, motions: OmsMotion, voice: Mic, browser: Globe, code: CodeXml, playbook: OmsPlaybook };
 
 interface Props {
   active: Workspace;
