@@ -20,7 +20,7 @@ const covered = () => !!document.querySelector('dialog[open], [role=dialog], .di
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
-export function BrowserView({ onClose }: { onClose: () => void }) {
+export function BrowserView({ onClose, operation }: { onClose: () => void; operation?: string }) {
   const { t: tr } = usePreferences();
   const [state, setState] = useState<BrowserState>(BLANK);
   const [address, setAddress] = useState('');
@@ -135,7 +135,7 @@ export function BrowserView({ onClose }: { onClose: () => void }) {
             onChange={(event) => setAddress(event.target.value)}
           />
         </form>
-        {state.driver === 'agent' && <span className="browser-pill">{tr("The agent is browsing")}</span>}
+        {state.driver === 'agent' && <span className="browser-pill">{operation ? tr('Agent · {0}', { 0: operation }) : tr("The agent is browsing")}</span>}
         {state.driver === 'recording' && (
           <span className="browser-pill recording">
             <Circle size={9} />

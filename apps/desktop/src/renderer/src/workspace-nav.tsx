@@ -14,6 +14,9 @@ interface Props {
   playbook?: string;
   available: Workspace[];
   activity: Partial<Record<Workspace, string>>;
+  browserDetail?: string;
+  browserCompact?: boolean;
+  browserStatus?: 'busy' | 'approval' | 'failed' | 'done' | 'idle' | 'recording';
   recording: boolean;
   failed?: boolean;
   pending: Workspace | null;
@@ -34,7 +37,7 @@ export function WorkspaceTitle({ id }: { id: Exclude<Workspace, 'edit'> }) {
   return <h2 className="workspace-title">{labels[id]}</h2>;
 }
 
-export function WorkspaceNav({ active, fixed, playbook, tabs, available, activity, recording, failed, pending, onOpen, onClose }: Props) {
+export function WorkspaceNav({ active, fixed, playbook, tabs, available, activity, browserDetail, browserStatus, browserCompact, recording, failed, pending, onOpen, onClose }: Props) {
   const { t } = usePreferences();
   const labels = useWorkspaceLabels();
   const root = useRef<HTMLElement>(null);
@@ -42,13 +45,15 @@ export function WorkspaceNav({ active, fixed, playbook, tabs, available, activit
   const trigger = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState<'tools' | Workspace | null>(null);
   const open = menu !== null;
-  const closable = tabs.filter(id => !fixed.includes(id));
+  const compact = browserCompact && browserStatus !== 'approval' && pending !== 'browser';
+  const closable = tabs.filter(id => !fixed.includes(id) && !(id === 'browser' && compact));
   const context = menu && menu !== 'tools' ? menu : null;
   const others = closable.filter(id => id !== context);
   const modeButton = (id: Workspace) => root.current?.querySelector<HTMLButtonElement>(`[data-workspace="${id}"] .wn-open`);
   const [overflow, setOverflow] = useState<Workspace[]>([]);
-  const priority = (id: Workspace) => id === active ? 0 : fixed.includes(id) ? 1 : id === pending ? 2
-    : recording && id === 'browser' ? 3 : activity[id] ? 4 : 5;
+  const liveBrowser = !!activity.browser || recording || pending === 'browser';
+  const priority = (id: Workspace) => id === active || id === 'edit' || (id === 'browser' && liveBrowser)
+    ? 0 : fixed.includes(id) ? 1 : id === pending ? 2 : activity[id] ? 3 : 4;
   const order = [...tabs].sort((a, b) => priority(a) - priority(b)).join(' ');
   const keys = tabs.join(' ');
 
@@ -67,7 +72,7 @@ export function WorkspaceNav({ active, fixed, playbook, tabs, available, activit
       for (const id of order.split(' ') as Workspace[]) {
         const tab = elements.find((el) => el.dataset.workspace === id)!;
         const width = tab.getBoundingClientRect().width + gap;
-        if (id !== active && id !== 'edit' && remaining < width) hidden.push(id);
+        if (priority(id) !== 0 && remaining < width) hidden.push(id);
         else remaining -= width;
       }
       const selected = elements.find(el => el.dataset.workspace === active)!;
@@ -81,7 +86,7 @@ export function WorkspaceNav({ active, fixed, playbook, tabs, available, activit
     for (const el of [nav, tools, ...elements]) observer.observe(el);
     measure();
     return () => observer.disconnect();
-  }, [keys, order, active, overflow]);
+  }, [keys, order, active, liveBrowser, overflow]);
 
   useEffect(() => {
     if (!open) return;
@@ -152,10 +157,17 @@ export function WorkspaceNav({ active, fixed, playbook, tabs, available, activit
   function state(id: Workspace) {
     if (id === 'edit' && failed) return 'failed';
     if (id === 'playbook' && activity[id]) return 'updated';
+    if (id === 'browser' && browserStatus && pending !== id) return browserStatus === 'approval' ? 'pending' : browserStatus;
     return pending === id ? 'pending' : recording && id === 'browser' ? 'recording' : activity[id] ? 'busy' : undefined;
   }
   function status(id: Workspace) {
+    if (id === 'browser' && browserStatus === 'approval') return activity.browser ?? t('Waiting for you');
     return pending === id ? t('Waiting for you') : activity[id];
+  }
+  function description(id: Workspace) {
+    if (id === 'playbook' && playbook) return [playbook, status(id)].filter(Boolean).join(' · ');
+    if (id === 'browser' && browserDetail) return [status(id), browserDetail].filter(Boolean).join(' · ');
+    return status(id);
   }
   function show(id: Workspace) {
     setMenu(null);
@@ -178,9 +190,10 @@ export function WorkspaceNav({ active, fixed, playbook, tabs, available, activit
         <div className="wn-slider" ref={slider} aria-hidden="true" />
         {tabs.map((id) => {
           const Icon = icons[id];
-          const message = id === 'playbook' && playbook ? [playbook, status(id)].filter(Boolean).join(' · ') : status(id);
+          const message = description(id);
           return (
-            <div key={id} className="wn-tab" data-workspace={id} data-state={state(id)} aria-hidden={id !== active && overflow.includes(id) || undefined}>
+            <div key={id} className="wn-tab" data-workspace={id} data-state={state(id)} data-compact={id === 'browser' && compact || undefined}
+              aria-hidden={id !== active && overflow.includes(id) || undefined}>
               <button type="button" className="wn-open" aria-current={active === id ? 'page' : undefined}
                 aria-label={labels[id]} aria-description={message}
                 data-tip={message ? `${labels[id]} · ${message}` : labels[id]}
@@ -209,7 +222,7 @@ export function WorkspaceNav({ active, fixed, playbook, tabs, available, activit
                 }}
                 onMouseDown={event => { if (event.button === 1) event.preventDefault(); }}
                 onAuxClick={event => {
-                  if (event.button !== 1 || fixed.includes(id)) return;
+                  if (event.button !== 1 || !closable.includes(id)) return;
                   event.preventDefault();
                   close([id]);
                 }}
@@ -221,7 +234,7 @@ export function WorkspaceNav({ active, fixed, playbook, tabs, available, activit
                 }}>
                 <Icon size={15} />{state(id) && <i />}
                 <span>{labels[id]}</span>
-                {message && id !== 'playbook' && <small>{message}</small>}
+                {id !== 'playbook' && status(id) && <small>{status(id)}</small>}
               </button>
             </div>
           );
@@ -229,7 +242,7 @@ export function WorkspaceNav({ active, fixed, playbook, tabs, available, activit
       </div>
       <div className="wn-anchor">
         <button ref={trigger} type="button" className="wn-tools" aria-haspopup="menu" aria-expanded={menu === 'tools'}
-          aria-label={t('Tools')} data-tip={alert ? `${labels[alert]} · ${status(alert) ?? ''}` : t('Tools')}
+          aria-label={t('Tools')} data-tip={alert ? `${labels[alert]} · ${description(alert) ?? ''}` : t('Tools')}
           data-state={alert && state(alert)} onClick={() => setMenu(menu === 'tools' ? null : 'tools')}>
           <LayoutGrid size={15} />{alert && <i />}
         </button>

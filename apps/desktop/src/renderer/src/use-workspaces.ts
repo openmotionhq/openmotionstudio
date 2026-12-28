@@ -5,7 +5,7 @@ import { useWorkspaceActivity } from './use-workspace-activity';
 
 /** Only a person's visit pins a live tool. Closing it hides the activity, never the job. */
 export function useWorkspaces(available: Workspace[], locate: (request: WorkspaceRequest) => void, playbook?: string) {
-  const { activity, recording } = useWorkspaceActivity();
+  const { activity, recording, browserStatus, browserDetail, dismissBrowserResult } = useWorkspaceActivity();
   const [current, setCurrent] = useState<Workspace>('edit');
   const [pinned, pin] = useState<Workspace[]>(['edit']);
   const [hidden, hide] = useState<Workspace[]>([]);
@@ -15,7 +15,9 @@ export function useWorkspaces(available: Workspace[], locate: (request: Workspac
   const pending = requests.find(r => r.participation && available.includes(r.workspace))?.workspace ?? null;
   const fixed: Workspace[] = playbook ? ['edit', 'playbook'] : ['edit'];
   if (available.includes('voice')) fixed.push('voice');
-  const tabs = [...new Set([...fixed, ...pinned, ...live.filter(id => !hidden.includes(id)), ...requests.map(r => r.workspace), active])].filter(id => available.includes(id));
+  const browserCompact = hidden.includes('browser') && active !== 'browser';
+  const visible = live.filter(id => !hidden.includes(id) || (id === 'browser' && browserStatus !== 'done' && browserStatus !== 'failed'));
+  const tabs = [...new Set([...fixed, ...pinned, ...visible, ...requests.map(r => r.workspace), active])].filter(id => available.includes(id));
 
   function open(id: Workspace, target = requests.find(r => r.workspace === id)) {
     if (target) locate(target);
@@ -29,7 +31,8 @@ export function useWorkspaces(available: Workspace[], locate: (request: Workspac
     if (fixed.includes(id)) return;
     if (id === active) setCurrent('edit');
     pin(ids => ids.filter(key => key !== id));
-    if (live.includes(id)) hide(ids => [...ids, id]);
+    if (id === 'browser' && (browserStatus === 'done' || browserStatus === 'failed')) dismissBrowserResult();
+    else if (live.includes(id)) hide(ids => ids.includes(id) ? ids : [...ids, id]);
     setRequests(items => items.filter(r => r.workspace !== id));
   }
   function request(r: WorkspaceRequest, manual: boolean) {
@@ -46,5 +49,5 @@ export function useWorkspaces(available: Workspace[], locate: (request: Workspac
   useEffect(() => {
     if (current !== active) setCurrent(active);
   }, [current, active]);
-  return { active, fixed, playbook, pinned, tabs, available, activity, recording, pending, onOpen: open, onClose: close, request };
+  return { active, fixed, playbook, pinned, tabs, available, activity, recording, browserStatus, browserDetail, browserCompact, pending, onOpen: open, onClose: close, request };
 }

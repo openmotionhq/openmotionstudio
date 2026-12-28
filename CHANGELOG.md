@@ -3,6 +3,14 @@
 Every key change to OpenMotionStudio, newest first, by date. What counts as key and the entry format are in
 `CLAUDE.md`, "The changelog".
 
+## 2026-12-28 — Follow browser work from the workspace strip
+
+- **What:** Browser shows actions, approvals, recording time and outcomes without switching views. Closing it during work leaves a compact indicator.
+- **Why:** The tab could disappear between calls or while the first site awaited approval.
+- **Breaking:** None
+- **Upgrade:** Nothing
+- **Refs:** `docs/design.md`, `apps/desktop/src/renderer/src/use-workspace-activity.ts`
+
 ## 2026-12-28 — Keep selection outlines visible against the film
 
 - **What:** Element picks, region marks and layer outlines adapt to the picture beneath each edge. Labels and numbers keep their cobalt fill with a light rim.

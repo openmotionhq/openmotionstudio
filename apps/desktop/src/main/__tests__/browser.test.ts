@@ -9,6 +9,7 @@ import { freeName, takeName } from '../browser-take';
 import { siteOf } from '../approvals';
 import { addressOf, Browser, type BrowseTurn, deviceOf, guarded, pointOf, stepsOf } from '../browser';
 import { nearby } from '../mcp';
+import type { BrowserState } from '../../shared/api';
 
 vi.mock('electron', () => ({}));
 
@@ -19,7 +20,8 @@ describe('browser calls while the project has no visible editor', () => {
     const controller = new AbortController();
     const ask = vi.fn<BrowseTurn['ask']>().mockResolvedValue('deny');
     const turn: BrowseTurn = { dir: '', signal: controller.signal, allowed: new Set(), ask, record: run => run() };
-    const browser = new Browser({ window: () => host, changed() {}, frame() {}, ffmpeg: () => '', waitingForWindow: value => waiting.push(value) });
+    const states: BrowserState[] = [];
+    const browser = new Browser({ window: () => host, changed: state => states.push(state), frame() {}, ffmpeg: () => '', waitingForWindow: value => waiting.push(value) });
     const attach = (minimized = false) => {
       const window = Object.assign(new EventEmitter(), {
         contentView: { children: [] }, visible: false, minimized,
@@ -31,8 +33,23 @@ describe('browser calls while the project has no visible editor', () => {
     };
     const detach = () => { host = null; browser.moved(); };
     const open = () => browser.run(turn, 'browse_open', { url: 'https://example.com' });
-    return { browser, turn, waiting, controller, ask, attach, detach, open };
+    return { browser, turn, waiting, controller, ask, attach, detach, open, states };
   }
+
+  it('announces the first approval before a tab exists without publishing the address or typed input', async () => {
+    const { browser, turn, attach, states } = setup();
+    attach().visible = true;
+    const result = browser.run(turn, 'browse_open', { url: 'https://example.com/private?token=secret' });
+    expect(states.map(s => s.activity?.operation)).toEqual(['opening', 'approval']);
+    expect(browser.state().activity).toEqual({ operation: 'approval', host: 'example.com', startedAt: expect.any(Number) });
+    expect((await result).ok).toBe(false);
+    expect(states.at(-1)?.driver).toBe('person');
+    expect(states.at(-1)?.activity).toBeUndefined();
+    await browser.run(turn, 'browse_act', { action: 'type', text: 'secret' });
+    expect(states.at(-2)?.activity?.operation).toBe('typing');
+    expect(states.at(-1)?.activity).toBeUndefined();
+    expect(JSON.stringify(states)).not.toMatch(/secret|private/);
+  });
 
   it('waits for the replacement window to show and still requires approval', async () => {
     const { open, ask, waiting, attach } = setup();

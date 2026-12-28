@@ -9,7 +9,7 @@ import { useWorkspaces } from '../use-workspaces';
 let root: Root;
 let current: ReturnType<typeof useWorkspaces>;
 let agent: (event: AgentEvent) => void;
-let browser: (state: Pick<BrowserState, 'driver' | 'seconds'>) => void;
+let browser: (state: Pick<BrowserState, 'driver'> & Partial<BrowserState>) => void;
 let snapshot: typeof browser;
 let voice: (progress: { done: number; of: number }) => void;
 const locate = vi.fn();
@@ -35,6 +35,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   window.close();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -82,19 +83,60 @@ it('tracks overlapping calls by id, ignores manual narration and clears interrup
   expect(current.activity).toEqual({});
 });
 
-it('does not take the editor away and does not resurrect a dismissed recording on every tick', () => {
+it('keeps a dismissed recording compact without taking focus on each tick', () => {
   act(() => browser({ driver: 'recording', seconds: 1 }));
   expect(current.tabs).toEqual(['edit', 'browser']);
   expect(current.active).toBe('edit');
   act(() => current.onClose('browser'));
   act(() => browser({ driver: 'recording', seconds: 2 }));
-  expect(current.tabs).toEqual(['edit']);
+  expect(current.tabs).toEqual(['edit', 'browser']);
+  expect(current.browserCompact).toBe(true);
   act(() => browser({ driver: 'person' }));
   act(() => browser({ driver: 'agent' }));
   expect(current.tabs).toEqual(['edit', 'browser']);
   act(() => current.onOpen('browser'));
+  expect(current.browserCompact).toBe(false);
   act(() => browser({ driver: 'person' }));
   expect(current.tabs).toEqual(['edit', 'browser']);
+});
+
+it('shows the first call, keeps the tab between actions and expires only completed work', () => {
+  vi.useFakeTimers();
+  act(() => agent({ type: 'tool', id: 'a', name: 'browse_open', summary: '' }));
+  expect(current.tabs).toContain('browser');
+  act(() => browser({ driver: 'agent', activity: { operation: 'approval', host: 'example.com', startedAt: 1 } }));
+  expect(current).toMatchObject({ browserStatus: 'approval', browserDetail: 'example.com', active: 'edit' });
+  act(() => {
+    browser({ driver: 'person', url: 'https://example.com/path?secret=123', title: 'Example' });
+    agent({ type: 'tool-result', id: 'a', ok: true, text: '' });
+    vi.advanceTimersByTime(6000);
+  });
+  expect(current.browserDetail).toBe('example.com · Example');
+  expect(current.browserStatus).toBe('idle');
+  act(() => agent({ type: 'end' }));
+  expect(current.browserStatus).toBe('done');
+  act(() => vi.advanceTimersByTime(5000));
+  expect(current.tabs).not.toContain('browser');
+});
+
+it('keeps failures visible and never displays input or tool output', () => {
+  act(() => {
+    agent({ type: 'tool', id: 'a', name: 'browse_act', summary: 'secret' });
+    browser({ driver: 'agent', activity: { operation: 'typing', startedAt: 1 } });
+  });
+  expect(current.activity.browser).toBe('Typing');
+  act(() => {
+    browser({ driver: 'person' });
+    agent({ type: 'tool-result', id: 'a', ok: false, text: 'secret' });
+    agent({ type: 'end' });
+  });
+  expect(current.browserStatus).toBe('failed');
+  expect(current.browserDetail).toBe('');
+  act(() => current.onClose('browser'));
+  expect(current.tabs).not.toContain('browser');
+  expect(current.browserStatus).toBeUndefined();
+  act(() => agent({ type: 'tool', id: 'b', name: 'browse_open', summary: '' }));
+  expect(current.browserCompact).toBe(false);
 });
 
 it('defers targeting until a person opens the request', () => {

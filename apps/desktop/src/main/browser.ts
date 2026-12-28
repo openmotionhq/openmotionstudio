@@ -99,6 +99,26 @@ const text = (value: string, ok = true): ToolOutcome => ({ ok, content: value, t
 /** A tab's address as the person is shown it: nothing for a blank one. */
 const pageAddress = (url: string | undefined) => (!url || url === 'about:blank' ? '' : url);
 
+function operationOf(name: string, action: unknown): NonNullable<BrowserState['activity']>['operation'] {
+  switch (name) {
+    case 'browse_open': return 'opening';
+    case 'browse_snapshot': return 'reading';
+    case 'browse_edit': return 'editing';
+    case 'browse_shot': return 'capturing';
+    case 'browse_take': return 'saving';
+    case 'browse_record': return 'recording';
+    case 'browse_act':
+      switch (action) {
+        case 'click': return 'clicking';
+        case 'type': return 'typing';
+        case 'scroll': return 'scrolling';
+        case 'wait': return 'waiting';
+        case 'back': case 'forward': case 'reload': return 'opening';
+      }
+  }
+  return 'operating';
+}
+
 /** A point in the page, in its CSS pixels (a take's in the take's pixels): for what has no element, as a canvas or a map. */
 export type Point = [number, number];
 /** Where an action points: an element, by its target, or a point. */
@@ -251,6 +271,7 @@ export class Browser {
   private rules: EditRule[] = [];
   private edits = 0;
   private driver: BrowserState['driver'] = 'person';
+  private activity: BrowserState['activity'];
   /** The turn whose tool call runs now, and the last turn that called one. */
   private turn: BrowseTurn | null = null;
   private lastTurn: BrowseTurn | null = null;
@@ -298,6 +319,7 @@ export class Browser {
       canGoBack: !!contents?.navigationHistory.canGoBack(),
       canGoForward: !!contents?.navigationHistory.canGoForward(),
       driver: this.driver,
+      ...(this.activity && { activity: this.activity }),
       ...(this.take ? { seconds: Math.floor(this.take.recorder.clock()) } : {}),
       edits: this.here().map((rule) => describeLine(rule)),
       tabs: this.tabs.map((tab) => ({ id: tab.id, title: tab.contents.getTitle(), url: pageAddress(tab.contents.getURL()), loading: tab.contents.isLoading() })),
@@ -562,7 +584,6 @@ export class Browser {
     this.refused = null;
     this.dialogs = [];
     this.opened = [];
-    this.tell();
     try {
       return await this.call(name, input, turn);
     } catch (error) {
@@ -570,22 +591,25 @@ export class Browser {
     } finally {
       this.turn = null;
       this.driver = 'person';
-      this.tell();
+      this.activity = undefined;
+      this.tell(true);
     }
   }
 
   private async call(name: string, input: Record<string, unknown>, turn: BrowseTurn): Promise<ToolOutcome> {
+    const url = name === 'browse_open' ? addressOf(input.url) : undefined;
+    this.activity = { operation: operationOf(name, input.action), startedAt: Date.now(), ...(url && { host: url.hostname }) };
+    this.tell(true);
+    if (url) {
+      const device = deviceOf(input);
+      if (input.new_tab === true && this.tabs.length >= MAX_TABS) throw new Error(`${MAX_TABS} tabs are open, the most the browser keeps: close one with browse_tab.`);
+      await this.admit(url, turn);
+      if (input.new_tab === true || !this.tab) await this.activate(this.open());
+      if (device !== undefined) await this.lay(this.current(), device);
+      await this.load(url.href);
+      return text(`${this.where()}\n${await this.snapshot('controls', undefined)}${this.notes()}`);
+    }
     switch (name) {
-      case 'browse_open': {
-        const url = addressOf(input.url);
-        const device = deviceOf(input);
-        if (input.new_tab === true && this.tabs.length >= MAX_TABS) throw new Error(`${MAX_TABS} tabs are open, the most the browser keeps: close one with browse_tab.`);
-        await this.admit(url, turn);
-        if (input.new_tab === true || !this.tab) await this.activate(this.open());
-        if (device !== undefined) await this.lay(this.current(), device);
-        await this.load(url.href);
-        return text(`${this.where()}\n${await this.snapshot('controls', undefined)}${this.notes()}`);
-      }
       case 'browse_snapshot':
         await this.onPage(turn);
         return text(`${this.where()}\n${await this.snapshot(input.mode === 'text' ? 'text' : 'controls', typeof input.query === 'string' ? input.query : undefined)}${this.notes()}`);
@@ -739,6 +763,19 @@ export class Browser {
     if (this.driver !== 'person') this.blocked = url;
   }
 
+  private async ask(turn: BrowseTurn, asked: Omit<Approval, 'id'>, host: string): Promise<ApprovalAnswer> {
+    const previous = this.activity;
+    if (!previous) return turn.ask(asked);
+    this.activity = { ...previous, operation: 'approval', host };
+    this.tell(true);
+    try {
+      return await turn.ask(asked);
+    } finally {
+      this.activity = previous;
+      this.tell(true);
+    }
+  }
+
   /** Puts `url`'s site to the person, unless they allowed it already; throws when they decline. */
   private async admit(url: URL, turn: BrowseTurn, recorder?: Recorder): Promise<void> {
     if (this.permits(url.href)) return;
@@ -757,7 +794,8 @@ export class Browser {
           reason: 'The browser keeps your sign-ins: where you are signed in to this site, the agent reads and acts as you. A click that may send, publish, buy or delete is asked again.',
           ...forSession(browseScope(site), BROWSE_LABEL),
         };
-    const answer = await (recorder ? recorder.pause(() => turn.ask(asked)) : turn.ask(asked));
+    const ask = () => this.ask(turn, asked, url.hostname);
+    const answer = await (recorder ? recorder.pause(ask) : ask());
     if (answer === 'deny') throw new Error(`The person declined to let you browse ${site}.`);
     if (turn.signal.aborted || !this.visible()) throw new Error('The browser is no longer active. Open the editor before browsing.');
     // Allowed for the session, the turn's asker keeps it; once, it holds until the agent goes to another site.
@@ -1009,7 +1047,7 @@ export class Browser {
       reason: info.submit ? 'It sends a form, as you, where you are signed in.' : 'It may send, publish, buy or delete something, as you, where you are signed in.',
       choices: ['once', 'deny'],
     };
-    if ((await turn.ask(asked)) === 'deny') throw new Error(`The person declined the click on “${shown}”.`);
+    if ((await this.ask(turn, asked, site)) === 'deny') throw new Error(`The person declined the click on “${shown}”.`);
   }
 
   private async pointer(type: string, at: [number, number], extra: Record<string, unknown> = {}): Promise<void> {

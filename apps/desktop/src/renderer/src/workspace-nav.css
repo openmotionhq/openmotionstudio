@@ -58,6 +58,8 @@
   visibility: hidden;
 }
 
+.wn-tab[data-compact] :is(span, small) { display: none; }
+
 .workspace-nav .wn-open {
   height: 30px;
   padding-inline: 13px;
@@ -117,6 +119,8 @@
 }
 
 .workspace-nav [data-state=pending] i { background: var(--changed); }
+.workspace-nav [data-state=idle] i { background: var(--muted); }
+.workspace-nav [data-state=done] i { background: var(--good); }
 .workspace-nav :is([data-state=recording], [data-state=failed]) i { background: var(--bad); }
 .workspace-nav :is([data-state=recording], [data-state=failed]) small { color: var(--bad); }
 
@@ -132,6 +136,15 @@
   .wn-tab[data-workspace=edit]:not(:has([aria-current])) span { display: none; }
 }
 
-@container (max-width: 245px) {
+@container (max-width: 360px) {
+  .wn-tab[data-workspace=browser][data-state] span { display: none; }
+}
+
+@container (max-width: 280px) {
   .wn-open span { display: none; }
+}
+
+@container (max-width: 185px) {
+  .workspace-nav .wn-open { padding-inline: 6px; }
+  .wn-open i { position: absolute; top: 2px; right: 1px; }
 }

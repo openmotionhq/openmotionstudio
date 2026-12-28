@@ -1050,6 +1050,12 @@ export interface BrowserState {
   canGoForward: boolean;
   /** Who drives it now: the person, the agent, or a take the agent records. */
   driver: 'person' | 'agent' | 'recording';
+  /** Safe for the workspace indicator: never include tool arguments, input text or full addresses. */
+  activity?: {
+    operation: 'opening' | 'reading' | 'clicking' | 'typing' | 'scrolling' | 'waiting' | 'capturing' | 'recording' | 'editing' | 'saving' | 'operating' | 'approval';
+    host?: string;
+    startedAt: number;
+  };
   /** How long the take has run, while one records. */
   seconds?: number;
   /** The page edits in force on the page shown, a line each. */
