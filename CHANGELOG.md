@@ -3,6 +3,22 @@
 Every key change to OpenMotionStudio, newest first, by date. What counts as key and the entry format are in
 `CLAUDE.md`, "The changelog".
 
+## 2026-12-28 — Keep the message caret visible at the start of a line
+
+- **What:** The message field keeps its rounded outer frame without clipping the caret at the left edge.
+- **Why:** The unpadded text area inherited rounded corners from standalone fields.
+- **Breaking:** None
+- **Upgrade:** Nothing
+- **Refs:** `apps/desktop/src/renderer/src/styles.css`
+
+## 2026-12-28 — Fit the timeline to its tracks
+
+- **What:** The timeline stops at the last track and gives unused space back to the preview.
+- **Why:** A tall saved timeline left empty space below short track lists.
+- **Breaking:** None
+- **Upgrade:** Nothing
+- **Refs:** `apps/desktop/src/renderer/src/project-view.tsx`
+
 ## 2026-12-27 — Prepare OpenMotionStudio 0.5.2
 
 - **What:** Set Studio to 0.5.2 and prepare Mac ARM64/x64, Windows x64 and Linux x64/ARM64 installers under `openmotionhq/openmotionstudio`. Mac packaging, signing and notarisation run on main and Studio release builds; oms and npm verification remain Linux/Windows only.

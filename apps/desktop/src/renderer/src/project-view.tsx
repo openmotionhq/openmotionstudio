@@ -435,7 +435,7 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
       setSeen(stamp);
     }
   }, [inBook, stamp, seenKey]);
-  /** The timeline's height as drawn, which can be less than the layout's in a short window, so its handle drags from what is seen. */
+  /** Drag from the visible height, even when the tracks or window are shorter than the saved limit. */
   const timelineSheet = useRef<HTMLElement>(null);
   const [timelineHeight, setTimelineHeight] = useState<number | null>(null);
   useEffect(() => {
@@ -1117,9 +1117,8 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
     }
   }
 
-  // The timeline is the height it was dragged to and the stage takes the rest, keeping room for its picture and foot
-  // in a short window, where the timeline gives way. Folded, it is its head.
-  const rows = layout.folded ? `minmax(0, 1fr) ${FOLDED}px` : `minmax(${STAGE_LEAST}px, 1fr) minmax(0, ${layout.bottom}px)`;
+  // Size to the last lane, capped by the dragged height and the space left below the stage.
+  const rows = layout.folded ? `minmax(0, 1fr) ${FOLDED}px` : `minmax(${STAGE_LEAST}px, 1fr) fit-content(${layout.bottom}px)`;
 
   return (
     <main className="project" onDragEnterCapture={overFiles} onDragOverCapture={overFiles}
