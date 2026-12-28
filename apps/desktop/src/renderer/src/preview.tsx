@@ -1024,7 +1024,7 @@ export function Stage({
                     <div className="pick-properties">
                       {shown['font-size'] !== undefined && (
                         <label>
-                          <span>{tr('Font size')} · px</span>
+                          <span>{tr('Font size · px')}</span>
                           <input type="number" min={1} max={2000}
                             value={sizeInput ?? parseFloat(shown['font-size'])}
                             onChange={e => {

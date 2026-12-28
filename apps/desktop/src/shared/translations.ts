@@ -95,6 +95,8 @@ export const zh: Record<string, string> = {
   "Aa Bb": "Aa 永",
   "{0} px": "{0} 像素",
   "Font size": "字号",
+  "Font size · px": "字号 · px",
+  "v{0}": "v{0}",
   "Playback failed.": "播放失败。",
   "Waveform shows the first 30 minutes.": "波形仅显示前 30 分钟。",
   "Waveform unavailable": "无法显示波形",

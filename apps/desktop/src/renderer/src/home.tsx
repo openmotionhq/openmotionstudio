@@ -1238,7 +1238,7 @@ export function Home({ providers, workspace, tasks, busy, error, revision, setti
         <div className="home-brand">
           <Logo size={30} />
           <Wordmark />
-          <small className="home-version">v{studioVersion}</small>
+          <small className="home-version">{t('v{0}', { 0: studioVersion })}</small>
         </div>
         <span className="spacer" />
         {/* The language and the look, one click each; Follow system stays in Settings. */}

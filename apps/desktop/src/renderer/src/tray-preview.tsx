@@ -42,6 +42,7 @@ export function TrayRow({ card, children, ...props }: ComponentProps<'li'> & { c
 }
 
 function Media({ src, name, kind }: { src: string; name: string; kind?: ReferenceVideo['kind'] }) {
+  const { t } = usePreferences();
   const [failed, setFailed] = useState(false);
   const [duration, setDuration] = useState<number>();
   const font = kind === 'font' || /\.(woff2?|ttf|otf)$/i.test(name);
@@ -53,7 +54,7 @@ function Media({ src, name, kind }: { src: string; name: string; kind?: Referenc
     return () => { live = false; document.fonts.delete(face); };
   }, [font, src]);
   if (failed) return null;
-  if (font) return <div className="tray-specimen">Aa Bb 123</div>;
+  if (font) return <div className="tray-specimen">{t('Aa Bb 123')}</div>;
   if (kind === 'audio' || /\.(wav|mp3|ogg|flac|aac|m4a)$/i.test(name)) return <>
     <audio preload="metadata" src={src} onLoadedMetadata={e => setDuration(e.currentTarget.duration)} onError={() => setFailed(true)} />
     <small className="mono">{name.split('.').pop()?.toUpperCase()} {duration !== undefined && Number.isFinite(duration) && timecode(duration)}</small>
