@@ -2400,22 +2400,27 @@ input[type='radio'] {
   border-radius: 0;
 }
 
-/* A narrowing stage lets the film's size go, then the tools' names, then the film's length, so its buttons keep their
-   size even when references and audio controls are present. */
+/* The optional Reference button needs more room than Pick and Region alone. */
 @container (max-width: 920px) {
   .stage-bar .spec {
     display: none;
   }
 }
 
-@container (max-width: 800px) {
-  .pointing button span {
+@container (max-width: 640px) {
+  .pointing:has(> button:nth-child(3)) button span {
     display: none;
   }
 }
 
 @container (max-width: 580px) {
   .stage-bar .timecode span {
+    display: none;
+  }
+}
+
+@container (max-width: 520px) {
+  .pointing button span {
     display: none;
   }
 }
@@ -2469,10 +2474,33 @@ input[type='radio'] {
   cursor: crosshair;
 }
 
+/* Invert the actual film behind just the strokes, not the contents or the labels. */
+.marks :is(.pick-hover, .mark, .selection-box) {
+  --stroke: 2px;
+  --dash: 100%;
+  border: var(--stroke) solid transparent;
+}
+.marks :is(.mark.drawing, .selection-box) { --dash: 60%; }
+.marks :is(.pick-hover, .mark, .selection-box)::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--stroke));
+  pointer-events: none;
+  backdrop-filter: grayscale(1) brightness(0.85) invert(1) contrast(8);
+  --across: linear-gradient(to right, black var(--dash), transparent var(--dash));
+  --down: linear-gradient(to bottom, black var(--dash), transparent var(--dash));
+  mask:
+    var(--across) top / 10px var(--stroke) repeat-x,
+    var(--across) bottom / 10px var(--stroke) repeat-x,
+    var(--down) left / var(--stroke) 10px repeat-y,
+    var(--down) right / var(--stroke) 10px repeat-y;
+}
+.marks :is(.mark .number, .pick-hover span, .selection-box span) {
+  box-shadow: 0 0 0 1px var(--on-stage), 0 1px 4px var(--overlay);
+}
 .pick-hover {
   position: absolute;
   pointer-events: none;
-  border: 1px solid var(--cobalt);
   background: color-mix(in srgb, var(--cobalt) 10%, transparent);
 }
 .pick-hover span {
@@ -2487,12 +2515,7 @@ input[type='radio'] {
 
 .mark {
   position: absolute;
-  border: 2px solid var(--cobalt);
   border-radius: 3px;
-}
-
-.mark.drawing {
-  border-style: dashed;
 }
 
 .mark .number {
@@ -2511,8 +2534,8 @@ input[type='radio'] {
   box-shadow: 0 0 0 2px var(--sheet);
 }
 
-.mark.lit {
-  border-width: 3px;
+.marks .mark.lit {
+  --stroke: 3px;
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--cobalt) 30%, transparent);
 }
 
@@ -4607,6 +4630,7 @@ kbd {
   right: 28px;
   top: 50%;
   transform: translateY(-50%);
+  height: min(26px, 100% - 4px);
   display: none;
   gap: 0;
   padding-left: 16px;
@@ -4621,7 +4645,7 @@ kbd {
 }
 .row-actions .icon-button {
   width: 26px;
-  height: 26px;
+  height: 100%;
   color: var(--muted);
 }
 .row-actions .icon-button:hover {
@@ -4640,12 +4664,10 @@ kbd {
 }
 .selection-box {
   position: absolute;
-  border: 1px dashed var(--cobalt);
   pointer-events: none;
 }
 /* The layer under the pointer in the outline or on the timeline. */
 .selection-box.hovered {
-  border: 1.5px dashed var(--cobalt);
   background: color-mix(in srgb, var(--cobalt) 8%, transparent);
 }
 .selection-box > span {

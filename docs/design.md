@@ -213,7 +213,8 @@ A top bar over a grid of panels (`project-view.tsx`):
   move in time; a picked element stays on the frame it describes. A click still locates the mark.
 - Pick and Region mark the frame on screen: turning one on pauses the film, and so does pointing at the picture with
   one on while the film plays.
-- A mark being made is a dashed cobalt box with its number, and beside it a floating sheet that asks what should change
+- Pick, region and layer outlines contrast with the picture under each stroke. Numbers and labels stay cobalt with a light rim.
+  A mark being made is a dashed box with its number, and beside it a floating sheet that asks what should change
   there: below the mark, else above, right or left, kept inside the stage, and where no side has room, wherever it
   covers least of the mark. For a picked element the sheet also holds its properties — its words when it holds nothing
   else, size, weight and colour when it has words, its fill where one is drawn, and its opacity — each change shown on the

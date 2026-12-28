@@ -3,6 +3,38 @@
 Every key change to OpenMotionStudio, newest first, by date. What counts as key and the entry format are in
 `CLAUDE.md`, "The changelog".
 
+## 2026-12-28 — Keep selection outlines visible against the film
+
+- **What:** Element picks, region marks and layer outlines adapt to the picture beneath each edge. Labels and numbers keep their cobalt fill with a light rim.
+- **Why:** Cobalt strokes disappeared against blue footage.
+- **Breaking:** None
+- **Upgrade:** Nothing
+- **Refs:** `docs/design.md`
+
+## 2026-12-28 — Keep outline actions inside their rows
+
+- **What:** Layer actions leave room above and below the buttons on hover and keyboard focus.
+- **Why:** Fixed-height buttons could cover the edges of compact rows.
+- **Breaking:** None
+- **Upgrade:** Nothing
+- **Refs:** `apps/desktop/src/renderer/src/styles.css`
+
+## 2026-12-28 — Keep player tool names visible on smaller stages
+
+- **What:** Pick and Region keep their labels longer, especially when Reference is absent.
+- **Why:** The controls collapsed to icons while there was still room for text.
+- **Breaking:** None
+- **Upgrade:** Nothing
+- **Refs:** `apps/desktop/src/renderer/src/styles.css`
+
+## 2026-12-28 — Keep the asset focus ring visible over thumbnails
+
+- **What:** The focus ring surrounds the full asset card, including its preview.
+- **Why:** The thumbnail covered part of the inset ring.
+- **Breaking:** None
+- **Upgrade:** Nothing
+- **Refs:** `apps/desktop/src/renderer/src/assets-panel.css`
+
 ## 2026-12-28 — Move and trim timeline marks
 
 - **What:** Drag a time range to move it or adjust either edge. Region flags can move; picked elements stay with their original frame.
