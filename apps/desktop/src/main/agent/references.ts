@@ -1,4 +1,4 @@
-import type { Reference } from '../../shared/api';
+import { MARK_NOTE, type Reference } from '../../shared/api';
 import type { Locate } from '../../shared/spans';
 export const REFERENCES_TAG = '<references>';
 export function readReferences(value: unknown): Reference[] {
@@ -18,6 +18,11 @@ export function readReferences(value: unknown): Reference[] {
         if (typeof raw[key] !== 'string') throw new Error('Reference details must be text.');
         result[key] = raw[key].slice(0, key === 'detail' ? 4000 : 300);
       }
+    }
+    if (raw.note !== undefined) {
+      if (typeof raw.note !== 'string') throw new Error('Reference notes must be text.');
+      const note = raw.note.trim().slice(0, MARK_NOTE);
+      if (note) result.note = note;
     }
     if (raw.time !== undefined) {
       if (typeof raw.time !== 'number' || !Number.isFinite(raw.time) || raw.time < 0) throw new Error('Not a reference time.');

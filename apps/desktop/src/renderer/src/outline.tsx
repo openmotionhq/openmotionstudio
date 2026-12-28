@@ -53,7 +53,7 @@ export function Outline({
   hovered: Hovered;
   onHover(hovered: Hovered): void;
   onSelect(ref: Reference): void;
-  onReference(ref: Reference): void;
+  onReference(ref: Reference, anchor: HTMLButtonElement): void;
   /** Plays a span, with one layer alone when `solo` names it. */
   onPlay(start: number, end: number, solo?: string): void;
   /** Shows the lines of film.tsx that write a scene, a layer or a line. */
@@ -118,10 +118,7 @@ export function Outline({
       className="icon-button"
       aria-label={tr("Ask about {0}", {0: ref.label})}
       data-tip={tr("Add to your message")}
-      onClick={() => {
-        onSelect(ref);
-        onReference(ref);
-      }}
+      onClick={e => onReference(ref, e.currentTarget)}
     >
       <AtSign size={14} />
     </button>

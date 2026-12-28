@@ -133,6 +133,20 @@ export function matchPicks<T extends ReferencePick | SkillPick>(picks: T[], quer
     .slice(0, 30);
 }
 
+/** Keep a readable name in the draft alongside the full reference in the attachment list. */
+export function referenceText(kind: string, label: string) {
+  const name = Array.from(label.trim().replace(/\s+/g, ' '));
+  const short = name.length > 32 ? name.slice(0, 31).join('') + '…' : name.join('');
+  return `@[${kind} · ${short}]`;
+}
+
+export function insertReference(body: string, mention: { start: number; query: string }, kind: string, label: string) {
+  const before = body.slice(0, mention.start) + referenceText(kind, label);
+  const after = body.slice(mention.start + 1 + mention.query.length);
+  const space = /^\s/u.test(after) ? '' : ' ';
+  return { text: before + space + after, caret: before.length + 1 };
+}
+
 /**
  * What the person is typing after an @ (a reference) or a / (a skill) just before the caret, or null when the caret is
  * not in one. A second / closes it, so a path typed is text.
@@ -140,7 +154,7 @@ export function matchPicks<T extends ReferencePick | SkillPick>(picks: T[], quer
 export function mentionAt(text: string, caret: number): { start: number; query: string; sign: '@' | '/' } | null {
   const before = text.slice(0, caret);
   const match = /(^|\s)([@/])([^\s@/]*)$/.exec(before);
-  return match ? { start: caret - match[3]!.length - 1, query: match[3]!, sign: match[2] as '@' | '/' } : null;
+  return match && !match[0].trimStart().startsWith('@[') ? { start: caret - match[3]!.length - 1, query: match[3]!, sign: match[2] as '@' | '/' } : null;
 }
 
 /** The picker over the composer: its matches in groups, the one in hand lit; the composer's keys move and pick. */

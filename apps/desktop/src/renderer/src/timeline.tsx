@@ -163,6 +163,7 @@ export function Timeline({
   playing,
   marks,
   lit,
+  onLocateMark,
   fresh,
   issues,
   onIssue,
@@ -181,6 +182,7 @@ export function Timeline({
   t: number;
   playing: boolean;
   marks: Mark[];
+  onLocateMark(mark: Mark): void;
   lit: number | null;
   /** What the agent's last turn changed (changeKey), lit for a moment. */
   fresh: Set<string>;
@@ -520,7 +522,7 @@ export function Timeline({
                       className={`mark-range${lit === i ? ' lit' : ''}`}
                       style={{ left: at(mark.t), width: at(mark.end - mark.t) }}
                       aria-label={tr("Mark {0}, {1} to {2}", {0: i + 1, 1: timecode(mark.t), 2: timecode(mark.end)})}
-                      onClick={() => onSeek(mark.t)}
+                      onClick={() => onLocateMark(mark)}
                     >
                       <span className="number">{i + 1}</span>
                     </button>
@@ -530,7 +532,7 @@ export function Timeline({
                       className={`number flag${lit === i ? ' lit' : ''}`}
                       style={{ left: at(mark.t) }}
                       aria-label={tr("Mark {0} at {1}", {0: i + 1, 1: timecode(mark.t)})}
-                      onClick={() => onSeek(mark.t)}
+                      onClick={() => onLocateMark(mark)}
                     >
                       {i + 1}
                     </button>

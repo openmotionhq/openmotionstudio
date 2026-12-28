@@ -5,13 +5,14 @@
 // whose answers send themselves. The workspace owns queued turns, even while this editor is closed.
 
 import { type AnswerDraft, hasAnswer, selectOption, writeAnswer } from '@openmotionhq/harness/conversation';
+import { TrayPreview, TrayRow } from './tray-preview';
 import { MessageQueue, SendPicker, type SendMode } from './message-queue';
 import { RateLimitCard } from './rate-limit-card';
 import { isRateLimit } from '../../shared/rate-limit';
 import { SystemMessage, Translated, usePreferences } from './preferences';
 import { type CSSProperties, type FormEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type Ref, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import {
-  Loader, AlertTriangle, ArrowUp, ListEnd, AtSign, AudioLines, Ban, BookOpen, Check, ChevronDown, ShieldQuestion, ChevronLeft, ChevronRight, Clapperboard, Clock,
+  Scan, Timer, MousePointer2, Layers, Captions, FileBox, Braces, Loader, AlertTriangle, ArrowUp, ListEnd, AtSign, AudioLines, Ban, BookOpen, Check, ChevronDown, ShieldQuestion, ChevronLeft, ChevronRight, Clapperboard, Clock,
   Download, FilePen, FileText, Globe, Image, ListChecks, MessageCircleQuestion, Search, Settings2, ShieldCheck, Sparkles, SquareTerminal, Copy,
   FoldVertical, ListRestart, PanelLeftClose, Plus, RotateCcw, Square, Type, Wrench, X, type LucideIcon,
 } from 'lucide-react';
@@ -30,6 +31,7 @@ import {
   MARK_NOTE,
   type Mark,
   type Reference,
+  type SceneStills,
   type ReferenceVideo,
   type ProviderView,
   type MessageQueueState,
@@ -67,7 +69,7 @@ import { Markdown } from './markdown';
 import { elementName, timecode } from './preview';
 import { assetReference, carriesAsset, droppedAsset } from './assets-panel';
 import { reason } from './reason';
-import { type Pickable, ReferencePicker, matchPicks, mentionAt, pickables, skillPicks, slashPicks, useProjectFiles } from './reference-picker';
+import { type Pickable, ReferencePicker, insertReference, matchPicks, mentionAt, pickables, skillPicks, slashPicks, useProjectFiles } from './reference-picker';
 import { SkillDraftCard, useSkillLibrary } from './skill-panel';
 import { useAgentModels } from './settings';
 import { ServiceMark } from './provider-logo';
@@ -108,7 +110,21 @@ const when = (mark: { t: number; end?: number }) =>
 const markLabel = (mark: Mark) => (mark.end !== undefined ? 'A stretch' : mark.element ? elementName(mark.element) : 'A region');
 
 /** Whether two references name the same thing. */
-const same = (a: Reference, b: Reference) => JSON.stringify(a) === JSON.stringify(b);
+export function sameReference(a: Reference, b: Reference) {
+  if (a.kind !== b.kind) return false;
+  if ((a.kind === 'asset' || a.kind === 'reference') && a.path) return a.path === b.path;
+  if (a.kind === 'scene' && a.scene) return a.scene === b.scene;
+  if (a.kind === 'line' && a.line) return a.scene === b.scene && a.line === b.line;
+  if (a.kind === 'layer' && a.layer) return a.scene === b.scene && a.layer === b.layer;
+  return a.label === b.label && a.path === b.path && a.detail === b.detail && a.source === b.source &&
+    a.time === b.time && a.scene === b.scene && a.layer === b.layer && a.line === b.line;
+}
+
+export interface TrayFeedback {
+  refs: Reference[];
+  mark?: Mark;
+  focusNote?: boolean;
+}
 
 type Tool = Extract<Row, { kind: 'tool' }>;
 
@@ -422,25 +438,10 @@ function ApprovalCard({ item, working, onError }: { item: Extract<ChatItem, { ki
   );
 }
 
-function Attachment({ file, preview }: { file: ReferenceVideo; preview(id: string): void }) {
-  const { t } = usePreferences();
-  const kind = file.kind ?? 'clip';
-  const src = 'oms-preview://reference/' + file.id;
-  const [failed, setFailed] = useState(false);
-  const Icon = kind === 'font' ? Type : kind === 'audio' ? AudioLines : kind === 'clip' ? Clapperboard : Image;
-  const size = file.bytes < 1024 ** 2 ? Math.max(1, Math.round(file.bytes / 1024)) + ' KB' : megabytes(file.bytes) + ' MB';
-  return <button type="button" className="attachment" title={file.name} aria-label={t('Preview {0}', {0: file.name})}
-    onClick={() => preview(file.id)}>
-    <span className="attachment-art" aria-hidden="true">
-      {!failed && kind === 'image' ? <img src={src} alt="" onError={() => setFailed(true)} />
-        : !failed && kind === 'clip' ? <video src={src + '#t=0.01'} muted preload="metadata" onError={() => setFailed(true)} />
-        : <Icon size={18} />}
-    </span>
-    <span><strong>{file.name}</strong>
-      <small>{[file.file.split('.').pop()?.toUpperCase(), file.seconds > 0 && timecode(file.seconds), size].filter(Boolean).join(' · ')}</small>
-    </span>
-  </button>;
-}
+const referenceIcons: Record<Reference['kind'], LucideIcon> = {
+  scene: Clapperboard, layer: Layers, line: Captions, asset: FileBox,
+  motion: Sparkles, issue: AlertTriangle, code: Braces, reference: Image,
+};
 
 /** Bytes as megabytes to one place, for a download's progress. */
 const megabytes = (bytes: number) => (bytes / 1024 / 1024).toFixed(1);
@@ -944,21 +945,23 @@ interface Props {
   /** Opens Models: on a coding agent (its plugin's id) or a model service (its provider's id), when one is named. */
   onSettings(target?: { agent?: string; provider?: string }): void;
   marks: Mark[];
+  onLocateMark(mark: Mark): void;
   refs: Reference[];
   referenceFiles: ReferenceVideo[];
   addingFiles: string[] | null;
   onPreviewFile(id: string): void;
   version: number;
+  onNoteRef(item: Reference, note: string): void;
   onRemoveRef(index: number): void;
   /** Adds a reference to the next message (the @ picker's picks). */
-  onReference(ref: Reference): void;
+  onReference(ref: Reference): boolean;
   /** Clipboard files or a screenshot for the next message. */
   onPasteFiles(files: File[]): void;
   /** Adds files to the project's references and to the next message. */
   onAddReference(): void;
   onWorkspaceRequest(request: WorkspaceRequest, manual: boolean): void;
   onOpenPanel(panel: 'assets' | 'motions'): void;
-  focusRequest: number;
+  feedback: TrayFeedback | null;
   /** What the person asked for on Home when they created the project: the first message, sent once it can go. */
   brief: string | null;
   /** The brief has gone, or the person sent something else first; it must not go again. */
@@ -977,8 +980,6 @@ interface Props {
   onNoteMark(index: number, note: string): void;
   /** The mark whose row is in hand, or null. */
   onLight(index: number | null): void;
-  /** Puts the cursor in a mark's note. */
-  noteRequest: { index: number; n: number };
   /** What was last selected in a panel, which goes with the message unless put aside. */
   selection: Reference | null;
   onDropSelection(): void;
@@ -992,6 +993,7 @@ interface Props {
   /** Selects a scene, a layer or a line a turn changed. */
   onSelect(ref: Reference): void;
   /** The film as the preview has it now, to tell what a turn changed. */
+  stills: SceneStills | null;
   film: FilmInfo | null;
   /** The keys (changeKey) of what the last turn changed, for the outline and the timeline to light. */
   onFresh(keys: string[]): void;
@@ -1038,7 +1040,7 @@ export function Assistant({
   onRemoveMark,
   onNoteMark,
   onLight,
-  noteRequest,
+  onLocateMark,
   selection,
   onDropSelection,
   onSent,
@@ -1046,6 +1048,7 @@ export function Assistant({
   onDropAsset,
   onSeek,
   onSelect,
+  stills,
   film,
   onFresh,
   onUndone,
@@ -1053,6 +1056,7 @@ export function Assistant({
   onWorking,
   refs,
   version,
+  onNoteRef,
   onRemoveRef,
   referenceFiles,
   addingFiles,
@@ -1062,7 +1066,7 @@ export function Assistant({
   onAddReference,
   onWorkspaceRequest,
   onOpenPanel,
-  focusRequest,
+  feedback,
   brief,
   onBriefTaken,
   draft: kept,
@@ -1203,13 +1207,21 @@ export function Assistant({
       setPickAt(0);
       return;
     }
+    if ('ref' in chosen) {
+      if (!onReference(chosen.ref)) return;
+      const { text, caret } = insertReference(body, mention, tr(chosen.ref.kind), chosen.label);
+      setEntry({ ...entry, text: prefix + text });
+      setMention(null);
+      composer.current?.focus();
+      requestAnimationFrame(() => composer.current?.setSelectionRange(caret, caret));
+      return;
+    }
     const rest = typed?.id === mention.query && mention.start === 0 ? typed.body
       : body.slice(0, mention.start) + body.slice(mention.start + 1 + mention.query.length);
     if ('task' in chosen) setEntry({ quotes, text: '/' + chosen.skill + ' ' + rest, task: chosen.task });
     else {
       setEntry({ ...entry, text: prefix + rest });
-      if ('ref' in chosen) onReference(chosen.ref);
-      else setChips(current => current.includes(chosen.skill) || current.length >= 3 ? current : [...current, chosen.skill]);
+      setChips(current => current.includes(chosen.skill) || current.length >= 3 ? current : [...current, chosen.skill]);
     }
     setMention(null);
     composer.current?.focus();
@@ -1264,25 +1276,20 @@ export function Assistant({
   const [shown, setShown] = useState<{ image: string; caption: string } | null>(null);
   const log = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
-  const notes = useRef<(HTMLInputElement | null)[]>([]);
   // The selection goes with the message as a reference, unless it is one already or there is no room.
-  const selectionRef = selection && !refs.some((r) => same(r, selection)) && refs.length < 8 ? selection : null;
+  const selectionRef = selection && !refs.some((r) => sameReference(r, selection)) && refs.length < 8 ? selection : null;
   const sending = selectionRef ? [...refs, selectionRef] : refs;
   /** How many marks and references the next message carries. */
   const tray = marks.length + sending.length;
   const trayElement = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const last = trayElement.current?.querySelector<HTMLElement>('.reference-cards > li:last-child');
-    if (last && focusRequest) last.scrollIntoView({ block: 'nearest' });
-  }, [focusRequest]);
-
-  useEffect(() => {
-    if (noteRequest.n) notes.current[noteRequest.index]?.focus();
-  }, [noteRequest]);
-
-  useEffect(() => {
-    if (focusRequest) composer.current?.focus();
-  }, [focusRequest]);
+    if (!feedback) return;
+    const rows = trayElement.current?.querySelectorAll<HTMLElement>('[data-highlighted]');
+    if (!rows?.length) return;
+    const target = rows[feedback.focusNote ? 0 : rows.length - 1]!;
+    target.scrollIntoView({ block: 'nearest' });
+    if (feedback.focusNote) target.querySelector<HTMLInputElement>('.tray-note')?.focus({ preventScroll: true });
+  }, [feedback]);
 
   useEffect(() => {
     const field = composer.current;
@@ -1552,6 +1559,12 @@ export function Assistant({
       composer.current?.setSelectionRange(text.length, text.length);
     });
   };
+  function finishNote(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    composer.current?.focus();
+  }
+
   useImperativeHandle(ref, () => ({
     send: (text: string) => void sendText(text, [], []),
     checklist: async (text: string, review: boolean) => !!(await sendText(text, [], [], review ? builtinTask('review') : undefined, [])),
@@ -2045,7 +2058,7 @@ export function Assistant({
                 {item.kind === 'user' &&
                   item.refs?.map((ref, n) => (
                     <span key={n} className="sent-ref" title={[ref.source, ref.detail ?? ref.path].filter(Boolean).join(' · ')}>
-                      {tr(ref.kind)} · {ref.label}
+                      {tr(ref.kind)} · {ref.label}{ref.note && ' — ' + ref.note}
                     </span>
                   ))}
                 {item.kind === 'user' && item.marks.length > 0 && (
@@ -2176,82 +2189,80 @@ export function Assistant({
       {sending.length > 0 && (
         <ul className="reference-cards" aria-label={tr("References for the next message")}>
           {sending.map((ref, i) => {
-            const file = ref.kind === 'reference' && referenceFiles.find(item => item.id === ref.path && !item.missing);
-            return <li key={file ? file.id : i} className={file ? 'attachment-card' : ref === selectionRef ? 'selection' : undefined}>
-              {file ? <Attachment file={file} preview={onPreviewFile} /> : <button
+            const file = ref.kind === 'reference' ? referenceFiles.find(item => item.id === ref.path && !item.missing) : undefined;
+            const KindIcon = file ? ({ image: Image, clip: Clapperboard, font: Type, audio: AudioLines })[file.kind ?? 'clip'] : referenceIcons[ref.kind];
+            return <TrayRow key={file ? file.id : i} card={<TrayPreview item={ref} file={file} film={film} stills={stills} />}
+              data-highlighted={feedback?.refs.some(item => sameReference(item, ref)) || undefined}
+              className={file ? 'attachment-card' : ref === selectionRef ? 'selection' : undefined}>
+              <button
                 type="button"
                 className="reference-locate"
-                onClick={() => ref.time !== undefined && onSeek(ref.time)}
-                title={ref.detail ?? ref.path ?? ref.label}
+                aria-label={file ? tr('Preview {0}', {0: file.name}) : ref.label}
+                onClick={e => {
+                  if (file) onPreviewFile(file.id);
+                  else if (ref.time !== undefined) onSeek(ref.time);
+                  else e.currentTarget.parentElement?.querySelector('input')?.focus();
+                }}
               >
-                <span className="eyebrow">
-                  {ref === selectionRef ? tr("Selected · ") : ''}
-                  {tr(ref.kind)}
-                  {ref.scene && (
-                    <>
-                      {' · '}
-                      <span className="verbatim">{ref.scene}</span>
-                    </>
-                  )}
+                <span className="reference-kind">
+                  <KindIcon size={13} aria-hidden="true" />
+                  {file ? tr(!file.kind || file.kind === 'clip' ? 'Videos' : file.kind) : tr(ref.kind)}
                 </span>
-                <strong>{ref.label}</strong>
-                {ref.time !== undefined && <small className="mono">{timecode(ref.time)}</small>}
+              </button>
+              <input className="tray-note" value={ref.note ?? ''} maxLength={MARK_NOTE} disabled={submitting}
+                aria-label={tr('Note for {0}', {0: ref.label})} placeholder={tr("What should change here?")}
+                onChange={e => onNoteRef(ref, e.target.value)} onKeyDown={finishNote} />
+              {ref.time !== undefined && <button type="button" className="mark-time mono"
+                aria-label={tr("Go to {0}", {0: timecode(ref.time)})} onClick={() => onSeek(ref.time!)}>
+                {timecode(ref.time)}
               </button>}
               <button
                 type="button"
                 className="icon-button"
                 disabled={submitting}
                 aria-label={tr("Remove reference {0}", {0: ref.label})}
-                onClick={() => (ref === selectionRef ? onDropSelection() : onRemoveRef(i))}
+                onClick={() => ref === selectionRef ? onDropSelection() : onRemoveRef(i)}
               >
                 <X size={12} />
               </button>
-            </li>;
+            </TrayRow>;
           })}
         </ul>
       )}
       {marks.length > 0 && (
         <ul className="mark-tray" aria-label={tr("Marks for the next message")} onPointerLeave={() => onLight(null)}>
-          {marks.map((mark, i) => (
-            <li key={i} onPointerEnter={() => onLight(i)} onFocus={() => onLight(i)}>
-              <button type="button" className="mark-locate" title={tr("Go to {0}", {0: when(mark)})} onClick={() => onSeek(mark.t)}>
-                <span className="number">{i + 1}</span>
-                <span className="mark-what">
-                  <small className="mono">{when(mark)}</small>
-                  <strong>
-                    {mark.element ? markLabel(mark) : tr(markLabel(mark))}
-                    {mark.changes?.length ? ` · ${tr("{0} changes", {0: mark.changes.length})}` : ''}
-                  </strong>
+          {marks.map((mark, i) => {
+            const Icon = mark.end !== undefined ? Timer : mark.element ? MousePointer2 : Scan;
+            const label = mark.element ? markLabel(mark) : tr(markLabel(mark));
+            const changes = mark.changes?.length ? tr("{0} changes", {0: mark.changes.length}) : '';
+            const locate = tr("Go to {0}", {0: when(mark)});
+            const description = [label, changes, locate].filter(Boolean).join(' · ');
+            return <TrayRow key={i} card={<><strong>{i + 1} · {label}</strong><TrayPreview film={film} stills={stills} mark={mark} /></>}
+              data-highlighted={feedback?.mark === mark || undefined} onPointerEnter={() => onLight(i)} onFocus={() => onLight(i)}>
+              <button type="button" className="mark-locate" aria-label={`${i + 1} · ${description}`} onClick={() => onLocateMark(mark)}>
+                <span className="reference-kind">
+                  <b>{i + 1}</b>
+                  <Icon size={13} aria-hidden="true" />
                 </span>
               </button>
-              <input
-                ref={(field) => {
-                  notes.current[i] = field;
-                }}
-                value={mark.note}
-                maxLength={MARK_NOTE}
-                disabled={submitting}
+              <input className="tray-note" value={mark.note} maxLength={MARK_NOTE} disabled={submitting}
                 aria-label={tr("What should change at mark {0}", {0: i + 1})}
                 placeholder={tr("What should change here?")}
-                onChange={(e) => onNoteMark(i, e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-                    e.preventDefault();
-                    composer.current?.focus();
-                  }
-                }}
-              />
+                onChange={e => onNoteMark(i, e.target.value)} onKeyDown={finishNote} />
+              <button type="button" className="mark-time mono" aria-label={locate} onClick={() => onLocateMark(mark)}>
+                <span>{timecode(mark.t)}</span>
+              </button>
               <button
                 type="button"
-                className="quiet mark-remove"
+                className="icon-button mark-remove"
                 disabled={submitting}
                 aria-label={tr("Remove mark {0}", {0: i + 1})}
                 onClick={() => onRemoveMark(i)}
               >
                 <X size={12} />
               </button>
-            </li>
-          ))}
+            </TrayRow>;
+          })}
         </ul>
       )}
         </div>
@@ -2429,7 +2440,7 @@ export function Assistant({
                 {(
                   [
                     ['Add reference files…', 'Videos, images, fonts and audio from your computer', () => onAddReference()],
-                    ['From the assets', 'Drag one onto the picture or the message', () => onOpenPanel('assets')],
+                    ['From the assets', 'Choose assets in the library to quote in chat', () => onOpenPanel('assets')],
                     ['From the motion library', 'A look from motionhub to apply', () => onOpenPanel('motions')],
                   ] as const
                 ).map(([label, line, act]) => (
