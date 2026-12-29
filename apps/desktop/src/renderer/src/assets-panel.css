@@ -101,17 +101,6 @@
 .asset-cover > .asset-visual { position: absolute; inset: 0; }
 .asset-positions .quiet { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; white-space: normal; text-align: left; overflow-wrap: anywhere; }
 .asset-positions .quiet svg { flex: none; }
-/* Paint the inset focus ring above the positioned thumbnail, including its left corners. */
-.asset-card:focus-visible { position: relative; isolation: isolate; outline: none; }
-.asset-card:focus-visible::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -3px;
-  pointer-events: none;
-}
 .asset-duration { position: absolute; right: 6px; bottom: 5px; background: var(--overlay); color: var(--on-stage); border-radius: 4px; font-size: 11px; line-height: 1.5; padding-inline: 4px; }
 .asset-description { display: grid; gap: 5px; width: 100%; min-width: 0; padding: 8px; }
 .asset-description strong, .asset-description small { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }

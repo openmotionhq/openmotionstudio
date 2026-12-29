@@ -172,6 +172,23 @@ label:has(input:is([type='checkbox'], [type='radio']):disabled) {
   outline-color: currentColor;
 }
 
+/* Paint the ring after positioned covers, without intercepting card actions. */
+:is(.asset-card, .project-open, button.home-playbook, .book-film-poster):focus-visible {
+  position: relative;
+  isolation: isolate;
+  outline: none;
+}
+:is(.asset-card, .project-open, button.home-playbook, .book-film-poster):focus-visible::after,
+.skill-grid .home-playbook:has(> .skill-open:focus-visible)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -3px;
+  pointer-events: none;
+}
+
 .button {
   display: inline-flex;
   align-items: center;
@@ -11240,10 +11257,6 @@ label[data-invalid]::after {
 }
 .skill-card-actions button { position: relative; }
 .skill-open:focus { outline: none; }
-.skill-grid .home-playbook:has(> .skill-open:focus-visible) {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -3px;
-}
 .skill-open .playbook-art {
   position: absolute;
   inset: 0 auto 0 0;

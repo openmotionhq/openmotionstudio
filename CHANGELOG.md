@@ -3,6 +3,14 @@
 Every key change to OpenMotionStudio, newest first, by date. What counts as key and the entry format are in
 `CLAUDE.md`, "The changelog".
 
+## 2026-12-29 — Keep keyboard focus visible over card covers
+
+- **What:** Keyboard focus now outlines the full skill, project, playbook and film poster cards.
+- **Why:** Positioned covers could hide part of the inset ring.
+- **Breaking:** None.
+- **Upgrade:** Nothing.
+- **Refs:** `apps/desktop/src/renderer/src/styles.css`.
+
 ## 2026-12-29 — Keep completed narration when voicing stops
 
 - **What:** Voicing saves each completed line before reporting progress. Partial batches keep unused clips. Film verification reports missing narration separately from frame checks.
