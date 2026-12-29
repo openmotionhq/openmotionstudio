@@ -3,6 +3,14 @@
 Every key change to OpenMotionStudio, newest first, by date. What counts as key and the entry format are in
 `CLAUDE.md`, "The changelog".
 
+## 2026-12-29 — Keep film edits available through Windows short paths
+
+- **What:** Delete, undo and redo work when the film's folder uses a Windows short name.
+- **Why:** The bundler could report the short path for the same entry file that Studio identified by its full path.
+- **Breaking:** None
+- **Upgrade:** Nothing
+- **Refs:** `apps/desktop/src/main/film/film.ts`, `apps/desktop/src/main/__tests__/workspace.test.ts`
+
 ## 2026-12-28 — Prepare OpenMotionStudio 0.5.3
 
 - **What:** Set Studio to 0.5.3 with the updated icon set, project status badges, browser activity indicators and preview drag fixes.

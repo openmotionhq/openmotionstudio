@@ -511,7 +511,9 @@ function filmEntry(file: string, load: () => Promise<Buffer>): Plugin {
     name: 'film-entry',
     setup(build) {
       build.onLoad({ filter: /film\.tsx$/ }, async ({ path }) => {
-        if (relative(file, path)) return;
+        // esbuild can retain a Windows 8.3 directory alias (e.g. RUNNER~1) while
+        // realpath(dir) expands it. Only load the entry when the paths agree.
+        if (relative(file, path) && (process.platform !== 'win32' || relative(file, await realpath(path)))) return;
         return { contents: await load(), loader: 'tsx', resolveDir: dirname(path), watchFiles: [path] };
       });
     },
