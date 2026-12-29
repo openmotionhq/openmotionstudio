@@ -224,6 +224,8 @@ export async function verifyFilm(host: VerifyHost, loop: boolean): Promise<Verif
   if (!start.result.ok) checks.push({ name: 'build', ok: false, text: `The film does not build:\n${start.result.errors.join('\n')}` });
   else {
     const review = await host.review(start.result);
+    const lines = review.film?.voice ? review.film.scenes.flatMap((scene) => scene.lines).filter((line) => line.text.trim()) : [];
+    const waiting = lines.filter((line) => !review.film?.speech[line.id]);
     if (review.film) {
       files = merged(await playedFiles(dir, review.film), host.served());
       changed = (await contentRevision(dir, start.inputs, [], host.engine)) !== imported;
@@ -239,6 +241,7 @@ export async function verifyFilm(host: VerifyHost, loop: boolean): Promise<Verif
       ok: !failing.length,
       text: [
         failing.length ? `${failing.length} problem${failing.length === 1 ? '' : 's'}:` : `${review.checkedFrames} frames drew without errors and drew the same when drawn again out of order.`,
+        ...(waiting.length ? [`Narration incomplete: ${waiting.length} of ${lines.length} lines are waiting in Voice. Do not report narration as complete. Missing: ${waiting.map((line) => line.id).join(', ')}.`] : []),
         ...failing.map((issue) => `- ${issue.text}`),
         ...(warnings.length ? [`${warnings.length} warning${warnings.length === 1 ? '' : 's'} to weigh:`, ...warnings.map((issue) => `- ${issue.text}`)] : []),
         ...(reminded.length ? ['For the person to confirm in the check panel (tell them; only they can):', ...reminded.map((issue) => `- ${issue.text}`)] : []),

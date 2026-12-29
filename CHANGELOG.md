@@ -3,6 +3,14 @@
 Every key change to OpenMotionStudio, newest first, by date. What counts as key and the entry format are in
 `CLAUDE.md`, "The changelog".
 
+## 2026-12-29 — Keep completed narration when voicing stops
+
+- **What:** Voicing saves each completed line before reporting progress. Partial batches keep unused clips. Film verification reports missing narration separately from frame checks.
+- **Why:** An interrupted batch could leave paid clips invisible in Voice and a later partial batch could remove them.
+- **Breaking:** None.
+- **Upgrade:** Nothing. Previously deleted clips are not restored automatically.
+- **Refs:** `apps/desktop/src/main/narration.ts`, `apps/desktop/src/main/film/verify.ts`.
+
 ## 2026-12-29 — Keep workspace tabs steady during live updates
 
 - **What:** Workspace tabs and Tools show status dots over icons. Hover for details or read progress inside the workspace.

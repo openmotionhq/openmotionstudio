@@ -87,6 +87,14 @@ describe('the content revision', () => {
 });
 
 describe('verifyFilm', () => {
+  it('distinguishes a successful frame review from complete narration', async () => {
+    const lines = [{ id: 'intro', text: 'Hello', start: 0, end: 1 }];
+    const film = { ...FILM, voice: 'openai:nova', scenes: [{ id: 'a', start: 0, duration: 2, layers: [], lines }] };
+    const result = await verifyFilm(host({ review: async ({ version }) => ({ version, checkedFrames: 1, issues: [], film }) }), false);
+    expect(result.verification).toBe('verified');
+    expect(result.checks[0]?.text).toContain('Narration incomplete: 1 of 1');
+  });
+
   it('stays verified when the project is opened again', async () => {
     const result = await verifyFilm(host(), false);
     expect(result).toMatchObject({ verification: 'verified', passed: true, exported: false, live3d: false });

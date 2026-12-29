@@ -108,6 +108,9 @@ describe('voicing a film', () => {
     const source = film(['one', 'two']);
     await expect(voiceFilm(project, source, setup, ffmpeg, () => controller.abort(), speech, { lines: 'all', confirm, signal: controller.signal })).rejects.toThrow();
     expect(speech).toHaveBeenCalledTimes(1);
+    expect((await readNarration(project))?.lines).toEqual({ l0: clipKey('openai:nova', undefined, 'one') });
+    await voiceFilm(project, source, setup, ffmpeg, undefined, speech, { lines: ['l1'], confirm });
+    expect(Object.keys((await readNarration(project))!.lines)).toEqual(['l0', 'l1']);
     await voiceFilm(project, source, setup, ffmpeg, undefined, speech, { lines: 'all', confirm });
     expect(confirm).toHaveBeenLastCalledWith({ voice: source.voice, lines: [{ id: 'l1', text: 'two' }], characters: 3 });
     expect(speech).toHaveBeenCalledTimes(2);

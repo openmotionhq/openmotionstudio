@@ -13,7 +13,7 @@
 // joined with the silence between them, so a pause is kept whichever voice says the line.
 
 import { execFile } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { TakeCut, VoicedFilm } from '../shared/api';
@@ -154,23 +154,28 @@ export async function voiceFilm(
   const all = film.scenes.flatMap((scene) => scene.lines).filter((line) => line.text.trim());
   if (!all.length) throw new Error('The film has no lines to speak: write what each scene says as its <Line>s.');
   const lines = request ? selectedLines(all, request.lines) : all;
-  const before = request && request.lines !== 'all' ? await readNarration(dir) : null;
-  if (before && before.voice !== film.voice) throw new Error('A partial update cannot change the film’s voice. Keep the previous voice or ask to regenerate the whole film.');
+  const partial = request && request.lines !== 'all';
+  const before = await readNarration(dir);
+  if (partial && before && before.voice !== film.voice) throw new Error('A partial update cannot change the film’s voice. Keep the previous voice or ask to regenerate the whole film.');
   const setup = await setupFor(kind);
   const folder = join(dir, VOICE_DIR);
   const clips = await planClips(folder, lines, film.voice!, setup.model, request);
   await mkdir(folder, { recursive: true });
   const say = speech ?? ((setup: VoiceSetup, voice: string, text: string, parts: SpeechPart[]) => sayLine(kind, setup, voice, text, parts, ffmpeg, folder, request?.signal));
-  const narration: Narration = { voice: film.voice!, lines: { ...before?.lines } };
+  const narration: Narration = { voice: film.voice!, lines: before?.voice === film.voice ? { ...before.lines } : {} };
   const outcome: VoicedFilm = { spoken: 0, kept: 0, characters: 0, seconds: 0, misread: [] };
   for (const [i, { line, key, said, speak }] of clips.entries()) {
     request?.signal?.throwIfAborted();
-    narration.lines[line.id] = key;
     if (!speak) outcome.kept++;
     else await speakClip(folder, key, line, film.voice!, (parts) => say(setup, name, said, parts), ffmpeg, outcome);
+    // Publish paid work before reporting progress. Only a complete pass can discard unused clips.
+    if (narration.lines[line.id] !== key) {
+      narration.lines[line.id] = key;
+      await keepNarration(folder, narration, false);
+    }
     onLine(i + 1, lines.length);
   }
-  await keepNarration(folder, narration);
+  if (!partial) await keepNarration(folder, { voice: narration.voice, lines: Object.fromEntries(clips.map(({ line, key }) => [line.id, key])) });
   return outcome;
 }
 
@@ -264,7 +269,13 @@ export async function joinSpeech(parts: SpeechPart[], say: (text: string) => Pro
 
 /** Writes which clip each line is, and removes the clips no line uses any more: only names the Studio gave. */
 export async function keepNarration(folder: string, narration: Narration, prune = true): Promise<void> {
-  await writeFile(join(folder, LINES), `${JSON.stringify(narration, null, 2)}\n`);
+  const temporary = join(folder, `${LINES}.${randomUUID()}.tmp`);
+  try {
+    await writeFile(temporary, `${JSON.stringify(narration, null, 2)}\n`);
+    await rename(temporary, join(folder, LINES));
+  } finally {
+    await rm(temporary, { force: true });
+  }
   if (!prune) return;
   const used = new Set(Object.values(narration.lines));
   for (const file of await readdir(folder)) if (CLIP.test(file) && !used.has(file.slice(0, 16))) await rm(join(folder, file), { force: true });
