@@ -1095,7 +1095,7 @@ require(${JSON.stringify(join(desktop, 'out/main/index.js'))});
   await button(home,'技能','.home-nav ');
   await until(()=>has(home,'.skill-empty'),'an empty skills library');
   assert(!(await has(home,'[data-skill-id]')),'No commands should be preinstalled');
-  assert(!(await js(home,'window.studio.skillCommands()')).some(c=>['video-breakdown','video-recreate','motion-extract'].includes(c.id)), 'Optional skills must not appear before installation');
+  assert(!(await js(home,'window.studio.skillCommands()')).some(c=>['video-breakdown','video-recreate','motion-extract','story-shorts'].includes(c.id)), 'Optional skills must not appear before installation');
   assert.equal(await js(home,'document.querySelectorAll(".skill-browser [role=tab]").length'),2);
   await button(home,'帮助','.home-nav ');
   await until(()=>has(home,'[data-builtin="Film"]'),'built-in command groups');

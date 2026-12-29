@@ -8,6 +8,7 @@ npx skills add openmotionhq/openmotionstudio --skill oms
 npx skills add openmotionhq/openmotionstudio --skill oms-video-breakdown
 npx skills add openmotionhq/openmotionstudio --skill oms-motion-extract
 npx skills add openmotionhq/openmotionstudio --skill oms-video-recreate oms
+npx skills add openmotionhq/openmotionstudio --skill oms-story-shorts oms
 ```
 
 Select the destination agent at the prompt or append `-a codex` or `-a claude-code`. Add `-g` for user-wide installation. Start a fresh session if needed. The installer brings instructions and examples. Install the tools for your task separately.
@@ -17,6 +18,7 @@ Select the destination agent at the prompt or append `-a codex` or `-a claude-co
 | [oms](oms/SKILL.md) | Film, always active | `npm install -g @openmotionhq/oms`, FFmpeg | Use oms to make a short explainer from these screenshots. |
 | [oms-video-breakdown](oms-video-breakdown/SKILL.md) | /video-breakdown | FFmpeg, ffprobe, image input | Use oms-video-breakdown on the first 15 seconds of my local clip. |
 | [oms-video-recreate](oms-video-recreate/SKILL.md) | /video-recreate | oms skill and CLI, FFmpeg, ffprobe, image input | Use oms-video-recreate with my product. Show the proposed shots first. |
+| [oms-story-shorts](oms-story-shorts/SKILL.md) | /story-shorts | oms skill and CLI, FFmpeg for export | Make a deadpan ink cartoon about a night clerk. Show the animatic first. |
 | [oms-motion-extract](oms-motion-extract/SKILL.md) | /motion-extract | FFmpeg, ffprobe, image input, MotionHub CLI via npx | Use oms-motion-extract to save reusable typography and movement rules. |
 
 The reference workflows need a local agent that can run commands and inspect stills. Check the selected model's data policy before giving it frames. Studio includes Film as project context. Install optional commands from Skills → Discover before using them in Studio's slash menu. Once installed, the instructions are available offline. External agents control their own invocation and permissions. See [distribution and testing](../docs/tech/skill-distribution.md).

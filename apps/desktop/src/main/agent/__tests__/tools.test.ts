@@ -40,6 +40,20 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
+it('routes generated story art through the checked media importer', async () => {
+  const save = vi.fn(async () => ['media/clerk.png']);
+  ctx.saveMedia = save;
+  const input = { url: join(dir, 'clerk.png'), name: 'clerk' };
+  for (const skill of ['video-breakdown', 'video-recreate', 'motion-extract', 'unknown']) {
+    ctx.officialSkill = () => skill;
+    expect((await runTool('save_media', input, ctx)).ok).toBe(false);
+  }
+  expect(save).not.toHaveBeenCalled();
+  ctx.officialSkill = () => 'story-shorts';
+  expect((await runTool('save_media', input, ctx)).ok).toBe(true);
+  expect(save).toHaveBeenCalledTimes(1);
+});
+
 describe('show_workspace', () => {
   it('offers a location without acting on it or assuming participation', async () => {
     const showWorkspace = vi.fn();
@@ -487,6 +501,8 @@ describe('reference files', () => {
     expect((await use()).ok).toBe(false);
     delete ctx.builtinId;
     await expect(readFile(join(dir, 'media', 'logo.png'))).rejects.toMatchObject({ code: 'ENOENT' });
+    ctx.officialSkill = () => 'story-shorts';
+    expect((await use({ intent: 'Use this other artwork' })).ok).toBe(false);
     const asset = JSON.parse((await use()).text);
     expect(asset).toMatchObject({ kind: 'image', path: expect.stringMatching(/^media\//) });
     expect(await readFile(join(dir, asset.path), 'utf8')).toBe('logo bytes');

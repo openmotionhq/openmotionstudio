@@ -38,6 +38,11 @@ type Block = Anthropic.Beta.BetaToolResultBlockParam['content'];
 /** The tools that drive the built-in browser (browser.ts), offered to every agent while a project is open in a window. */
 export const BROWSE_TOOLS = ['browse_open', 'browse_snapshot', 'browse_act', 'browse_edit', 'browse_shot', 'browse_take', 'browse_tab', 'browse_record'];
 
+export function studyOnlyCommand(id?: string): boolean {
+  // New catalog entries keep the restrictive default until explicitly reviewed.
+  return !!id && id !== 'story-shorts';
+}
+
 export interface ToolContext {
   /** Read per call: an outside agent's Studio server can outlive a task. */
   builtinId?(): BuiltinId | undefined;
@@ -1035,7 +1040,7 @@ export async function runTool(name: string, raw: unknown, ctx: ToolContext): Pro
       case 'study_reference':
         return await studyReference(ctx, input);
       case 'use_reference': {
-        if (ctx.officialSkill?.()) return text('Official reference workflows are for study only. Use separate film assets.', false);
+        if (studyOnlyCommand(ctx.officialSkill?.())) return text('Official reference workflows are for study only. Use separate film assets.', false);
         const intent = field(input, 'intent').trim();
         if (!intent || !ctx.requestText?.()?.includes(intent))
           return text('Quote the current request for direct use of the original. If unclear, ask the person first.', false);
@@ -1076,7 +1081,7 @@ export async function runTool(name: string, raw: unknown, ctx: ToolContext): Pro
       }
       case 'save_media': {
         if (!ctx.saveMedia) return text('The Studio cannot keep files in this project now.', false);
-        if (ctx.officialSkill?.() && (!/^https:\/\//i.test(field(input, 'url')) || input.from != null || input.seconds != null))
+        if (studyOnlyCommand(ctx.officialSkill?.()) && (!/^https:\/\//i.test(field(input, 'url')) || input.from != null || input.seconds != null))
           return text('Use a direct HTTPS link to the whole reference, without from or seconds.', false);
         const optional = (key: string) => (typeof input[key] === 'string' && input[key] ? (input[key] as string) : undefined);
         const number = (key: string) => (input[key] === undefined || input[key] === null ? undefined : Number(input[key]));

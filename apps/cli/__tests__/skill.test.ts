@@ -26,7 +26,7 @@ it('ships independent skill packages with working relative links and shared work
   const exporter = fileURLToPath(new URL('../scripts/skill-site/studio.mjs', root));
   const guides = JSON.parse(execFileSync(process.execPath, [exporter], { encoding: 'utf8' }));
   const folders = (await readdir(root, { withFileTypes: true })).filter((d) => d.isDirectory());
-  expect(folders.map((d) => d.name).sort()).toEqual(['oms', 'oms-motion-extract', 'oms-video-breakdown', 'oms-video-recreate']);
+  expect(folders.map((d) => d.name).sort()).toEqual(['oms', 'oms-motion-extract', 'oms-story-shorts', 'oms-video-breakdown', 'oms-video-recreate']);
   for (const { name } of folders) {
     const md = await at(name + '/SKILL.md');
     expect(md).toContain('name: ' + name + '\n');
@@ -38,6 +38,16 @@ it('ships independent skill packages with working relative links and shared work
     if (name === 'oms') continue;
     const guide = guides[name.slice(4)];
     expect(guide).toContain(md.split('\n## Workflow\n')[1]!.trim());
+    if (name === 'oms-story-shorts') {
+      for (const chapter of ['deadpan-ink', 'production']) {
+        expect(guide).toContain((await at(name + '/references/' + chapter + '.md')).trim());
+      }
+      for (const term of ['playable animatic', 'show_workspace', 'verify_film', 'shots.md', 'voice_lines', 'read_playbook']) expect(guide).toContain(term);
+      expect(guide).not.toContain('references/cli.md');
+      expect(Buffer.byteLength(guide)).toBeLessThan(32000);
+      expect(await at(name + '/example/film.tsx')).toContain('export default function Main');
+      continue;
+    }
     expect(guide).toContain('study_reference({name:"media/clip.mp4"})');
     expect(guide).toContain('study_reference({})');
     expect(guide).toContain('chat upload');

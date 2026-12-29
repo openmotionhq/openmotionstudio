@@ -3,13 +3,14 @@ import { commandGuide, skillCommands } from '../commands';
 import { readManifest } from '../../plugins/manifest';
 import { officialSkills } from '../../skill-catalog';
 import { commandDraft, matchCommands } from '../../../shared/skill-commands';
+import story from '../../../../../../skills/oms-story-shorts/oms.json';
 import motion from '../../../../../../skills/oms-motion-extract/oms.json';
 import breakdown from '../../../../../../skills/oms-video-breakdown/oms.json';
 import recreate from '../../../../../../skills/oms-video-recreate/oms.json';
 
 describe('explicit Studio commands', () => {
   beforeEach(() => {
-    const installed = [motion, breakdown, recreate].map(c => ({ ...c, current: c.version }));
+    const installed = [motion, breakdown, recreate, story].map(c => ({ ...c, current: c.version }));
     vi.spyOn(officialSkills(), 'commands').mockReturnValue(installed);
     vi.spyOn(officialSkills(), 'guide').mockImplementation(id => installed.some(c => c.id === id) ? `Installed guide for ${id}` : undefined);
   });
@@ -20,6 +21,8 @@ describe('explicit Studio commands', () => {
     expect(matchCommands(all, '拉片')[0]?.id).toBe('video-breakdown');
     expect(matchCommands(all, 'REMAKE')[0]?.id).toBe('video-recreate');
     expect(matchCommands(all, '提取 Motion')[0]?.id).toBe('motion-extract');
+    expect(matchCommands(all, '墨线冷面卡通')[0]?.id).toBe('story-shorts');
+    expect(commandDraft('/story-shorts A night shift', all)).toMatchObject({ id: 'story-shorts', body: 'A night shift' });
     for (const c of all) {
       const guide = commandGuide(c.id);
       expect(guide).toContain(`Studio activates /${c.id}`);

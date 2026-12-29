@@ -19,7 +19,7 @@ keeps the two the same version.
     npx skills add openmotionhq/openmotionstudio --skill oms -g
     npm install -g @openmotionhq/oms
 
-The [root skills directory](https://github.com/openmotionhq/openmotionstudio/tree/main/skills) also offers video breakdown, reference recreation and motion extraction. The default install remains `oms`. Install one more with `oms install codex --skill oms-video-recreate` or `oms install claude --skill oms-motion-extract`. For recreation, keep the base skill installed too.
+The [root skills directory](https://github.com/openmotionhq/openmotionstudio/tree/main/skills) also offers video breakdown, reference recreation, motion extraction and animated story shorts. The default install remains `oms`. Install one more with `oms install codex --skill oms-video-recreate` or `oms install claude --skill oms-motion-extract`. For recreation or Story Shorts (`oms install codex --skill oms-story-shorts`), keep the base skill installed too.
 
 To try this repository's own version, pack it instead: `pnpm install`, then `cd apps/cli && npm pack`, and install
 the `openmotionhq-oms-<version>.tgz` it writes.

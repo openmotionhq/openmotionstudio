@@ -8,6 +8,7 @@ import '../../src/renderer/src/styles.css';
 import samples from '../../../../scripts/skill-site/catalogue.json';
 import breakdown from '../../../../skills/oms-video-breakdown/oms.json';
 import remake from '../../../../skills/oms-video-recreate/oms.json';
+import shorts from '../../../../skills/oms-story-shorts/oms.json';
 import extract from '../../../../skills/oms-motion-extract/oms.json';
 import azure from '../../../../plugins/voice/azure/oms.json';
 import elevenlabs from '../../../../plugins/voice/elevenlabs/oms.json';
@@ -74,11 +75,11 @@ const api = {
   uninstallSkill: async () => {},
   saveSkill: async () => {},
   previewOfficialSkill: async (_id: string, digest?: string) => digest ? 'New guide' : 'Current guide',
-  officialSkills: async () => ({ offline, items: [breakdown, remake, extract].flatMap(p => {
+  officialSkills: async () => ({ offline, items: [breakdown, remake, extract, shorts].flatMap(p => {
     const current = installed.get(p.id);
     const latest = p === breakdown ? '1.2.0' : p.version;
     if (offline && !current) return [];
-    return [{ ...p, current, listed: !offline, sample: p === breakdown ? samples['oms-video-breakdown'] : undefined,
+    return [{ ...p, current, listed: !offline, sample: p === breakdown ? samples['oms-video-breakdown'] : p === shorts ? samples['oms-story-shorts'] : undefined,
       ...(!offline && latest !== current && { latest, digest: latest }) }];
   }) }),
   changeOfficialSkill: async (id: string, digest: string | null) => {
@@ -86,7 +87,7 @@ const api = {
     if (id === remake.id && ++attempts === 1) throw new Error('Download interrupted');
     installed.set(id, digest);
   },
-  skillCommands: async () => [breakdown, remake, extract].filter(p => installed.has(p.id)).map(p => ({ ...p, current: installed.get(p.id) })),
+  skillCommands: async () => [breakdown, remake, extract, shorts].filter(p => installed.has(p.id)).map(p => ({ ...p, current: installed.get(p.id) })),
   onSettingsChanged: (listener: () => void) => { settingsListeners.add(listener); return () => settingsListeners.delete(listener); },
   onAgentEvent: (listen: typeof agentEvent) => { agentListeners.add(listen); return () => agentListeners.delete(listen); },
   browserState: async () => ({ driver: 'person' }),
@@ -305,7 +306,11 @@ const nav = async (label: string) => action(() => { const found = Array.from(doc
   await nav('技能');
   assert(!document.querySelector('[data-skill-id]') && text().includes('还没有安装技能'), 'A fresh library must not preinstall commands');
   await action(() => button('发现技能').click());
-  assert(document.querySelectorAll('[data-skill-id] .primary').length === 3, 'Discover must offer each command for installation');
+  assert(document.querySelectorAll('[data-skill-id] .primary').length === 4, 'Discover must offer each command for installation');
+  await action(() => document.querySelector<HTMLButtonElement>('[data-skill-id="story-shorts"] .skill-open')!.click());
+  const cartoon = document.querySelector('.skill-story')!;
+  assert(cartoon.textContent?.includes('最后一格') && cartoon.querySelector('img') && text().includes('夜班职员'), 'Missing ink cartoon and story prompt');
+  await action(() => cartoon.closest('dialog')!.dispatchEvent(new Event('cancel', { cancelable: true })));
   await nav('通用');
   offline = true;
   personal = true;
@@ -350,14 +355,14 @@ const nav = async (label: string) => action(() => { const found = Array.from(doc
   assert(!document.querySelector('[data-skill-id]') && !tabs[1]!.querySelector('.count') && text().includes('仍可离线使用'), 'Offline Discover must not invent available skills');
   offline = false;
   await action(() => window.dispatchEvent(new Event('online')));
-  assert(document.querySelectorAll('[data-skill-id]').length === 3 && tabs[1]!.querySelector('.count')?.textContent === '3', 'Reconnecting must refresh the index');
+  assert(document.querySelectorAll('[data-skill-id]').length === 4 && tabs[1]!.querySelector('.count')?.textContent === '4', 'Reconnecting must refresh the index');
   const install = () => action(() => document.querySelector<HTMLButtonElement>('[data-skill-id="video-recreate"] .primary')!.click());
   await install();
   assert(document.querySelector('.skill-browser [role=alert]'), 'Failed download must be visible');
   await install();
   assert(document.body === feedback('/video-recreate').parentElement, 'An installation must not push the grid down');
   const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-skill-id]'));
-  assert(cards.length === 3 && new Set(cards.map(card => card.offsetHeight)).size === 1, 'Installed, available and updatable cards must stay equally tall');
+  assert(cards.length === 4 && new Set(cards.map(card => card.offsetHeight)).size === 1, 'Installed, available and updatable cards must stay equally tall');
   const status = document.querySelector<HTMLElement>('[data-skill-id="video-recreate"] .skill-installed')!;
   assert(status.textContent?.includes('已安装') && Math.abs(status.getBoundingClientRect().right - status.parentElement!.getBoundingClientRect().right) < 1,
     'Keep the installed status at the right edge of the action row');

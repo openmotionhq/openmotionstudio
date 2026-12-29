@@ -109,7 +109,7 @@ def build(site, published):
         companion = item.get('companion')
         extra = ''
         if companion:
-            extra = '<p>' + label('复刻还需要基础技能，离线安装请同时下载两个包。', 'Recreation also needs the base skill. Download both packages for offline setup.') + ' <a href="../oms/index.html">oms ↗</a></p>'
+            extra = '<p>' + label('制作影片还需要基础技能，离线安装请同时下载两个包。', 'Making a film also needs the base skill. Download both packages for offline setup.') + ' <a href="../oms/index.html">oms ↗</a></p>'
         chosen = name + (' ' + companion if companion else '')
         remote = f'npx skills add {REPO} --skill {chosen}'
         local = f'npx skills add ./{name}' + (' && npx skills add ./oms' if companion else '')

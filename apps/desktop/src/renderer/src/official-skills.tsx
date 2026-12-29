@@ -10,9 +10,10 @@ import { Example, MySkills, InstallSkillButton, SkillNotice, useSkillLibrary } f
 import { useToast } from './toast';
 import breakdownArt from './skill-art/video-breakdown.svg';
 import recreateArt from './skill-art/video-recreate.svg';
+import storyArt from './skill-art/story-shorts.webp';
 import motionArt from './skill-art/motion-extract.svg';
 
-const covers = new Map([['video-breakdown', breakdownArt], ['video-recreate', recreateArt], ['motion-extract', motionArt]]);
+const covers = new Map([['video-breakdown', breakdownArt], ['video-recreate', recreateArt], ['motion-extract', motionArt], ['story-shorts', storyArt]]);
 const update = (s: OfficialSkill) => !!s.current && !!s.latest && s.latest !== s.current;
 const shortcut = (s: OfficialSkill) => '/' + s.id;
 type Catalog = { items: OfficialSkill[]; offline: boolean };
@@ -59,7 +60,14 @@ function Preview({ item, action, busy, close, remove, message }: {
       </header>
       <div className="story-layout">
         <div className="story-reader" tabIndex={0}>
-          {stories.has(item.id) ? <SkillStory id={item.id} /> : <p>{chinese ? item.descriptionZh : item.description}</p>}
+          {stories.has(item.id) ? <SkillStory id={item.id} /> : <>
+            <p>{chinese ? item.descriptionZh : item.description}</p>
+            {item.id === 'story-shorts' && <figure className="skill-story">
+              <img src={storyArt} width="100%" alt={chinese ? '猫头鹰盖完最后一个章，纸上又冒出十二个空格。' : 'An owl stamps the last box. Twelve empty boxes appear.'} />
+              <figcaption>{chinese ? '《最后一格》 · 12 秒无声动态分镜' : 'The Last Box · 12-second silent animatic'}</figcaption>
+              <p>{chinese ? '试着说「最后一镜让猫头鹰多等半秒再眨眼」。前两镜的构图和盖章时间保持不变。' : 'Try “Wait half a second longer before the owl blinks in the last shot.” Keep the first two shots and the stamp timing intact.'}</p>
+            </figure>}
+          </>}
           {sample && <><h3>{t('Sample output')}</h3>
             <ol>{(chinese ? sample.output : sample.outputEn).map((line, i) => <li key={i}>{line}</li>)}</ol></>}
         </div>

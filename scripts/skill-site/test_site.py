@@ -16,7 +16,7 @@ class CatalogueTest(unittest.TestCase):
             folder = site / 'skills'
             index = json.loads((folder / 'index.json').read_text())
             cards = (folder / 'index.html').read_text()
-            self.assertEqual(len(index['skills']), 4)
+            self.assertEqual(len(index['skills']), 5)
             for entry in index['skills']:
                 archive = site / entry['url'].lstrip('/')
                 page = (archive.parent / 'index.html').read_text()
@@ -42,6 +42,8 @@ class CatalogueTest(unittest.TestCase):
             self.assertEqual(index, json.loads((folder / 'index.json').read_text()))
             recreate = (folder / 'video-recreate/index.html').read_text()
             self.assertIn('--skill oms-video-recreate oms', recreate)
+            story = (folder / 'story-shorts/index.html').read_text()
+            self.assertIn('--skill oms-story-shorts oms', story)
             self.assertNotIn('尚未发布', recreate)
 
 

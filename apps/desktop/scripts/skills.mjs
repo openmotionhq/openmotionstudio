@@ -33,6 +33,12 @@ export async function writeStudioSkills(output, { includeOnline = false } = {}) 
       const workflow = source.split('\n## Workflow\n');
       if (workflow.length !== 2 || !workflow[1].trim()) throw new Error('Missing workflow in ' + name);
       guide = adapter + workflow[1];
+      // The installed Studio guide must stand alone. The CLI reads these same chapters on demand.
+      if (name === 'oms-story-shorts') {
+        for (const chapter of ['deadpan-ink', 'production']) {
+          guide += '\n' + await read('references/' + chapter + '.md');
+        }
+      }
     }
     const dest = join(output, 'skill', manifest.id);
     await mkdir(dest, { recursive: true });

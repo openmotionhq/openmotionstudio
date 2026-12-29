@@ -22,11 +22,15 @@ function oms(...args) {
 try {
   for (const host of ['claude', 'codex']) {
     oms('install', host);
-    for (const name of ['oms-video-breakdown', 'oms-video-recreate', 'oms-motion-extract']) {
+    for (const name of ['oms-video-breakdown', 'oms-video-recreate', 'oms-motion-extract', 'oms-story-shorts']) {
       oms('install', host, '--skill', name);
       const folder = join(scratch, host, 'skills', name);
       assert.ok((await readFile(join(folder, 'SKILL.md'), 'utf8')).includes('name: ' + name + '\n'));
       assert.match(await readFile(join(folder, 'references/cli.md'), 'utf8'), /ffprobe/);
+      if (name === 'oms-story-shorts') {
+        assert.match(await readFile(join(folder, 'example/film.tsx'), 'utf8'), /s03-overtime/);
+        assert.match(await readFile(join(folder, 'references/deadpan-ink.md'), 'utf8'), /Deadpan Ink/);
+      }
     }
     assert.throws(() => oms('install', host, '--skill', '../outside'));
     const skill = join(scratch, host, 'skills/oms');

@@ -116,7 +116,7 @@ Licensed under the [Apache License 2.0](LICENSE). Windows releases are signed un
 
 ## Make films with Claude Code or Codex
 
-[Browse the four skills](skills/README.md) for authoring, video breakdown, reference-based creation and motion extraction.
+[Browse the five skills](skills/README.md) for authoring, video breakdown, reference-based creation, story shorts and motion extraction.
 
 ```sh
 npx skills add openmotionhq/openmotionstudio --list

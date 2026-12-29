@@ -81,5 +81,25 @@
       "Entrance · 400 ms",
       "Sound delay · 100 ms"
     ]
+  },
+  "oms-story-shorts": {
+    "companion": "oms",
+    "needs": [
+      "Node.js ≥ 22.12",
+      "@openmotionhq/oms",
+      "FFmpeg"
+    ],
+    "example": "做一部 20 秒的竖屏墨线冷面卡通。夜班职员终于盖完最后一个章，纸上却又冒出一格。先让我看动态分镜。",
+    "exampleEn": "Make a 20-second portrait ink cartoon. A night clerk stamps the last box. Another box appears. Show me the animatic first.",
+    "output": [
+      "动态分镜 · 先看动作与停顿",
+      "角色档案 · 固定袖口、眼镜和印章",
+      "可编辑影片 · 单独调整最后一镜"
+    ],
+    "outputEn": [
+      "Playable animatic with a timed pause",
+      "Character notes for the cuff, glasses and stamp",
+      "Editable film with an independent reaction shot"
+    ]
   }
 }

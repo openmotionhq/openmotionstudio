@@ -71,7 +71,7 @@ import { keptEvent, keptItem } from './pictures';
 import type { MessageParam } from '@openmotionhq/harness';
 import { caller, failure } from './agent/model';
 import { seesPicture, serviceModels, testProvider } from './agent/test-connection';
-import { allowsBuiltinTool, BROWSE_TOOLS, PLAYBOOK_TOOLS, TOOLS, type ToolContext, placeIn, stripSuggestionReminder } from './agent/tools';
+import { studyOnlyCommand, allowsBuiltinTool, BROWSE_TOOLS, PLAYBOOK_TOOLS, TOOLS, type ToolContext, placeIn, stripSuggestionReminder } from './agent/tools';
 import { completionGuide, usablePrompt } from './agent/next-prompt';
 import { findSandbox } from './agent/shell';
 import type { BuildContext } from 'esbuild';
@@ -2120,7 +2120,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
               async source => (await turn({ title: 'Import from Grok into media/?', detail: source, choices: ['once', 'deny'] })) === 'once');
           } : undefined,
           // A link no server gave is fetched only once the person says yes, through the turn running when it comes.
-          saveMedia: async (input) => saveLink({ dir, links: state.mcpLinks, ask: state.ask, emit: state.emit }, input, { studyOnly: !!state.officialCommand, ffmpeg: ffmpegPath, t: await studioTranslator() }),
+          saveMedia: async (input) => saveLink({ dir, links: state.mcpLinks, ask: state.ask, emit: state.emit }, input, { studyOnly: studyOnlyCommand(state.officialCommand), ffmpeg: ffmpegPath, t: await studioTranslator() }),
           // A repository's first clone asked through the turn running when it comes (ADR 0060).
           getRepository: async (repo, ref) => getRepository({ dir, ask: state.ask, emit: state.emit, token: () => providers().githubToken() }, repo, ref, { t: await studioTranslator() }),
           // The project's browser, in its window only, driven through the turn running when a call comes (ADR 0051).
@@ -3348,7 +3348,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
         tools.proposeTitle = (titles, why) => proposeTitle(state, titles, why, show);
         tools.exportFilm = (preset) => exportForAgent(state, preset);
         // Any file the film uses comes in through save_media: a link no server gave only once the person says yes.
-        tools.saveMedia = async (input) => saveLink({ dir, links: state.mcpLinks, ask, emit: show }, input, { studyOnly: !!state.officialCommand, ffmpeg: ffmpegPath, t: await studioTranslator() });
+        tools.saveMedia = async (input) => saveLink({ dir, links: state.mcpLinks, ask, emit: show }, input, { studyOnly: studyOnlyCommand(state.officialCommand), ffmpeg: ffmpegPath, t: await studioTranslator() });
         // A GitHub repository cloned for the agent to read, its first clone asked (ADR 0060).
         tools.getRepository = async (repo, ref) =>
           getRepository({ dir, ask, emit: show, signal: controller.signal, token: () => providers().githubToken() }, repo, ref, { t: await studioTranslator() });
