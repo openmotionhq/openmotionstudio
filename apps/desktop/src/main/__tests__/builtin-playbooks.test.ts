@@ -40,7 +40,7 @@ it('describes every built-in playbook in both languages, with its method', async
   }
 });
 
-it('builds every built-in playbook as a normal film, at the 16:9 frame Home says it has', async () => {
+it('builds every built-in playbook as a normal film, with the expected frame', async () => {
   for (const id of BUILTIN_IDS) {
     const project = await playbookInWorkspace(dir, { from: 'builtin', id }, library);
     let built!: (ok: boolean) => void;
@@ -54,7 +54,7 @@ it('builds every built-in playbook as a normal film, at the 16:9 frame Home says
       await context.dispose();
     }
     const source = await readFile(join(project.path, 'film.tsx'), 'utf8');
-    expect(source, id).toContain('width: 1920, height: 1080');
+    expect(source, id).toContain(id === 'story-shorts' ? 'width: 540, height: 960' : 'width: 1920, height: 1080');
   }
 });
 

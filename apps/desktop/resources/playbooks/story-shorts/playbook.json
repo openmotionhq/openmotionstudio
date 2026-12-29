@@ -1,0 +1,13 @@
+{
+  "id": "story-shorts",
+  "name": "Story Shorts",
+  "name_zh": "故事短片",
+  "summary": "Turn an idea or script into a character-driven ink cartoon, from timed sketches to the final reaction.",
+  "summary_zh": "从一句创意或一份剧本出发，先做动态分镜，再完成角色表演、反转和声音设计。",
+  "version": 1,
+  "minStudio": "0.5.3",
+  "needs": [],
+  "seconds": 12,
+  "cover": "cover.jpg",
+  "leave": []
+}

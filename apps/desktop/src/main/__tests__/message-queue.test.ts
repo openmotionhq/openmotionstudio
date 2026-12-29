@@ -8,7 +8,7 @@ import { MessageQueue } from '../message-queue';
 let root: string;
 let user: string;
 let project: string;
-const draft = (text: string): MessageDraft => ({ text, marks: [], refs: [], skills: [], version: 1 });
+const draft = (text: string): MessageDraft => ({ text, marks: [], refs: [], version: 1 });
 const validate = (raw: unknown): MessageDraft => {
   if (!raw || typeof raw !== 'object' || 'id' in raw || !('text' in raw) || typeof raw.text !== 'string') throw new Error('Invalid draft.');
   return raw as MessageDraft;
@@ -147,7 +147,7 @@ describe('a project message queue', () => {
 
   it('returns an unstarted item exactly once with the original attachments and command', async () => {
     const queue = await open();
-    const message: MessageDraft = { ...draft('words'), skills: ['layout'], task: { key: 'draft', version: 'one' }, refs: [{ kind: 'asset', label: 'logo' }] };
+    const message: MessageDraft = { ...draft('words'), task: { key: 'draft', version: 'one' }, refs: [{ kind: 'asset', label: 'logo' }] };
     const adding = queue.change({ type: 'add', message });
     message.refs[0]!.label = 'changed';
     await adding;

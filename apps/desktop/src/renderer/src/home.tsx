@@ -38,8 +38,8 @@ import { settingsSections, Settings, type SettingsSection, type SettingsNavigati
 import { ProjectMark, TaskRing } from './task-ring';
 import { Select } from './select';
 import { SystemMessage, usePreferences } from './preferences';
-import { commandId, type TaskCommand } from '../../shared/skill-commands';
-import { useComposerSkills } from './composer-skills';
+import { commandId, type TaskCommand } from '../../shared/commands';
+import { useComposerCommands } from './composer-commands';
 import { reason } from './reason';
 import { PlaybookPage, needLabel } from './playbook-page';
 
@@ -443,7 +443,7 @@ function Prompt({ field, available, agents, providers, disabled, onCreate, onEmp
   providers: Providers | null;
   disabled: boolean;
   /** Creates the project, talking to `agent`; the words and files stay in the field until it has. */
-  onCreate(brief: string, agent: AgentKind | undefined, files: BriefFile[], skills: string[], task?: TaskCommand): Promise<boolean>;
+  onCreate(brief: string, agent: AgentKind | undefined, files: BriefFile[], task?: TaskCommand): Promise<boolean>;
   /** A new film with its starter scene and nothing asked yet. */
   onEmpty(): void;
   /** A film the person already has: a project folder, or a film file an agent packed (.oms). */
@@ -453,8 +453,8 @@ function Prompt({ field, available, agents, providers, disabled, onCreate, onEmp
   onProviders(providers: Providers): void;
 }) {
   const { t } = usePreferences();
-  const { entry, setEntry, body: brief, chips, setChips, picker, skillChips, setMention, change, handleKey, blocked, selection }
-    = useComposerSkills(field, { text: '' });
+  const { entry, setEntry, body: brief, picker, setMention, change, handleKey, blocked, selection }
+    = useComposerCommands(field, { text: '' });
   const [files, setFiles] = useState<BriefFile[]>([]);
   const [options, setOptions] = useState<Record<Option, string>>({ length: '', frame: '', language: '' });
   const [dragging, setDragging] = useState(false);
@@ -516,10 +516,9 @@ function Prompt({ field, available, agents, providers, disabled, onCreate, onEmp
     if (cannotSubmit) return;
     setProblem('');
     const words = entry.task ? '/' + commandId(entry.task.key) + ' ' + message() : message();
-    void onCreate(words, agent, files, chips, selection.task).then((created) => {
+    void onCreate(words, agent, files, selection.task).then((created) => {
       if (!created) return;
       setEntry({ text: '' });
-      setChips([]);
       setMention(null);
       setBlanks([]);
       setFiles([]);
@@ -568,7 +567,6 @@ function Prompt({ field, available, agents, providers, disabled, onCreate, onEmp
           </div>
         )}
         {/* The field over a copy of its words in which only the open blanks show, so each reads as a space to fill. */}
-        {skillChips}
         <div className="home-prompt-field">
         {picker}
         {open.length > 0 && (
@@ -582,7 +580,7 @@ function Prompt({ field, available, agents, providers, disabled, onCreate, onEmp
           rows={3}
           maxLength={MAX_BRIEF}
           value={brief}
-          data-update-draft={!!(entry.text || chips.length || files.length)}
+          data-update-draft={!!(entry.text || files.length)}
           aria-label={t('Describe the film you want to make')}
           placeholder={t('Describe the film you want to make…')}
           onChange={(event) => {
@@ -794,6 +792,7 @@ export function Home({ providers, workspace, tasks, busy, error, revision, setti
   const playbooks = useCatalogue(window.studio.playbookCatalog, page === 'playbooks');
   const catalog = playbooks.data;
   const builtin = (entries ?? []).filter((playbook) => playbook.place === 'builtin');
+  const discovered = (catalog?.entries ?? []).filter(entry => !builtin.some(local => local.id === entry.id && local.version >= entry.version));
   const mine = (entries ?? []).filter((playbook) => playbook.place === 'mine');
   const installed = new Map(mine.filter((m) => m.origin.from === 'catalog').map((m) => [m.origin.id, m.folder]));
   function openListing(entry: PlaybookEntry) {
@@ -1029,7 +1028,7 @@ export function Home({ providers, workspace, tasks, busy, error, revision, setti
     const tab = libraryTabNow;
     const tabs = [
       ['mine', 'My playbooks', mine.length],
-      ['discover', 'Discover', builtin.length + (catalog?.entries.length ?? 0)],
+      ['discover', 'Discover', builtin.length + discovered.length],
     ] as const;
     return (
       <>
@@ -1067,7 +1066,7 @@ export function Home({ providers, workspace, tasks, busy, error, revision, setti
 
   /** The playbooks page's: everything there is to start from, built in or reviewed on openmotion.studio. */
   function discover() {
-    const listed = [...builtin, ...(catalog?.entries ?? [])].filter(matches);
+    const listed = [...builtin, ...discovered].filter(matches);
     return (
       <section>
         <RetryNotice busy={playbooks.busy} loading={t('Loading playbooks from openmotion.studio…')} error={playbooks.error} retry={() => void playbooks.load(true)} />
@@ -1155,9 +1154,9 @@ export function Home({ providers, workspace, tasks, busy, error, revision, setti
               agents={agents}
               providers={providers}
               disabled={disabled}
-              onCreate={(brief, agent, files, skills, task) => onAction(async () => {
+              onCreate={(brief, agent, files, task) => onAction(async () => {
                 const inputs = await Promise.all(files.map(async (file) => 'path' in file ? file.path : new Uint8Array(await file.screenshot.arrayBuffer())));
-                return window.studio.createProject(brief, agent, inputs, task, skills);
+                return window.studio.createProject(brief, agent, inputs, task);
               })}
               onEmpty={() => void onAction(() => window.studio.createProject())}
               onImport={() => void onAction(window.studio.openProject)}

@@ -62,14 +62,13 @@ import {
   turnFacts,
   turnLine,
 } from './activity';
-import { builtinTask, commandAvailable, commandId, type ComposerDraft, type HomeBrief, type TaskCommand } from '../../shared/skill-commands';
-import { useComposerSkills } from './composer-skills';
+import { builtinTask, commandAvailable, commandId, type ComposerDraft, type HomeBrief, type TaskCommand } from '../../shared/commands';
+import { useComposerCommands } from './composer-commands';
 import { Brief } from './brief';
 import { Markdown } from './markdown';
 import { elementName, timecode } from './preview';
 import { assetReference, carriesAsset, droppedAsset } from './assets-panel';
 import { reason } from './reason';
-import { SkillDraftCard } from './skill-panel';
 import { useAgentModels } from './settings';
 import { ServiceMark } from './provider-logo';
 import { ModelList, useServiceModels, wayOf } from './model-service';
@@ -92,7 +91,7 @@ export function apply(items: Row[], event: AgentEvent, before: FilmInfo | null):
       { kind: 'turn', before, checkpoint: event.checkpoint, files: event.files, outcome: outcomeOf(event.notice), usage: event.usage },
     ];
   // An event about a row already drawn changes that row: a call's result, an answer, a draft saved.
-  if (event.type === 'tool-result' || event.type === 'approval-done' || event.type === 'title-answered' || event.type === 'playbook-draft-saved' || event.type === 'skill-draft-saved')
+  if (event.type === 'tool-result' || event.type === 'approval-done' || event.type === 'title-answered' || event.type === 'playbook-draft-saved')
     return items.map((item) => (item.kind === 'turn' || item.kind === 'workspace-request' ? item : applyEvent([item], event)[0]!));
   // A later plan replaces the turn's earlier one where it stands.
   if (event.type === 'plan' || event.type === 'asked') return applyEvent(items as ChatItem[], event);
@@ -141,7 +140,6 @@ const TOOL_MARKS: [RegExp, LucideIcon][] = [
   [/browse|web|fetch|url|navigate/i, Globe],
   [/render|export/i, FileOutput],
   [/motion/i, OmsMotion],
-  [/skill/i, Puzzle],
   [/film/i, Film],
   [/playbook|lesson|rule|reference/i, OmsPlaybook],
   [/save|download|take|use_/i, Download],
@@ -1129,12 +1127,11 @@ export function Assistant({
     window.studio.projectUsage().then(setUsage, (e) => setItems((items) => [...items, { kind: 'notice', text: reason(e), error: true }]));
   useEffect(() => void refreshUsage(), []);
   const composer = useRef<HTMLTextAreaElement>(null);
-  const { entry, setEntry, body, prefix, chips, setChips, commands, builtins, changed, noPlaybook,
-    mention, setMention, setPickAt, files, typed, blocked, selection: selectedDraft, skillChips, picker, change, handleKey }
-    = useComposerSkills(composer, kept, linkedPlaybook, film, onReference);
-  const [taskSkill, setTaskSkill] = useState<TaskCommand>();
-  const [restoredSkills, setRestoredSkills] = useState(false);
-  const [heldSkills, setHeldSkills] = useState<string[]>([]);
+  const { entry, setEntry, body, prefix, builtins, changed, noPlaybook,
+    mention, setMention, setPickAt, files, typed, blocked, selection: selectedDraft, picker, change, handleKey }
+    = useComposerCommands(composer, kept, linkedPlaybook, film, onReference);
+  const [activeTask, setActiveTask] = useState<TaskCommand>();
+  const [conversationLoaded, setConversationLoaded] = useState(false);
   const [returnedEntry, setReturnedEntry] = useState<ComposerDraft>();
   const draft = entry.text;
   const quotes = entry.quotes;
@@ -1221,21 +1218,17 @@ export function Assistant({
   }, [shown]);
 
   // Both direct and automatic starts draw one user row, before the workspace streams its first reply.
-  function startTurn({ text, marks, refs, version, skills, task }: MessageDraft) {
+  function startTurn({ text, marks, refs, version, task }: MessageDraft) {
     const shown: SentMark[] = marks.map(({ t, end, note }) => ({ t, ...(end !== undefined ? { end } : {}), note }));
     filmAtSend.current = film;
-    setTaskSkill(task);
+    setActiveTask(task);
     setReturnedEntry(undefined);
     setWorking(true);
     setSuggestion('');
     setFollowing(true);
     setMode('queue');
     recall.current = null;
-    const named = skills.filter(name => !heldSkills.includes(name));
-    const removed = heldSkills.filter(name => !skills.includes(name));
-    const skillsSaid = named.length || removed.length ? { skills: { ...(named.length ? { named } : {}), ...(removed.length ? { removed } : {}) } } : {};
-    setItems(rows => [...rows, { kind: 'user', text, at: Date.now(), marks: shown, refs, version, ...(task && { command: task.key }), ...skillsSaid }]);
-    setHeldSkills(skills);
+    setItems(rows => [...rows, { kind: 'user', text, at: Date.now(), marks: shown, refs, version, ...(task && { command: task.key }) }]);
   }
   const workspaceLabels = useWorkspaceLabels();
   const receiveWorkspace = useEffectEvent((request: WorkspaceRequest) => onWorkspaceRequest(request, false));
@@ -1290,7 +1283,7 @@ export function Assistant({
         return;
       }
       if (event.type === 'builtin-task') {
-        setTaskSkill(builtinTask(event.id));
+        setActiveTask(builtinTask(event.id));
         return;
       }
       if (event.type === 'suggestion') {
@@ -1311,13 +1304,11 @@ export function Assistant({
       if (event.type === 'marker' && event.marker === 'compacted') setContext(null);
     });
     window.studio.conversation().then(
-      ({ items, running, skills, suggestion }) => {
+      ({ items, running, suggestion }) => {
         if (!live || events > 0) return;
         setItems(items);
         if (!running) setSuggestion(suggestion ?? '');
-        setChips(skills);
-        setRestoredSkills(true);
-        setHeldSkills(skills);
+        setConversationLoaded(true);
         // A turn already running (this panel drawn again while it ran) is taken up here, until its end event.
         if (running) setWorking(true);
       },
@@ -1346,20 +1337,17 @@ export function Assistant({
 
   // The brief waits in the composer, where the person sees it, and goes by itself once the agent and the film are ready.
   useEffect(() => {
-    if (!brief || !restoredSkills) return;
-    const { skills, ...draft } = brief;
-    setChips(skills);
-    setEntry(current => current.text ? current : draft);
-  }, [brief, restoredSkills]);
+    if (!brief || !conversationLoaded) return;
+    setEntry(current => current.text ? current : brief);
+  }, [brief, conversationLoaded]);
   useEffect(() => {
-    if (!brief || !restoredSkills || !ready || disabled || working || blocked || version <= 0 || entry.text !== brief.text) return;
-    if (brief.task && (!commands || !commandAvailable(brief.task, builtins, commands))) return;
-    void sendText(brief.text, [], refs, brief.task, chips, entry);
-  }, [brief, restoredSkills, ready, disabled, working, version, refs, commands, entry.text, blocked]);
+    if (!brief || !conversationLoaded || !ready || disabled || working || blocked || version <= 0 || entry.text !== brief.text) return;
+    if (brief.task && !commandAvailable(brief.task, builtins)) return;
+    void sendText(brief.text, [], refs, brief.task, entry);
+  }, [brief, conversationLoaded, ready, disabled, working, version, refs, entry.text, blocked]);
 
-  const stale = (item: QueuedMessage) => !!item.task && !!commands && !commandAvailable(item.task, builtins, commands);
-  const canSteer = queue.canSteer && !compressing && !entry.task && !typed?.task && !tray &&
-    chips.length === heldSkills.length && chips.every((name, i) => name === heldSkills[i]);
+  const stale = (item: QueuedMessage) => !!item.task && !commandAvailable(item.task, builtins);
+  const canSteer = queue.canSteer && !compressing && !entry.task && !typed?.task && !tray;
   const sendMode = mode === 'steer' && !canSteer ? 'queue' : mode;
   const latest = useRef({ draft, version, tray, quotes });
   useLayoutEffect(() => { latest.current = { draft, version, tray, quotes }; }, [draft, version, tray, quotes]);
@@ -1374,12 +1362,6 @@ export function Assistant({
 
   async function send(event?: FormEvent, interrupt = false, retry = false) {
     event?.preventDefault();
-    if (typed?.ambiguous) {
-      setMention({ start: 0, query: typed.id, sign: '/' });
-      setPickAt(-1);
-      composer.current?.focus();
-      return;
-    }
     if (blocked) return;
     const original = selectedDraft;
     const task = original.task;
@@ -1388,11 +1370,11 @@ export function Assistant({
     setMention(null);
     if (!canSubmit) return;
     if (!working && (!queue.items.length || pendingAsk || retry)) {
-      await sendText(text, marks, sending, task ?? continuing, chips, original);
+      await sendText(text, marks, sending, task ?? continuing, original);
       return;
     }
     const action = !working ? 'queue' : interrupt ? 'interrupt' : sendMode;
-    const message: MessageDraft = { text, task, literal: entry.literal, marks, refs: sending, version, skills: chips };
+    const message: MessageDraft = { text, task, literal: entry.literal, marks, refs: sending, version };
     setSubmitting(true);
     try {
       if (action === 'steer' && await window.studio.steerAgent(text.trim())) {
@@ -1412,37 +1394,36 @@ export function Assistant({
     } finally { setSubmitting(false); }
   }
 
-  async function sendText(text: string, sent: Mark[], refsSent: Reference[], skill?: TaskCommand, sentChips = chips, original?: ComposerDraft) {
+  async function sendText(text: string, sent: Mark[], refsSent: Reference[], command?: TaskCommand, original?: ComposerDraft) {
     if (working || !ready || disabled) return;
-    if (skill && !commandAvailable(skill, builtins, commands ?? [])) {
+    if (command && !commandAvailable(command, builtins)) {
       setItems(rows => [...rows, { kind: 'notice', text: changed, error: true }]);
       return;
     }
     text = text.trim();
     if (brief) onBriefTaken();
     interrupting.current = false;
-    startTurn({ text, marks: sent, refs: refsSent, version, skills: sentChips, task: skill });
+    startTurn({ text, marks: sent, refs: refsSent, version, task: command });
     onSent(sent, refsSent);
     if (original || (brief && draft.trim() === text)) {
       setEntry(current => current !== entry ? current : original ? { text: '' } : { text: '', quotes });
     }
     const giveBack = () => {
       if (interrupting.current || activeId.current || latest.current.draft || latest.current.tray || latest.current.quotes?.length) return;
-      setTaskSkill(undefined);
-      const returned = original ?? (skill ? { text: `/${commandId(skill.key)} ${text}`, task: skill } : { text, literal: true });
+      setActiveTask(undefined);
+      const returned = original ?? (command ? { text: `/${commandId(command.key)} ${text}`, task: command } : { text, literal: true });
       setReturnedEntry(returned);
       setEntry(current => current.text ? current : returned);
       if (version === latest.current.version) onRestore(sent, refsSent, version);
       else onRestore([], refsSent.filter(ref => !ofPicture(ref)), latest.current.version);
     };
     try {
-      const outcome = await window.studio.sendMessage(text, sent, refsSent, version, sentChips, skill?.key);
+      const outcome = await window.studio.sendMessage(text, sent, refsSent, version, command?.key);
       if (!outcome.ok) giveBack();
       void refreshUsage();
       return outcome.ok;
     } catch (e) {
       giveBack();
-      setHeldSkills(heldSkills);
       try {
         const conversation = await window.studio.conversation();
         if (!activeId.current) setItems(conversation.items);
@@ -1491,7 +1472,7 @@ export function Assistant({
 
   useImperativeHandle(ref, () => ({
     send: (text: string) => void sendText(text, [], []),
-    checklist: async (text: string, review: boolean) => !!(await sendText(text, [], [], review ? builtinTask('review') : undefined, [])),
+    checklist: async (text: string, review: boolean) => !!(await sendText(text, [], [], review ? builtinTask('review') : undefined)),
     quotePlaybook: (heading, text) => {
       if (!text.trim()) return;
       if (asking && pendingAsk) setAnsweringOwn(pendingAsk.tool.id);
@@ -1504,7 +1485,7 @@ export function Assistant({
       if (!linkedPlaybook) return notice(noPlaybook);
       if (!ready) return notice(tr('Connect an assistant before updating the playbook.'));
       if (working || disabled || submitting || pendingAsk || queue.items.length) return notice(tr('Finish the current conversation task before updating the playbook.'));
-      void sendText(tr('Compare this film with its playbook. Propose reusable improvements for my review. Keep film-specific content out and leave this film unchanged.'), [], [], builtinTask('playbook-update'), []);
+      void sendText(tr('Compare this film with its playbook. Propose reusable improvements for my review. Keep film-specific content out and leave this film unchanged.'), [], [], builtinTask('playbook-update'));
     },
     submit: () => void send(),
     prefill,
@@ -1623,7 +1604,7 @@ export function Assistant({
   const unanswered = working ? undefined : openQuestion(items.filter(row => row.kind !== 'workspace-request'))?.id;
   const pendingAsk = (unanswered && drawn.find((block): block is Extract<typeof block, { kind: 'ask' }> => block.kind === 'ask' && block.tool.id === unanswered)) || null;
   /** Whether the person chose to write their own answer to it, which brings the composer back. */
-  const continuing = pendingAsk ? taskSkill : undefined;
+  const continuing = pendingAsk ? activeTask : undefined;
   const ownAnswer = !!pendingAsk && answeringOwn === pendingAsk.tool.id;
   /** The question's options stand in the composer's place, the conversation dimmed behind them. */
   const asking = !!pendingAsk && pendingAsk.tool.ask.options.length > 0 && !ownAnswer;
@@ -1795,7 +1776,6 @@ export function Assistant({
           if (item.kind === 'title')
             return <TitleMarker key={i} item={item} current={title} onError={(e) => setItems((items) => [...items, { kind: 'notice', text: reason(e), error: true }])} />;
           if (item.kind === 'playbook-draft') return <DraftCard key={i} item={item} />;
-          if (item.kind === 'skill-draft') return <SkillDraftCard key={i} item={item} />;
           if (item.kind === 'turn') {
             // What this turn changed: the film when its message went against the film when the next one went, or now.
             const nextTurn = items.slice(i + 1).find((row) => row.kind === 'turn');
@@ -1988,17 +1968,7 @@ export function Assistant({
           return (
             <div key={i} className="user-message">
               {said}
-              {item.command && <p className="sent-skills hint">{tr('Using {0}', { 0: '/' + commandId(item.command) })}</p>}
-              {item.skills && (
-                <p className="sent-skills hint">
-                  {[
-                    item.skills.named?.length ? tr('Using {0}', { 0: item.skills.named.join(', ') }) : '',
-                    item.skills.removed?.length ? tr('Stopped {0}', { 0: item.skills.removed.join(', ') }) : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </p>
-              )}
+              {item.command && <p className="sent-command hint">{tr('Using {0}', { 0: '/' + commandId(item.command) })}</p>}
               <div className="message-foot">
                 {item.at !== undefined && <time dateTime={new Date(item.at).toISOString()}>{sentAt(item.at)}</time>}
                 <CopyButton text={item.text} tip={tr("Copy the message")} bare />
@@ -2055,7 +2025,6 @@ export function Assistant({
           {tr("Back to latest ↓")}
         </button>
       )}
-      {skillChips}
       {addingFiles && <div className="attachment-progress" role="status">
         <Loader size={16} className="spin" />
         <span>{addingFiles.length === 1 ? tr('Preparing {0}…', {0: addingFiles[0]}) : addingFiles.length
@@ -2151,22 +2120,21 @@ export function Assistant({
       {!queue.items.length && queue.error && <SystemMessage text={queue.error} error />}
       {queue.items.length > 0 && (
         <MessageQueue queue={queue} stale={stale} onEditing={setEditingQueue}
-          working={working} heldSkills={heldSkills} onSteered={showSteered} onInterrupt={value => { interrupting.current = value; }}
+          working={working} onSteered={showSteered} onInterrupt={value => { interrupting.current = value; }}
           canResume={ready && !disabled && !pendingAsk && !submitting}
           agent={agents?.harnesses.find(h => h.kind === current)?.name ?? tr('Built-in agent')}
           takeBack={draft || quotes?.length || tray || submitting ? undefined : item => {
             setEntry({ text: item.text, task: item.task, literal: item.literal });
-            setChips(item.skills);
             const staleFrame = item.staleFrame || version !== item.version;
             onRestore(staleFrame ? [] : item.marks, item.refs.filter(ref => !staleFrame || !ofPicture(ref)), item.version);
             composer.current?.focus();
           }} />
       )}
-      {taskSkill && (working || pendingAsk) && (
+      {activeTask && (working || pendingAsk) && (
         <div className="command-status" role="status">
-          <span>/{commandId(taskSkill.key)}</span>
+          <span>/{commandId(activeTask.key)}</span>
           {!working && <button type="button" onClick={() => {
-            setTaskSkill(undefined);
+            setActiveTask(undefined);
             if (pendingAsk) setAnsweringOwn(pendingAsk.tool.id);
           }}>{tr('Exit command')}</button>}
         </div>

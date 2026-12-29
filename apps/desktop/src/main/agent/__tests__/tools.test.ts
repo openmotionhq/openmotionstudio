@@ -44,12 +44,12 @@ it('routes generated story art through the checked media importer', async () => 
   const save = vi.fn(async () => ['media/clerk.png']);
   ctx.saveMedia = save;
   const input = { url: join(dir, 'clerk.png'), name: 'clerk' };
-  for (const skill of ['video-breakdown', 'video-recreate', 'motion-extract', 'unknown']) {
-    ctx.officialSkill = () => skill;
+  for (const skill of ['video-breakdown', 'video-recreate', 'motion-extract'] as const) {
+    ctx.builtinId = () => skill;
     expect((await runTool('save_media', input, ctx)).ok).toBe(false);
   }
   expect(save).not.toHaveBeenCalled();
-  ctx.officialSkill = () => 'story-shorts';
+  delete ctx.builtinId;
   expect((await runTool('save_media', input, ctx)).ok).toBe(true);
   expect(save).toHaveBeenCalledTimes(1);
 });
@@ -148,7 +148,7 @@ describe('built-in task boundaries', () => {
     let active: BuiltinId | undefined;
     ctx.builtinId = () => active;
     ctx.selectBuiltin = id => { active = id; };
-    expect((await runTool('read_command', { id: 'motion-extract' }, ctx)).ok).toBe(false);
+    expect((await runTool('read_command', { id: 'story-shorts' }, ctx)).ok).toBe(false);
     expect(active).toBeUndefined();
     expect(await runTool('read_command', { id: 'motion-search' }, ctx)).toMatchObject({ ok: true, text: builtinGuide('motion-search') });
     expect((await runTool('read_command', { id: 'motion-use' }, ctx)).ok).toBe(false);
@@ -159,15 +159,18 @@ describe('built-in task boundaries', () => {
 
   it('limits costly and persistent operations to their own commands, denying unknown tools by default', () => {
     const permitted = (name: string) => BUILTIN_COMMANDS.map(c => c.id).filter(id => allowsBuiltinTool(id, name)).sort();
-    for (const name of ['write_file', 'edit_file', 'use_motion']) expect(permitted(name)).toEqual(['motion-use']);
+    for (const name of ['write_file', 'edit_file']) expect(permitted(name)).toEqual(['motion-extract', 'motion-use', 'video-recreate']);
+    expect(permitted('use_motion')).toEqual(['motion-use', 'video-recreate']);
+    expect(permitted('use_media')).toEqual(['video-recreate']);
+    for (const name of ['reference_notes', 'browse_act']) expect(permitted(name)).toEqual(['motion-extract','video-breakdown','video-recreate']);
     for (const name of ['add_rule', 'propose_change']) expect(permitted(name)).toEqual(['playbook-update']);
     expect(permitted('draft_playbook')).toEqual(['playbook-create']);
-    expect(permitted('voice_lines')).toEqual(['voice-generate', 'voice-update']);
+    expect(permitted('voice_lines')).toEqual(['video-recreate', 'voice-generate', 'voice-update']);
     expect(permitted('export_film')).toEqual(['export']);
     expect(permitted('checklist')).toEqual(['review']);
     expect(permitted('check')).not.toContain('export');
     expect(permitted('verify_film')).toContain('export');
-    for (const name of ['shell', 'use_media', 'start_from_film', 'add_lesson', 'reference_notes', 'browse_act', 'draft_skill', 'unknown']) {
+    for (const name of ['shell', 'start_from_film', 'add_lesson', 'draft_skill', 'unknown']) {
       expect(permitted(name), name).toEqual([]);
     }
   });
@@ -494,14 +497,13 @@ describe('reference files', () => {
     ctx.requestText = () => intent;
     expect((await use({ intent: 'Insert the music' })).ok).toBe(false);
     expect((await use({ from: 0, to: 1 })).ok).toBe(false);
-    ctx.officialSkill = () => 'video-recreate';
+    ctx.builtinId = () => 'video-recreate';
     expect((await use()).ok).toBe(false);
-    delete ctx.officialSkill;
+    delete ctx.builtinId;
     ctx.builtinId = () => 'review';
     expect((await use()).ok).toBe(false);
     delete ctx.builtinId;
     await expect(readFile(join(dir, 'media', 'logo.png'))).rejects.toMatchObject({ code: 'ENOENT' });
-    ctx.officialSkill = () => 'story-shorts';
     expect((await use({ intent: 'Use this other artwork' })).ok).toBe(false);
     const asset = JSON.parse((await use()).text);
     expect(asset).toMatchObject({ kind: 'image', path: expect.stringMatching(/^media\//) });
@@ -531,8 +533,8 @@ describe('study_reference', () => {
       execFile(ffmpegStatic!, ['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=s=160x90:r=25:d=1', '-pix_fmt', 'yuv420p', join(dir, name)], e => e ? fail(e) : done()),
     );
     expect((await runTool('study_reference', {}, ctx)).text).toContain(name);
-    for (const skill of ['video-breakdown', 'video-recreate', 'motion-extract']) {
-      ctx.officialSkill = () => skill;
+    for (const skill of ['video-breakdown', 'video-recreate', 'motion-extract'] as const) {
+      ctx.builtinId = () => skill;
       const result = await runTool('study_reference', { name, scan: true }, ctx);
       expect(result.ok, result.text).toBe(true);
       expect(JSON.parse(result.text)).toMatchObject({ id: name, video: { frames: 25 } });

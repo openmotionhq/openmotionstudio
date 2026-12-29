@@ -237,7 +237,7 @@ it('never follows a cached player resource symlink to an outside file', async ()
   const outside = join(root, 'private.txt');
   await writeFile(outside, 'private');
   const filename = createHash('sha256').update(`${base}/play/demo/`).digest('hex') + '.resource';
-  await symlink(outside, join(folder, filename));
+  await symlink(process.platform === 'win32' ? root : outside, join(folder, filename), process.platform === 'win32' ? 'junction' : undefined);
   await expect(catalogueResource(project, '/play/demo/', base)).rejects.toThrow('symbolic link');
 });
 

@@ -6,8 +6,6 @@ import { CHANNELS, EVENTS, type AgentEvent } from '../../shared/api';
 import { createWorkspace } from '../workspace';
 import { createInWorkspace, projectAt, titled } from '../project';
 import { ProjectHistory } from '../history';
-import { officialSkills } from '../skill-catalog';
-import breakdown from '../../../../../skills/oms-video-breakdown/oms.json';
 
 // An outside agent's turn (ADR 0008) with the agent itself replaced: what it does to the project's motions is scripted
 // here, through the Studio's tools as the real one reaches them.
@@ -171,8 +169,6 @@ it('reminds Codex on every turn, accepting only the tool and logging outcomes wi
 });
 
 it('scopes slash instructions to explicit turns on an existing coding thread', async () => {
-  vi.spyOn(officialSkills(), 'commands').mockReturnValue([{ ...breakdown, current: breakdown.version }]);
-  vi.spyOn(officialSkills(), 'guide').mockImplementation(id => id === breakdown.id ? 'Analyze only' : undefined);
   mocks.turn = async () => {};
   const window = { webContents: { send: vi.fn() }, isDestroyed: () => false, isFocused: () => true, isMinimized: () => false, isVisible: () => true, focus: vi.fn(), setTitle: vi.fn() };
   const state = createWorkspace(window as never, vi.fn());
@@ -180,16 +176,16 @@ it('scopes slash instructions to explicit turns on an existing coding thread', a
   await state.open(projectAt(project));
   const send = state.handlers.get(CHANNELS.sendMessage)!;
   const input = () => JSON.stringify(mocks.sent.at(-1));
-  await send({} as never, '/video-breakdown', [], [], 1, [], 'video-breakdown');
+  await send({} as never, '/video-breakdown', [], [], 1, 'builtin:video-breakdown');
   expect(input()).toContain('Studio activates /video-breakdown');
-  expect(input()).toContain('Analyze only');
-  await send({} as never, '/review', [], [], 1, [], 'builtin:review');
+  expect(input()).toContain('Resolve the requested video');
+  await send({} as never, '/review', [], [], 1, 'builtin:review');
   expect(input()).toContain('Studio activates /review');
-  expect(input()).not.toContain('Analyze only');
-  await expect(send({} as never, '/playbook-query', [], [], 1, [], 'builtin:playbook-query')).rejects.toThrow('linked to a playbook');
+  expect(input()).not.toContain('Resolve the requested video');
+  await expect(send({} as never, '/playbook-query', [], [], 1, 'builtin:playbook-query')).rejects.toThrow('linked to a playbook');
   await send({} as never, 'Discuss /video-breakdown', [], [], 1);
   expect(input()).not.toContain('Studio activates');
-  expect(JSON.stringify(await state.handlers.get(CHANNELS.conversation)!({} as never))).not.toContain('Analyze only');
+  expect(JSON.stringify(await state.handlers.get(CHANNELS.conversation)!({} as never))).not.toContain('Resolve the requested video');
   await expect(send({} as never, 'Try this', [], [], 1, [], 'film')).rejects.toThrow('Unknown Studio command');
 });
 

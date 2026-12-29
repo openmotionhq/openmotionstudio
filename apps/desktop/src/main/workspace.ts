@@ -83,10 +83,9 @@ import { ElementEdits } from './film/element-edits';
 import ffmpegStatic from 'ffmpeg-static';
 import { filePeaks, soundPeaks } from './film/mix';
 import { voiceFilm, type VoiceRequest } from './narration';
-import { commandAvailable } from '../shared/skill-commands';
+import { commandAvailable } from '../shared/commands';
 import { BUILTIN_COMMANDS, type BuiltinId } from '../shared/builtin-commands';
-import { officialSkills } from './skill-catalog';
-import { commandGuide, creativeGuide, selectedBuiltin, skillCommands } from './agent/commands';
+import { commandGuide, creativeGuide, selectedBuiltin } from './agent/commands';
 import { type CleanOptions, IMPORT_TYPES, discardTake, fillLines, readFill, lineTakes, measureRoom, readCleaning, recordFilmTake, recordTake, restoreCut, setCleaning, takeAudio, takeFile, transcribed, takeSeconds, useTake, voiceClips, voiceRecording } from './recording';
 import { type VoiceSetup, cloneId, cloneVoice, forgetClone, speak, voicesOf } from './voice';
 import { checkCloneInput, cloneHeld, importSample, readSamples, recordSample, removeSample, removeSamples, sampleAudio, sampleFile, sampleForClone } from './my-voice';
@@ -102,7 +101,6 @@ import { defaultPreferences, exportPreset, resolveExport } from '../shared/expor
 import { reviewBuild } from './film/review';
 import { TechnicalCheck } from './film/technical';
 import { contentRevision, currentVerification, isLive3d, readVerified, verifyFilm } from './film/verify';
-import { agentSkills, checkSkillDestination, checkSkillName, givenAt, skillFileOf, installSkill, listSkills, namedSkillsOf, openSkill, previewAgentSkill, previewSkill, previewSkillAddress, readChips, readSkillAddress, saveSkill, skillTurn, uninstallSkill, type NamedSkill } from './skills';
 import { FILM, FILM_MD, type PlaybookForAgent, buildDir, buildFilmOnce, hasFilm, filmSkill, handoff, projectMemory, playbookNotice, playbookSection, titleNotice, replyLanguage, skillWithProject, startFilm, watchFilm } from './film/film';
 import { seriesInventory } from './film/series';
 import { INPUTS, chapterOf, chaptersSince } from './playbook-md';
@@ -164,7 +162,7 @@ function messageDraft(raw: unknown): MessageDraft {
   if (!draft.text.trim() && !marks.length && !refs.length) throw new Error('Write a message first.');
   const task = draft.task;
   if (task !== undefined && (typeof task?.key !== 'string' || !task.key || (task.version !== undefined && typeof task.version !== 'string'))) throw new Error('Invalid queue action.');
-  return { text: draft.text, marks, refs, version: draft.version, skills: readChips(draft.skills),
+  return { text: draft.text, marks, refs, version: draft.version,
     ...(task && { task: { key: task.key, version: task.version } }), ...(draft.literal === true && { literal: true }) };
 }
 
@@ -195,13 +193,9 @@ interface AgentState {
   items: ChatItem[];
   /** Only a validated suggest_next call, not an older unverified composer hint. */
   toolSuggestion?: string;
-  /** The skills the person named for this conversation, and what the agent was last given of each (ADR 0065). */
-  skills?: NamedSkill[];
 }
 
 const agentFile = (dir: string): string => join(dir, STATE_DIR, 'agent.json');
-/** An agent's named skills, carried into the state that replaces it; none written where it names none. */
-const withSkills = (agent: AgentState): Pick<AgentState, 'skills'> => (agent.skills?.length ? { skills: agent.skills } : {});
 /** The divider a reset leaves in the panel's items: what is above it, no native session holds. */
 const RESET: AgentEvent = { type: 'marker', marker: 'reset', text: 'Started afresh: the agent no longer remembers what is above.' };
 
@@ -281,7 +275,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
   let queueEdits = 0;
   let switchingAgent = false;
   let restoredFrames = new Set<string>();
-  let sendMessage: (text: unknown, marks: unknown, refs: unknown, version: unknown, skills: unknown, skillId: unknown) => Promise<{ ok: boolean }>;
+  let sendMessage: (text: unknown, marks: unknown, refs: unknown, version: unknown, commandKey: unknown) => Promise<{ ok: boolean }>;
 
   function frameChanged(item: QueuedMessage) {
     return !!(item.marks.length || item.refs.some(ofPicture)) &&
@@ -331,7 +325,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
   async function deliver(messages: MessageQueue, state: NonNullable<typeof open>, first: QueuedMessage) {
     const command = first.task;
     const staleFrame = frameChanged(first);
-    const staleCommand = command && !commandAvailable(command, BUILTIN_COMMANDS, skillCommands());
+    const staleCommand = command && !commandAvailable(command, BUILTIN_COMMANDS);
     if (staleCommand || staleFrame) {
       queueError = staleFrame ? 'The preview changed. Remove this message and select the frame again.' : 'The queued command changed. Remove it and select it again.';
       await messages.pause('changed');
@@ -346,7 +340,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
     }
     active = item;
     publishQueue();
-    const args = [item.text, item.marks, item.refs, item.version, item.skills, item.task?.key] as const;
+    const args = [item.text, item.marks, item.refs, item.version, item.task?.key] as const;
     const previous = state.agent?.items;
     try {
       await runTask(CHANNELS.sendMessage, 'agent', state.project, [item.text], () => sendMessage(...args));
@@ -727,7 +721,6 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
     check: TechnicalCheck;
     /** Read live by the project’s long-lived tool server, never retained between turns. */
     builtinId?: BuiltinId;
-    officialCommand?: string;
     requestText?: string;
     pendingSuggestion?: string;
     previousSuggestion?: string;
@@ -816,19 +809,6 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
       .join(' ');
   }
 
-  /**
-   * Puts a skill an agent drafted on a card in the conversation (`draft_skill`, ADR 0065), for the person to save. A
-   * draft that is no SKILL.md the Studio would keep is refused, for the agent to put right.
-   */
-  async function showSkillDraft(raw: Record<string, unknown>, emit: ((event: AgentEvent) => void) | undefined): Promise<string> {
-    if (!emit) throw new Error('No turn is running to show the person the draft.');
-    const { fields } = skillFileOf({ name: raw.name, description: raw.description, body: raw.markdown });
-    const replaces = typeof raw.replaces === 'string' && raw.replaces.trim() ? checkSkillName(raw.replaces.trim()) : undefined;
-    await checkSkillDestination(fields.name, replaces ?? null);
-    const previous = replaces ? (await openSkill(replaces)).fields.body : undefined;
-    emit({ type: 'skill-draft', draft: { id: randomUUID(), ...fields, ...(replaces ? { replaces, previous } : {}) } });
-    return `The draft of the skill "${fields.name}" is on a card in the conversation: the person opens it, changes what they like and saves it. Nothing is saved until they do, and once saved it acts only when they name it with /. Say so in a sentence and stop.`;
-  }
 
   /** The open project's agent: the one it chose, else, the first time it opens, the one a new project talks to. */
   async function agentOf(state: NonNullable<typeof open>): Promise<AgentState> {
@@ -845,9 +825,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
         ...(typeof saved.thread === 'string' ? { thread: saved.thread } : {}),
         items: Array.isArray(saved.items) ? saved.items : [],
       };
-      const named = namedSkillsOf(saved.skills);
       if (saved.toolSuggestion) state.agent.toolSuggestion = usablePrompt(saved.toolSuggestion);
-      if (named.length) state.agent.skills = named;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
       // A film with no conversation yet talks to the agent last chosen: one made from a playbook opens with what it
@@ -1875,11 +1853,10 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
     return {
       dir,
       builtinId: () => state.builtinId,
-      officialSkill: () => state.officialCommand,
       requestText: () => state.requestText,
       selectBuiltin: (id) => {
         if (open !== state || !talking || talking.signal.aborted) throw new Error('No active task.');
-        if (state.officialCommand || (state.builtinId && state.builtinId !== id)) throw new Error('Finish the selected command first.');
+        if ((state.builtinId && state.builtinId !== id)) throw new Error('Finish the selected command first.');
         if (BUILTIN_COMMANDS.find(c => c.id === id)?.requiresPlaybook && !state.playbook?.given) {
           throw new Error('This command requires a film linked to a playbook.');
         }
@@ -2120,7 +2097,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
               async source => (await turn({ title: 'Import from Grok into media/?', detail: source, choices: ['once', 'deny'] })) === 'once');
           } : undefined,
           // A link no server gave is fetched only once the person says yes, through the turn running when it comes.
-          saveMedia: async (input) => saveLink({ dir, links: state.mcpLinks, ask: state.ask, emit: state.emit }, input, { studyOnly: studyOnlyCommand(state.officialCommand), ffmpeg: ffmpegPath, t: await studioTranslator() }),
+          saveMedia: async (input) => saveLink({ dir, links: state.mcpLinks, ask: state.ask, emit: state.emit }, input, { studyOnly: studyOnlyCommand(state.builtinId), ffmpeg: ffmpegPath, t: await studioTranslator() }),
           // A repository's first clone asked through the turn running when it comes (ADR 0060).
           getRepository: async (repo, ref) => getRepository({ dir, ask: state.ask, emit: state.emit, token: () => providers().githubToken() }, repo, ref, { t: await studioTranslator() }),
           // The project's browser, in its window only, driven through the turn running when a call comes (ADR 0051).
@@ -2139,7 +2116,6 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
           // Asked through the turn running when it comes; with none running, a card's change is not made.
           ...playbookWriters(dir, () => state.ask, studioTranslator),
           draftPlaybook: (draft) => showDraft(dir, draft, state.emit),
-          draftSkill: (draft) => showSkillDraft(draft, state.emit),
           proposeTitle: (titles, why) => proposeTitle(state, titles, why, state.emit),
           exportFilm: (preset) => exportForAgent(state, preset),
           asked: (ask) => state.emit?.({ type: 'asked', ask }),
@@ -2736,8 +2712,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
         await saveConversation(state.project.path, []);
         // A restored project starts a fresh conversation, and a new native session, with any agent.
         const agent = await agentOf(state);
-        // The skills the person named stay named; the emptied conversation has them given again (skillTurn).
-        state.agent = { kind: agent.kind, items: [], ...withSkills(agent) };
+        state.agent = { kind: agent.kind, items: [] };
         await savePanel(state.project.path, state.agent);
       } finally {
         if (working === controller) working = null;
@@ -2785,46 +2760,6 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
       if (kind === 'mcp') mcpServers().close();
       if (kind === 'agent') await recheckAgents();
       return listing();
-    });
-    // The person's own skills (ADR 0065): a library in ~/.oms/skills/, named per conversation with / in the composer.
-    handle(CHANNELS.skills, () => listSkills());
-    handle(CHANNELS.skillText, async (_event, name: unknown) => (await openSkill(checkSkillName(name))).fields);
-    handle(CHANNELS.saveSkill, (_event, previous: unknown, fields: unknown) => saveSkill(checkSkillName(previous), fields));
-    handle(CHANNELS.agentSkills, () => agentSkills());
-    handle(CHANNELS.previewSkill, async (event, source: unknown) => {
-      if (source && typeof source === 'object' && 'address' in source) {
-        const { address, skill } = source as { address: unknown; skill?: unknown };
-        return previewSkillAddress(readSkillAddress(address, skill));
-      }
-      if (source && typeof source === 'object' && 'agent' in source) return previewAgentSkill((source as { agent: unknown }).agent);
-      if (source !== 'folder' && source !== 'file') throw new Error('Choose a folder or a file.');
-      const tr = await studioTranslator();
-      const window = host.window?.() ?? BrowserWindow.fromWebContents(event.sender);
-      const options: OpenDialogOptions =
-        source === 'folder'
-          ? { title: tr('Install a skill'), properties: ['openDirectory'] }
-          : { title: tr('Install a skill'), properties: ['openFile'], filters: [{ name: tr('Skill file'), extensions: ['md', 'skill', 'zip'] }] };
-      const chosen = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options);
-      const path = chosen.canceled ? undefined : chosen.filePaths[0];
-      return path ? previewSkill(path) : null;
-    });
-    handle(CHANNELS.installSkill, (_event, id: unknown) => installSkill(id, (path) => shell.trashItem(path)));
-    handle(CHANNELS.saveSkillDraft, async (_event, id: unknown, fields: unknown) => {
-      const state = requireOpen();
-      const agent = await agentOf(state);
-      const card = agent.items.find((item) => item.kind === 'skill-draft' && item.draft.id === id);
-      if (card?.kind !== 'skill-draft') throw new Error('This draft is no longer in the conversation: ask the agent for another.');
-      if (card.saved) throw new Error(`This draft was saved already, as ${card.saved}.`);
-      const saved = await saveSkill(card.draft.replaces ?? null, fields);
-      const event: AgentEvent = { type: 'skill-draft-saved', id: card.draft.id, name: saved.name };
-      agent.items = applyEvent(agent.items, event);
-      if (open === state) send(EVENTS.agent, event);
-      if (!talking) await savePanel(state.project.path, agent);
-      return saved;
-    });
-    handle(CHANNELS.uninstallSkill, async (_event, name: unknown) => {
-      await uninstallSkill(checkSkillName(name), (path) => shell.trashItem(path));
-      return listSkills();
     });
     handle(CHANNELS.saveVoice, (_event, input: unknown) => providers().saveVoice(input));
     handle(CHANNELS.removeVoice, (_event, kind: unknown) => providers().removeVoice(kind));
@@ -3127,8 +3062,8 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
             if (action.mode === 'send' ? (inFlight || dispatching || working || exporting) :
               (!turn || turn !== talking || turn.signal.aborted || current !== task || task?.status !== 'running')) throw new Error('The task changed. Check the queue before sending.');
             if (frameChanged(item)) throw new Error('The preview changed. Remove this message and select the frame again.');
-            if (item.task && !commandAvailable(item.task, BUILTIN_COMMANDS, skillCommands())) throw new Error('The queued command changed. Remove it and select it again.');
-            if (action.mode === 'steer' && !canAppendMessage(item, (agent.skills ?? []).map(skill => skill.name))) throw new Error('The task changed. Check the queue before sending.');
+            if (item.task && !commandAvailable(item.task, BUILTIN_COMMANDS)) throw new Error('The queued command changed. Remove it and select it again.');
+            if (action.mode === 'steer' && !canAppendMessage(item)) throw new Error('The task changed. Check the queue before sending.');
           }, action.mode === 'steer' ? text => steerAgent(text, turn) : undefined);
         } else await messages.change(action);
         queueError = undefined;
@@ -3162,7 +3097,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
         // The conversation the person sees stays, marked where the agent changed; the new agent starts with no native
         // session (no thread, an empty built-in session), as does an agent switched back to (ADR 0040).
         const text = kind === 'built-in' ? 'Now talking to the built-in agent.' : `Now talking to ${agentPlugin(kind)!.name}.`;
-        state.agent = { kind, items: applyEvent(agent.items, { type: 'marker', marker: 'switched', text }), ...withSkills(agent) };
+        state.agent = { kind, items: applyEvent(agent.items, { type: 'marker', marker: 'switched', text }) };
         state.messages = [];
         await saveConversation(state.project.path, []);
         state.lastTurn = undefined;
@@ -3179,7 +3114,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
     }
     handle(CHANNELS.conversation, async () => {
       const agent = open ? await agentOf(open) : null;
-      return { items: agent?.items ?? [], running: talking !== null, ...(agent?.toolSuggestion ? { suggestion: agent.toolSuggestion } : {}), skills: (agent?.skills ?? []).map((skill) => skill.name) };
+      return { items: agent?.items ?? [], running: talking !== null, ...(agent?.toolSuggestion ? { suggestion: agent.toolSuggestion } : {}) };
     });
     handle(CHANNELS.resetConversation, async () => {
       if (queueEdits) throw new Error('Wait for the current task to finish.');
@@ -3197,7 +3132,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
       const agent = await agentOf(state);
       const last = agent.items.at(-1);
       const items = !last || (last.kind === 'marker' && last.marker === 'reset') ? agent.items : applyEvent(agent.items, RESET);
-      state.agent = { kind: agent.kind, items, ...withSkills(agent) };
+      state.agent = { kind: agent.kind, items };
       state.messages = [];
       state.lastTurn = undefined;
       await saveConversation(state.project.path, []);
@@ -3271,28 +3206,17 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
       agent.items = [...agent.items, { kind: 'user', text: text.trim(), at: Date.now(), marks: [], steered: true }];
       return true;
     }
-    handle(CHANNELS.previewOfficialSkill, (_event, id, digest) => officialSkills().preview(id, digest));
-    handle(CHANNELS.officialSkills, (_event, refresh) => officialSkills().list(refresh === 'local' ? 'local' : refresh === true));
-    handle(CHANNELS.changeOfficialSkill, (_event, id, digest) => officialSkills().change(id, digest));
-    handle(CHANNELS.skillCommands, () => skillCommands());
-    handle(CHANNELS.sendMessage, (_event, text, marks, refs, version, skills, skillId) => sendMessage(text, marks, refs, version, skills, skillId));
-    sendMessage = async (text, rawMarks, rawRefs, version, rawSkills, skillId) => {
-      const action = selectedBuiltin(skillId);
-      const guide = commandGuide(skillId);
-      const creative = creativeGuide(skillId);
+    handle(CHANNELS.sendMessage, (_event, text, marks, refs, version, commandKey) => sendMessage(text, marks, refs, version, commandKey));
+    sendMessage = async (text, rawMarks, rawRefs, version, commandKey) => {
+      const action = selectedBuiltin(commandKey);
+      const guide = commandGuide(commandKey);
+      const creative = creativeGuide(commandKey);
       const state = requireOpen();
       if (action?.requiresPlaybook && !(await filmPlaybook(state.project.path))?.folder) {
         throw new Error('This command requires a film linked to a playbook.');
       }
       const marks = readMarks(rawMarks);
       const refs = readReferences(rawRefs);
-      // The skills the composer's chips name (ADR 0065), each readable before anything is sent.
-      const chips = readChips(rawSkills);
-      for (const name of chips) {
-        await openSkill(name).catch((error: Error) => {
-          throw new Error(`The skill “${name}” cannot be read: ${error.message} Remove it to send.`);
-        });
-      }
       if (
         (marks.length || refs.some(ofPicture)) &&
         (!state.build?.ok || version !== state.build.version)
@@ -3321,7 +3245,6 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
         };
         const ask = asker(show, controller.signal, state.allowed);
         state.builtinId = action?.id;
-        state.officialCommand = guide && !action && typeof skillId === 'string' ? skillId : undefined;
         state.requestText = text.trim();
         if (provider) state.ask = ask;
         // Commands in the OS sandbox, and what goes beyond it asked first (ADR 0037).
@@ -3345,11 +3268,10 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
         }
         Object.assign(tools, playbookWriters(dir, () => ask, studioTranslator));
         tools.draftPlaybook = (draft) => showDraft(dir, draft, show);
-        tools.draftSkill = (draft) => showSkillDraft(draft, show);
         tools.proposeTitle = (titles, why) => proposeTitle(state, titles, why, show);
         tools.exportFilm = (preset) => exportForAgent(state, preset);
         // Any file the film uses comes in through save_media: a link no server gave only once the person says yes.
-        tools.saveMedia = async (input) => saveLink({ dir, links: state.mcpLinks, ask, emit: show }, input, { studyOnly: studyOnlyCommand(state.officialCommand), ffmpeg: ffmpegPath, t: await studioTranslator() });
+        tools.saveMedia = async (input) => saveLink({ dir, links: state.mcpLinks, ask, emit: show }, input, { studyOnly: studyOnlyCommand(state.builtinId), ffmpeg: ffmpegPath, t: await studioTranslator() });
         // A GitHub repository cloned for the agent to read, its first clone asked (ADR 0060).
         tools.getRepository = async (repo, ref) =>
           getRepository({ dir, ask, emit: show, signal: controller.signal, token: () => providers().githubToken() }, repo, ref, { t: await studioTranslator() });
@@ -3406,26 +3328,12 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
         }
         if (news.length) content.push({ type: 'text', text: titleNotice(state.project.title, news) });
         if (creative) content.push({ type: 'text', text: creative });
-        // The skills the person named, given where the agent may not hold them, and those they removed (ADR 0065).
-        const skills = await skillTurn({ chips, named: agent.skills ?? [], items: agent.items, read: async (name) => openSkill(name) });
-        for (const block of skills.blocks) content.push({ type: 'text', text: block });
-        if (skills.named.length) agent.skills = skills.named;
-        else delete agent.skills;
-        const said: ChatItem = keptItem(dir, { kind: 'user', text: text.trim(), at: Date.now(), ...(guide && typeof skillId === 'string' && { command: skillId }), marks: sentMarks(marks, content), ...(refs.length ? { refs, version: sentVersion } : {}), ...(skills.said ? { skills: skills.said } : {}) });
-        // Where the message stands in the conversation: a skill it gave counts as given there once the turn succeeds.
-        const at = agent.items.length;
-        const settle = async (result: { ok: boolean }): Promise<{ ok: boolean }> => {
-          if (result.ok && skills.given.length) {
-            agent.skills = givenAt(agent.skills ?? [], skills.given, at);
-            await savePanel(dir, agent);
-          }
-          return result;
-        };
+        const said: ChatItem = keptItem(dir, { kind: 'user', text: text.trim(), at: Date.now(), ...(guide && typeof commandKey === 'string' && { command: commandKey }), marks: sentMarks(marks, content), ...(refs.length ? { refs, version: sentVersion } : {}) });
         if (guide) content.push({ type: 'text', text: guide });
         content.push({ type: 'text', text: completionGuide(agent.kind) });
         state.previousSuggestion = agent.toolSuggestion;
         delete agent.toolSuggestion;
-        if (!provider) return await settle(await outsideTurn(state, agent, history, { content, said }, controller.signal));
+        if (!provider) return await outsideTurn(state, agent, history, { content, said }, controller.signal);
         const messages = await conversation(state);
         const native = messages.length;
         // The panel's turns the built-in agent's own session does not hold (it was lost, or another agent had them).
@@ -3450,7 +3358,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
         }, controller.signal);
         const from = messages.findLastIndex((m) => m.content === sent);
         // The message is answered once its turn is finished.
-        return await settle(await finishTurn(state, {
+        return await finishTurn(state, {
           agent: 'built-in',
           name: 'The agent',
           outcome,
@@ -3465,10 +3373,9 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
           ...(outcome.folded || from < 0 ? {} : { native: from }),
           kept: agent,
           emit: show,
-        }));
+        });
       } finally {
         delete state.builtinId;
-        delete state.officialCommand;
         delete state.requestText;
         delete state.pendingSuggestion;
         delete state.previousSuggestion;

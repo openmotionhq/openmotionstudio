@@ -1,40 +1,19 @@
-import { useEffect, useState, type ChangeEvent, type KeyboardEvent, type RefObject } from 'react';
+import { useState, type ChangeEvent, type KeyboardEvent, type RefObject } from 'react';
 import { X } from 'lucide-react';
-import type { Reference, SkillCommand } from '../../shared/api';
+import type { Reference } from '../../shared/api';
 import type { FilmInfo } from '../../shared/preview';
 import { BUILTIN_COMMANDS } from '../../shared/builtin-commands';
-import { commandAvailable, commandId, leadingCommand, type ComposerDraft } from '../../shared/skill-commands';
-import { SystemMessage, usePreferences } from './preferences';
-import { useSkillLibrary } from './skill-panel';
-import { type Pickable, ReferencePicker, insertReference, matchPicks, mentionAt, pickables, skillPicks, slashPicks, useProjectFiles } from './reference-picker';
-import { reason } from './reason';
+import { commandAvailable, commandId, leadingCommand, type ComposerDraft } from '../../shared/commands';
+import { usePreferences } from './preferences';
+import { type Pickable, ReferencePicker, insertReference, matchPicks, mentionAt, pickables, slashPicks, useProjectFiles } from './reference-picker';
 
 /** Home and the editor share command selection. Only an open project supplies @ references. */
-export function useComposerSkills(composer: RefObject<HTMLTextAreaElement | null>, initial: ComposerDraft,
+export function useComposerCommands(composer: RefObject<HTMLTextAreaElement | null>, initial: ComposerDraft,
   linkedPlaybook = false, film: FilmInfo | null = null, onReference?: (ref: Reference) => boolean) {
   const { t: tr, chinese } = usePreferences();
   const [entry, setEntry] = useState(initial);
   const { text: draft, quotes } = entry;
-  const [commandError, setCommandError] = useState<string | null>(null);
   const builtins = BUILTIN_COMMANDS.filter(c => !c.requiresPlaybook || linkedPlaybook);
-  const [commands, setCommands] = useState<SkillCommand[] | null>(null);
-  useEffect(() => {
-    let revision = 0;
-    const read = async () => {
-      const request = ++revision;
-      try {
-        const next = await window.studio.skillCommands();
-        if (request === revision) { setCommands(next); setCommandError(null); }
-      } catch (error) {
-        if (request !== revision) return;
-        setCommands([]);
-        setCommandError(reason(error));
-      }
-    };
-    void read();
-    const stop = window.studio.onSettingsChanged(() => void read());
-    return () => { revision++; stop(); };
-  }, []);
   const taskId = entry.task && commandId(entry.task.key);
   const prefix = taskId ? `/${taskId} ` : '';
   const body = draft.slice(prefix.length);
@@ -45,18 +24,14 @@ export function useComposerSkills(composer: RefObject<HTMLTextAreaElement | null
   } | null>(null);
   const [pickAt, setPickAt] = useState(0);
   const files = useProjectFiles(mention?.sign === '@');
-  /** The skills the conversation names (ADR 0065): the chips, sent with every message; and those the Studio holds as named. */
-  const [chips, setChips] = useState<string[]>([]);
-  const library = useSkillLibrary();
   const matches = !mention
     ? []
     : mention.sign === '/'
-      ? slashPicks(entry.task ? [] : builtins, entry.task ? [] : commands ?? [],
-          chips.length >= 3 ? [] : skillPicks(library.skills ?? [], chips), mention.query, chinese, mention.domain?.name)
+      ? slashPicks(entry.task ? [] : builtins, mention.query, chinese, mention.domain?.name)
       : matchPicks(pickables(film, files.assets, files.motions, files.references), mention.query);
   function typedCommand(text: string, literal?: boolean, pasted?: boolean) {
     if (entry.task || literal || !text.trimStart().startsWith('/')) return;
-    return leadingCommand(text, builtins, commands ?? [], (library.skills ?? []).map(s => s.name), pasted);
+    return leadingCommand(text, builtins, pasted);
   }
   const typed = typedCommand(draft, entry.literal, entry.pasted);
   const selection: ComposerDraft = typed?.task
@@ -64,13 +39,12 @@ export function useComposerSkills(composer: RefObject<HTMLTextAreaElement | null
   const needsPlaybook = (id: string) => !linkedPlaybook && BUILTIN_COMMANDS.some(c => c.id === id && c.requiresPlaybook);
   const changed = tr('This command changed or is unavailable. Select a command again.');
   const noPlaybook = tr('This command needs a project made from a playbook.');
-  const problem = entry.task && commands && !commandAvailable(entry.task, builtins, commands)
+  const problem = (taskId ?? typed?.id) === 'story-shorts' ? tr('Story Shorts is now available in Playbooks.')
+    : entry.task && !commandAvailable(entry.task, builtins)
     ? taskId && needsPlaybook(taskId) ? noPlaybook : changed
-    : typed?.ambiguous ? tr('Choose the source of this command from the list.')
     : typed && needsPlaybook(typed.id) ? noPlaybook : null;
   const pending = typed && !typed.task;
-  const waiting = (!!typed || !!entry.task) && !commands || (!!typed || !!chips.length) && !library.skills;
-  const blocked = !!problem || !!pending || waiting || chips.some(name => !!chipProblem(name));
+  const blocked = !!problem || !!pending;
   function backToGroups() {
     if (!mention?.domain) return;
     setPickAt(mention.domain.at);
@@ -94,19 +68,9 @@ export function useComposerSkills(composer: RefObject<HTMLTextAreaElement | null
     }
     const rest = mention.start === 0 && body.startsWith('/' + mention.query) ? body.slice(1 + mention.query.length).trimStart()
       : body.slice(0, mention.start) + body.slice(mention.start + 1 + mention.query.length);
-    if ('task' in chosen) setEntry({ quotes, text: '/' + chosen.skill + ' ' + rest, task: chosen.task });
-    else {
-      setEntry({ ...entry, text: prefix + rest });
-      setChips(current => current.includes(chosen.skill) || current.length >= 3 ? current : [...current, chosen.skill]);
-    }
+    if ('task' in chosen) setEntry({ quotes, text: '/' + chosen.command + ' ' + rest, task: chosen.task });
     setMention(null);
     composer.current?.focus();
-  }
-  /** Why a chip's skill cannot be sent: not among the person's skills any more, or broken. */
-  function chipProblem(name: string): string | null {
-    if (!library.skills) return null;
-    const found = library.skills.find((s) => s.name === name);
-    return !found ? tr('Not among your skills any more.') : found.broken ?? null;
   }
   function change(e: ChangeEvent<HTMLTextAreaElement>) {
     const value = e.target.value;
@@ -117,15 +81,15 @@ export function useComposerSkills(composer: RefObject<HTMLTextAreaElement | null
     let next = pasted ? null : mentionAt(value, e.target.selectionStart);
     const parsed = typedCommand(value, literal, pastedToken);
     if (next?.sign === '@' && !onReference) next = null;
-    if (parsed && !parsed.task && (pasted || parsed.ambiguous || (!next && /^\/[^\s]+\s/.test(value)))) {
+    if (parsed && !parsed.task && (pasted || (!next && /^\/[^\s]+\s/.test(value)))) {
       next = { start: value.length - value.trimStart().length, query: parsed.id, sign: '/' };
     }
-    if (commands && library.skills && parsed?.complete && parsed.task && !needsPlaybook(parsed.id)) {
+    if (parsed?.complete && parsed.task && !needsPlaybook(parsed.id)) {
       setEntry({ quotes, text: `/${parsed.id} ${parsed.body}`, task: parsed.task });
       next = null;
     } else setEntry({ quotes, text: prefix + value, task: entry.task, literal, pasted: pastedToken });
     setMention(next);
-    setPickAt(parsed?.ambiguous || pastedToken ? -1 : 0);
+    setPickAt(pastedToken ? -1 : 0);
   }
   function handleKey(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (mention && !event.nativeEvent.isComposing) {
@@ -158,63 +122,42 @@ export function useComposerSkills(composer: RefObject<HTMLTextAreaElement | null
     }
     return false;
   }
-  const skillChips = <>
-      {chips.length > 0 && (
-        // The skills the conversation names (ADR 0065): sent with every message until removed here.
-        <ul className="skill-chips" aria-label={tr('Skills this conversation names')}>
-          {chips.map((name) => {
-            const problem = chipProblem(name);
-            const description = library.skills?.find((s) => s.name === name)?.description;
-            return (
-              <li key={name} className={problem ? 'skill-chip broken' : 'skill-chip'} data-skill={name} title={problem ? undefined : description}>
-                <span className="mono">/{name}</span>
-                {problem && <small><SystemMessage text={problem} error /></small>}
-                <button type="button" aria-label={tr('Stop using {0}', { 0: name })} onClick={() => setChips((current) => current.filter((n) => n !== name))}>
-                  <X size={12} />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-  </>;
   const picker = <>
         {taskId && <button type="button" className="command-chip" onClick={() => {
           setEntry({ quotes, text: body, literal: body.startsWith('/') });
           composer.current?.focus();
         }} aria-label={tr('Remove command {0}', { 0: taskId })}>/{taskId} <X size={12} /></button>}
-        {pending && (!mention || typed.complete || entry.pasted || typed.ambiguous) && <div className="slash-choice">
+        {pending && (!mention || typed.complete || entry.pasted) && <div className="slash-choice">
           <button type="button" className="chip" onClick={() => {
             setMention({ start: draft.length - draft.trimStart().length, query: typed.id, sign: '/' });
             setPickAt(-1);
             composer.current?.focus();
-          }}>{tr('Commands and skills')}</button>
+          }}>{tr('Commands')}</button>
           <button type="button" className="chip" onClick={() => {
             setEntry({ ...entry, literal: true, pasted: false });
             setMention(null);
             composer.current?.focus();
           }}>{tr('Use as plain text')}</button>
         </div>}
-        {commandError && <p role="status" className="note">{commandError}</p>}
         {problem && <p role="status" className="note">{problem}</p>}
         {mention && (
           <ReferencePicker
             matches={matches}
             active={Math.min(pickAt, matches.length - 1)}
-            loading={mention.sign === '@' ? files.loading : !library.skills && !library.error}
-            error={mention.sign === '@' ? files.error : library.error}
+            loading={mention.sign === '@' ? files.loading : false}
+            error={mention.sign === '@' ? files.error : null}
             onPick={pick}
             onHover={setPickAt}
             {...(mention.sign === '/'
               ? {
-                  label: tr('Commands and skills'),
+                  label: tr('Commands'),
                   back: mention.domain ? { label: mention.domain.label, click: backToGroups } : undefined,
-                  empty: needsPlaybook(mention.query) ? noPlaybook : chips.length >= 3 ? tr('At most three skills at once.') : tr('Nothing here by that name.'),
+                  empty: needsPlaybook(mention.query) ? noPlaybook : tr('Nothing here by that name.'),
                 }
               : {})}
           />
         )}
   </>;
-  return { entry, setEntry, body, prefix, chips, setChips, commands, builtins, changed, noPlaybook,
-    mention, setMention, setPickAt, files, typed, selection, blocked, skillChips, picker, change, handleKey };
+  return { entry, setEntry, body, prefix, builtins, changed, noPlaybook,
+    mention, setMention, setPickAt, files, typed, selection, blocked, picker, change, handleKey };
 }

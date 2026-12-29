@@ -19,10 +19,8 @@ import { allowSoftwareWebGL } from './film/stage';
 import { startFilm } from './film/film';
 import { type CarriedAsk, settlePlaybook, playbookInWorkspace, playbookSource } from './playbooks';
 import { OMS_EXTENSION, filmFileQueue, filmFilesIn, takeProject } from './oms-file';
-import { readChips, openSkill } from './skills';
-import { skillCommands } from './agent/commands';
 import { BUILTIN_COMMANDS } from '../shared/builtin-commands';
-import { commandAvailable, commandId, type TaskCommand } from '../shared/skill-commands';
+import { commandAvailable, commandId, type TaskCommand } from '../shared/commands';
 import { createInWorkspace, duplicateProject, folderName, forgetProject, inLibrary, openProject, projectAt, projectLibrary, projectPlaybook, rememberProject, renameProject } from './project';
 import { restorePlaybookCatalog } from './playbook-catalog';
 import { askCatalogue } from './models/catalogue';
@@ -225,7 +223,7 @@ function broadcast(event: typeof EVENTS.preferences | typeof EVENTS.settings, fr
 onAgentsChanged(() => broadcast(EVENTS.settings));
 const SETTINGS_CHANNELS: string[] = [
   CHANNELS.saveProvider, CHANNELS.removeProvider, CHANNELS.activateProvider, CHANNELS.saveAgentSettings, CHANNELS.saveVoice, CHANNELS.removeVoice,
-  CHANNELS.saveMyVoice, CHANNELS.removeMyVoice, CHANNELS.cloneVoice, CHANNELS.forgetClone, CHANNELS.forgetMyVoice, CHANNELS.installPlugin, CHANNELS.uninstallPlugin, CHANNELS.changeOfficialSkill, CHANNELS.saveSkill, CHANNELS.installSkill, CHANNELS.uninstallSkill, CHANNELS.saveSkillDraft, CHANNELS.saveMcpServer, CHANNELS.removeMcpServer, CHANNELS.signInMcpServer,
+  CHANNELS.saveMyVoice, CHANNELS.removeMyVoice, CHANNELS.cloneVoice, CHANNELS.forgetClone, CHANNELS.forgetMyVoice, CHANNELS.installPlugin, CHANNELS.uninstallPlugin, CHANNELS.saveMcpServer, CHANNELS.removeMcpServer, CHANNELS.signInMcpServer,
 ];
 
 function isSettingsTarget(value: unknown): value is SettingsTarget {
@@ -1063,13 +1061,11 @@ if (!primary) {
               const text = args[0].trim();
               const task = args[3] as TaskCommand | undefined;
               if (task !== undefined && (!task || typeof task.key !== 'string' ||
-                !commandAvailable(task, BUILTIN_COMMANDS.filter(c => !c.requiresPlaybook), skillCommands()) ||
+                !commandAvailable(task, BUILTIN_COMMANDS.filter(c => !c.requiresPlaybook)) ||
                 text.split(/\s/, 1)[0] !== '/' + commandId(task.key))) {
                 throw new Error('This command changed or is unavailable. Select a command again.');
               }
-              const skills = readChips(args[4]);
-              for (const name of skills) await openSkill(name);
-              brief = { text, references: [], skills, ...(task && { task }) };
+              brief = { text, references: [], ...(task && { task }) };
             }
             const agent = args[1] as AgentKind | undefined;
             if (agent !== undefined && agent !== 'built-in' && !agentPlugin(agent)) throw new Error('Choose an agent.');

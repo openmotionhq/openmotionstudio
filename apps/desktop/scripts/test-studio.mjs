@@ -604,11 +604,17 @@ require(${JSON.stringify(join(desktop, 'out/main/index.js'))});
   const runCommand = async (text, id, ...steps) => {
     requests.length = 0;
     decisions.push(...steps, 'Complete.');
-    const result = await js(editor, 'window.studio.sendMessage(' + JSON.stringify(text) + ',[],[],1,[],' + JSON.stringify(id) + ')');
+    const result = await js(editor, 'window.studio.sendMessage(' + JSON.stringify(text) + ',[],[],1,' + JSON.stringify(id) + ')');
     assert(result.ok && !decisions.length, 'Incomplete task: ' + text + ' ' + (await textOfTools()));
     return requests[0].tools.map(t => t.function.name);
   };
   const textOfTools = () => JSON.stringify(requests.at(-1)?.messages.at(-1)).slice(0,400);
+  for (const id of ['video-recreate', 'video-breakdown', 'motion-extract']) {
+    const allowed = await runCommand('/' + id, 'builtin:' + id);
+    assert(allowed.includes('study_reference') && !allowed.includes('use_reference') && !allowed.includes('export_film'), id);
+    assert(JSON.stringify(requests[0].messages).includes('Evidence before selection'), 'Missing bundled workflow for ' + id);
+  }
+  pass('all three built-in reference commands load their guides over IPC with study-only media');
   await runCommand('Show the file', undefined, { name: 'show_workspace', args: { workspace: 'code', target: 'film.tsx', participation: true, message: 'Check the source.' } });
   await until(()=>has(editor,'[data-workspace=code][data-state=pending]'),'agent request on the code tab');
   await workspace('edit');
@@ -1013,7 +1019,7 @@ require(${JSON.stringify(join(desktop, 'out/main/index.js'))});
   pass('home prompt carries the assistant picked into the new project');
   await button(home,'通用','.home-nav ');
   await js(home, "window.studio.saveMcpServer({name:'Example', url:'https://icons.example/mcp', enabled:true, headers:[]})");
-  const settingsPages = ['通用','创作助手','配音服务','MCP 工具','技能'];
+  const settingsPages = ['通用','创作助手','配音服务','MCP 工具'];
   for(const [index,label] of settingsPages.entries()) {
     await button(home,label,'.home-nav ');
     assert(await js(home,'document.documentElement.scrollWidth <= innerWidth'),label+' overflow');
@@ -1035,6 +1041,7 @@ require(${JSON.stringify(join(desktop, 'out/main/index.js'))});
       await shot(home,'settings-agent');
     }
   }
+  assert(await js(home, '!("skillCommands" in window.studio) && !("skills" in window.studio)'));
   await button(home,'帮助','.home-nav ');
   assert((await text(home)).includes('打开日志文件夹'));
   assert(await js(home,'document.documentElement.scrollWidth <= innerWidth'),'Help overflow');
@@ -1092,16 +1099,12 @@ require(${JSON.stringify(join(desktop, 'out/main/index.js'))});
   await click(home,'[data-action="add-voice"]');
   await until(()=>has(home,'.add-plugins [data-plugin="voice/azure"] [data-action="add"]'),'a removed voice offered again');
   await click(home,'dialog:modal [data-action="close-dialog"]');
-  await button(home,'技能','.home-nav ');
-  await until(()=>has(home,'.skill-empty'),'an empty skills library');
-  assert(!(await has(home,'[data-skill-id]')),'No commands should be preinstalled');
-  assert(!(await js(home,'window.studio.skillCommands()')).some(c=>['video-breakdown','video-recreate','motion-extract','story-shorts'].includes(c.id)), 'Optional skills must not appear before installation');
-  assert.equal(await js(home,'document.querySelectorAll(".skill-browser [role=tab]").length'),2);
+  assert(await js(home, '!("skillCommands" in window.studio) && !("skills" in window.studio)'));
   await button(home,'帮助','.home-nav ');
   await until(()=>has(home,'[data-builtin="Film"]'),'built-in command groups');
-  assert(await js(home,'document.querySelectorAll("[data-builtin]").length===7 && !document.querySelector(".skill-browser [data-action=install-skill]") && document.documentElement.scrollWidth<=innerWidth'),'Built-in command grid at minimum width');
+  assert(await js(home,'document.querySelectorAll("[data-builtin]").length===8 && !document.querySelector(".skill-browser [data-action=install-skill]") && document.documentElement.scrollWidth<=innerWidth'),'Built-in command grid at minimum width');
   await shot(home,'built-in-commands');
-  await click(home,'[data-builtin="Voice"] .skill-open');
+  await click(home,'[data-builtin="Voice"] .command-open');
   await until(()=>has(home,'dialog:modal .builtin-action'),'local voice examples');
   assert((await text(home)).includes('/voice-generate'),'Voice command missing');
   await click(home,'dialog:modal .icon-button');
@@ -1123,15 +1126,17 @@ require(${JSON.stringify(join(desktop, 'out/main/index.js'))});
   console.log('Artifacts: '+temp); app.exit(0);
 })().catch(error=>{console.error(error);console.error('Artifacts: '+temp);app.exit(1);});
 `);
-// Keep the run isolated from personal playbooks and skills, including downloaded commands.
+// Keep this run isolated from personal playbooks.
 const env = { ...process.env, OMS_MODELS_API: 'https://openmotion.studio/api/models',
-  OMS_SKILLS_DIR: join(temp, 'skills'), OMS_COMMANDS_DIR: join(temp, 'commands'),
   OMS_PLAYBOOKS_DIR: join(temp, 'playbooks'), OMS_PLAYBOOKS_INDEX: 'http://localhost:8787/playbooks/index.json' };
 delete env.ELECTRON_RUN_AS_NODE;
 async function run(args = []) {
   return new Promise(resolve => {
     const child = spawn(electron, [join(temp, 'runner.cjs'), ...args], { env, stdio: 'inherit', windowsHide: true });
-    const timeout = setTimeout(() => child.kill(), 150000);
+    const timeout = setTimeout(() => {
+      console.error('Studio integration runner exceeded five minutes', args);
+      child.kill();
+    }, 300_000);
     child.on('error', error => { clearTimeout(timeout); console.error(error); resolve(1); });
     child.on('exit', code => { clearTimeout(timeout); resolve(code ?? 1); });
   });

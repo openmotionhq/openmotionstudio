@@ -22,5 +22,9 @@
   "event": {
     "seconds": 20,
     "files": "a61d8d1799ebea5dac5422706aaa0884c383d81f5da4b3599a1f40665e869861"
+  },
+  "story-shorts": {
+    "seconds": 12,
+    "files": "e809974ffb3bc2256ef4cb3bd21a61b71f0f142f56ae823cff73ef0ac5cc259e"
   }
 }

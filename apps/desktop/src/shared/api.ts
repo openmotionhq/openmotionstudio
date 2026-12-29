@@ -138,70 +138,6 @@ export type VoiceKind = string;
 
 export type SettingsTarget = { models?: boolean; workspace?: boolean; agent?: string; voice?: VoiceKind; provider?: string; maker?: string };
 
-/** A skill's fields as the person reads and writes them (ADR 0065): its SKILL.md's name, description and text. */
-export interface SkillFields {
-  name: string;
-  description: string;
-  /** The instructions after the front matter. */
-  body: string;
-}
-
-/** How a skill came into the library: made in the Studio (or drafted by an agent and saved), or installed from a file or folder by its name. */
-export type SkillOrigin = { kind: 'made' } | { kind: 'installed'; from: string };
-
-/** A skill in the person's library, as Settings' Skills and the composer's picker list it. */
-export interface SkillView {
-  name: string;
-  description: string;
-  bytes: number;
-  origin: SkillOrigin | null;
-  /** Why it cannot be named or opened: its SKILL.md missing or refused. */
-  broken?: string;
-}
-
-/** A skill an agent drafted (`draft_skill`), on a card in the conversation until the person saves it. */
-export interface SkillDraft extends SkillFields {
-  id: string;
-  /** The person's skill it changes, and that skill's instructions when drafted. */
-  replaces?: string;
-  previous?: string;
-}
-
-/** A skill read from a folder or a file the person chose, shown whole before it is installed (installSkill). */
-export interface SkillPreview {
-  id: string;
-  fields: SkillFields;
-  /** Its SKILL.md as it will be written. */
-  text: string;
-  /** What the folder or file held besides SKILL.md, by name: not installed. */
-  left: string[];
-  /** A skill of that name is in the library already, and installing replaces it. */
-  replaces: boolean;
-  /** The folder's or file's name. */
-  from: string;
-}
-
-/** The skills a repository holds, for the person to choose one from, when the address named none. */
-export interface SkillChoices {
-  /** The address as it was read: `owner/repo`. */
-  from: string;
-  choices: { name: string; description: string }[];
-}
-
-/** Where a skill to install is read from: a dialog's folder or file, what `npx skills add` is given, or another agent's skill. */
-export type SkillSource = 'folder' | 'file' | { address: string; skill?: string } | { agent: string };
-
-/** A skill another agent keeps in the home folder (`~/.claude/skills`, `~/.agents/skills`), to import into the person's. */
-export interface AgentSkill {
-  /** What previewSkill is given for it: never a path. */
-  key: string;
-  name: string;
-  description: string;
-  /** Its folder, from the home folder. */
-  where: string;
-  /** A skill of its name is among the person's already. */
-  installed: boolean;
-}
 
 /** A plugin as Settings lists it (ADR 0029). */
 export interface PluginListing {
@@ -772,23 +708,10 @@ export interface Notice {
   need?: NoticeNeed;
 }
 
-export interface SkillExample {
-  example: string;
-  exampleEn: string;
-  output: string[];
-  outputEn: string[];
-}
-
-export interface OfficialSkill extends SkillCommand {
-  listed: boolean;
-  sample?: SkillExample;
-  latest?: string;
-  digest?: string;
-}
-
-export interface SkillCommand {
+export interface CommandInfo {
   id: string;
-  current?: string;
+  group?: string;
+  groupZh?: string;
   name: string;
   nameZh: string;
   description: string;
@@ -802,7 +725,7 @@ export type ChatItem =
    * The person's message; `steered`, sent while a turn ran and taken into it, so it starts no turn of its own; `at`,
    * when it was sent (milliseconds since 1970), absent from one an earlier release kept.
    */
-  | { kind: 'user'; text: string; marks: SentMark[]; refs?: Reference[]; version?: number; steered?: true; command?: string; at?: number; /** The skills this message named or stopped (ADR 0065). */ skills?: { named?: string[]; removed?: string[] } }
+  | { kind: 'user'; text: string; marks: SentMark[]; refs?: Reference[]; version?: number; steered?: true; command?: string; at?: number; }
   | { kind: 'assistant'; text: string }
   | {
       kind: 'tool';
@@ -823,8 +746,6 @@ export type ChatItem =
   | { kind: 'plan'; plan: Plan }
   /** A playbook the agent drafted from the film, for the person to read, change and save; `saved`, the name it got. */
   | { kind: 'playbook-draft'; view: PlaybookDraftView; saved?: string }
-  /** A skill an agent drafted (ADR 0065), and the name it was saved as. */
-  | { kind: 'skill-draft'; draft: SkillDraft; saved?: string }
   /** A divider in the conversation, with what the person was told. */
   | { kind: 'marker'; marker: MarkerKind; text: string }
   /** The film's title changed while an agent worked (film.md's first heading): to `title`, from `was`; none is untitled. */
@@ -892,9 +813,6 @@ export type AgentEvent =
   /** A playbook the agent drafted from the film (`draft_playbook`), and later the name it was saved as. */
   | { type: 'playbook-draft'; view: PlaybookDraftView }
   | { type: 'playbook-draft-saved'; id: string; name: string }
-  /** A skill the agent drafted for the person (`draft_skill`), and later the name it was saved as. */
-  | { type: 'skill-draft'; draft: SkillDraft }
-  | { type: 'skill-draft-saved'; id: string; name: string }
   /**
    * How much of the model's context window the conversation fills, in tokens, after the latest model call: what that
    * call took in, its cached part included and its answer not; `window`, the model's context window, where known.
@@ -988,10 +906,6 @@ export function applyEvent(items: ChatItem[], event: AgentEvent): ChatItem[] {
       return [...items, { kind: 'playbook-draft', view: event.view }];
     case 'playbook-draft-saved':
       return items.map((item) => (item.kind === 'playbook-draft' && item.view.id === event.id ? { ...item, saved: event.name } : item));
-    case 'skill-draft':
-      return [...items, { kind: 'skill-draft', draft: event.draft }];
-    case 'skill-draft-saved':
-      return items.map((item) => (item.kind === 'skill-draft' && item.draft.id === event.id ? { ...item, saved: event.name } : item));
     default:
       return items;
   }
@@ -1460,7 +1374,6 @@ export interface MessageDraft {
   marks: Mark[];
   refs: Reference[];
   version: number;
-  skills: string[];
   task?: { key: string; version?: string };
   literal?: boolean;
 }
@@ -1473,8 +1386,8 @@ export interface MessageQueueState {
   error?: string;
   canSteer: boolean;
 }
-export function canAppendMessage(item: MessageDraft, held: string[]) {
-  return !item.task && !item.marks.length && !item.refs.length && item.skills.length === held.length && item.skills.every((name, i) => name === held[i]);
+export function canAppendMessage(item: MessageDraft) {
+  return !item.task && !item.marks.length && !item.refs.length;
 }
 export type QueueAction =
   | { type: 'sendNow'; id: string; mode: 'send' | 'steer' | 'interrupt' }
@@ -1720,9 +1633,9 @@ export interface StudioApi {
    * person chose with chooseFiles or dropped, at most BRIEF_FILES) and pasted PNG images become references and
    * go with the brief.
    */
-  createProject(brief?: string, agent?: AgentKind, files?: (string | Uint8Array)[], task?: import('./skill-commands').TaskCommand, skills?: string[]): Promise<void>;
+  createProject(brief?: string, agent?: AgentKind, files?: (string | Uint8Array)[], task?: import('./commands').TaskCommand): Promise<void>;
   /** The brief this editor's project was created with, and the files imported with it, once: a second call answers null. */
-  takeBrief(): Promise<{ text: string; task?: import('./skill-commands').TaskCommand; skills: string[]; references: ReferenceVideo[] } | null>;
+  takeBrief(): Promise<{ text: string; task?: import('./commands').TaskCommand; references: ReferenceVideo[] } | null>;
   /** Asks for videos, images, fonts and sounds to go with a brief on Home: their paths and names, none when the person cancels. */
   chooseFiles(): Promise<{ path: string; name: string }[]>;
   /** The paths on this computer of files dropped or pasted into a page, for those that have one (a screenshot has none). */
@@ -1790,18 +1703,13 @@ export interface StudioApi {
   /** The models a service lists itself (`/models`), for one added by its address or on this machine; empty when it lists none. */
   serviceModels(input: ProviderInput): Promise<string[]>;
 
-  previewOfficialSkill(id: string, digest?: string): Promise<string>;
-  officialSkills(refresh?: boolean | 'local'): Promise<{ items: OfficialSkill[]; offline: boolean }>;
-  changeOfficialSkill(id: string, digest: string | null): Promise<void>;
-  skillCommands(): Promise<SkillCommand[]>;
   /**
    * The open project's conversation with the agent, and whether a turn of it runs now: a panel drawn again while one
    * runs (a reload) takes it up there, its open cards still to answer, until the turn's end event.
    */
-  conversation(): Promise<{ items: ChatItem[]; running: boolean; suggestion?: string; /** The skills the conversation names, in order (ADR 0065). */ skills: string[] }>;
+  conversation(): Promise<{ items: ChatItem[]; running: boolean; suggestion?: string; }>;
   /** Sends a message, with the places marked on the picture, to the agent; resolves when its turn ends. */
-  /** Sends the person's message with the skills its chips name (ADR 0065). */
-  sendMessage(text: string, marks: Mark[], refs: Reference[], version: number, skills: string[], skillId?: string): Promise<{ ok: boolean }>;
+  sendMessage(text: string, marks: Mark[], refs: Reference[], version: number, commandId?: string): Promise<{ ok: boolean }>;
   /** Stops the agent's turn. */
   stopAgent(): Promise<void>;
   /**
@@ -1847,22 +1755,6 @@ export interface StudioApi {
   installPlugin(kind: PluginListing['kind'], id: string): Promise<PluginListing[]>;
   /** Uninstalls a plugin, a voice with its settings and key; a required one is refused. */
   uninstallPlugin(kind: PluginListing['kind'], id: string): Promise<PluginListing[]>;
-  /** The person's own skills (ADR 0065), by name, each with why it is broken where it is. */
-  skills(): Promise<SkillView[]>;
-  /** One of the person's skills, for the panel that edits it. */
-  skillText(name: string): Promise<SkillFields>;
-  /** Edits an existing skill, renaming its folder when the name changes. */
-  saveSkill(previous: string, fields: SkillFields): Promise<SkillView>;
-  /** Reads a skill from a folder or a .skill or .zip file the person chooses, to show before installing it; null when they cancel. */
-  previewSkill(source: SkillSource): Promise<SkillPreview | SkillChoices | null>;
-  /** The skills other agents keep in the home folder, to import one. */
-  agentSkills(): Promise<AgentSkill[]>;
-  /** Installs the skill the last preview showed; one of its name goes to the trash first. */
-  installSkill(id: string): Promise<SkillView>;
-  /** Moves one of the person's skills to the system's trash. */
-  uninstallSkill(name: string): Promise<SkillView[]>;
-  /** Saves a skill an agent drafted (`id`, its card in the conversation), as the person leaves it on the panel. */
-  saveSkillDraft(id: string, fields: SkillFields): Promise<SkillView>;
   /** Sets a voice provider up or changes it; a key, when given, replaces the stored one. */
   saveVoice(input: VoiceInput): Promise<VoiceView[]>;
   removeVoice(kind: VoiceKind): Promise<VoiceView[]>;
@@ -2062,14 +1954,6 @@ export const CHANNELS = {
   plugins: 'plugins:list',
   installPlugin: 'plugins:install',
   uninstallPlugin: 'plugins:uninstall',
-  skills: 'skills:list',
-  skillText: 'skills:text',
-  saveSkill: 'skills:save',
-  previewSkill: 'skills:preview',
-  agentSkills: 'skills:agents',
-  installSkill: 'skills:install',
-  uninstallSkill: 'skills:uninstall',
-  saveSkillDraft: 'skills:save-draft',
   saveVoice: 'voices:save',
   removeVoice: 'voices:remove',
   myVoices: 'my-voice:list',
@@ -2129,10 +2013,6 @@ export const CHANNELS = {
   testProvider: 'providers:test',
   serviceModels: 'providers:models',
   conversation: 'agent:conversation',
-  previewOfficialSkill: 'skills:preview-official',
-  officialSkills: 'skills:official',
-  changeOfficialSkill: 'skills:change-official',
-  skillCommands: 'agent:skills',
   sendMessage: 'agent:send',
   stopAgent: 'agent:stop',
   steerAgent: 'agent:steer',

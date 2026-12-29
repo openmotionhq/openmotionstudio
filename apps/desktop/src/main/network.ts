@@ -17,7 +17,7 @@ export function useNetwork(session: Pick<Session, 'fetch' | 'resolveProxy'>): vo
   };
 }
 
-const publicCatalogs = new Set(['openmotion.studio/playbooks/index.json', 'openmotion.studio/skills/index.json', 'openmotion.studio/api/models', 'motionhub.dev/api/motions.json']);
+const publicCatalogs = new Set(['openmotion.studio/playbooks/index.json', 'openmotion.studio/api/models', 'motionhub.dev/api/motions.json']);
 const networkResults = new Set([
   'TimeoutError', 'AbortError', 'TypeError', 'SyntaxError', 'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT',
   'ERR_FAILED', 'ERR_ABORTED', 'ERR_TIMED_OUT',

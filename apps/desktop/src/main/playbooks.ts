@@ -33,7 +33,7 @@ const RENDER = /\.(mp4|srt|png|mov|webm)$/i;
 export const PLAYBOOK_JSON = 'playbook.json';
 
 /** The built-in playbooks, in the order Home shows them; each a folder of resources/playbooks/. */
-export const BUILTIN_IDS = ['kinetic', 'explainer', 'data', 'music', 'ranking', 'event'] as const;
+export const BUILTIN_IDS = ['kinetic', 'explainer', 'data', 'music', 'ranking', 'event', 'story-shorts'] as const;
 let builtinRoot = join(__dirname, '..', '..', 'resources', 'playbooks');
 /** Where the built-in playbooks are: the app's resources, or oms's own copy of them (apps/cli/worker.ts). */
 export const builtinPlaybooksAt = (folder: string): void => void (builtinRoot = folder);

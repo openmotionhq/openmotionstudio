@@ -17,7 +17,7 @@ it('routes only built-in IDs in Film and loads their full instructions separatel
     expect(film).not.toContain(guide);
     expect(guide).not.toContain('read_command');
   }
-  expect(film).toContain('Never select an installed or personal skill yourself');
+  expect(film).not.toContain('draft_skill');
   expect(film).toContain('Ordinary filmmaking and incidental steps need no command');
 });
 

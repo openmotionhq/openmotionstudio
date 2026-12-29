@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { CHANNELS, EVENTS, type AgentEvent, type ChatItem, openQuestion } from '../../shared/api';
 import { BuiltInAdapter } from '../agent/builtin';
 import { CodexAdapter } from '../agent/codex';
+import { creativeGuide } from '../agent/commands';
 import { completionGuide } from '../agent/next-prompt';
 import { ProjectHistory } from '../history';
 import type { Message, MessageParam } from '@openmotionhq/harness';
@@ -12,7 +13,7 @@ import { createWorkspace } from '../workspace';
 import { projectAt } from '../project';
 import { askCatalogue, forgetCatalogue } from '../models/catalogue';
 
-const nativeRequest = (text: string) => [{ type: 'text', text }, { type: 'text', text: completionGuide('built-in') }];
+const nativeRequest = (text: string) => [{ type: 'text', text }, { type: 'text', text: creativeGuide(undefined) }, { type: 'text', text: completionGuide('built-in') }];
 
 // Turns through the workspace with the provider's model and Codex replaced: the person's words sent mid-turn reach the
 // project's built-in session through steerAgent, join at the next step and are kept in .oms/native-session.json; and the
@@ -188,7 +189,7 @@ it('runs Compress on the built-in agent: a summary in place of the older turns i
   const items = JSON.parse(await readFile(join(project, '.oms', 'agent.json'), 'utf8')).items as ChatItem[];
   expect(items.slice(0, before.length)).toEqual(before);
   expect(items.slice(before.length)).toEqual([{ kind: 'marker', marker: 'compacted', text: 'The conversation was compacted to fit the model’s context.' }]);
-  expect(await workspace.handlers.get(CHANNELS.conversation)!({} as never)).toEqual({ items, running: false, skills: [] });
+  expect(await workspace.handlers.get(CHANNELS.conversation)!({} as never)).toEqual({ items, running: false });
   await workspace.close();
 });
 

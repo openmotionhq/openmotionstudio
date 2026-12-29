@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../../skills/', import.meta.url));
 
-export async function writeStudioSkills(output, { includeOnline = false } = {}) {
+export async function writeStudioSkills(output) {
   const catalogue = JSON.parse(await readFile(new URL('../../../plugins/catalogue.json', import.meta.url), 'utf8'));
   const missing = new Set(catalogue.required.filter((key) => key.startsWith('skill/')));
   for (const folder of await readdir(root, { withFileTypes: true })) {
@@ -18,28 +18,16 @@ export async function writeStudioSkills(output, { includeOnline = false } = {}) 
         manifest.file !== 'SKILL.md') {
       throw new Error('Check skill name, manifest and catalogue for ' + folder.name);
     }
-    // Commands outside catalogue.required ship through the site only.
+    // The three reference commands are statically imported by builtin-guides.ts.
+    // Story Shorts ships as a playbook. Only Film is a runtime plugin.
     if (!missing.delete('skill/' + manifest.id)) {
-      if (manifest.activation !== 'command' || name === 'oms') throw new Error('Unexpected online skill ' + name);
-      if (!includeOnline) continue;
+      if (manifest.activation !== 'command' || name === 'oms') throw new Error('Unexpected package ' + name);
+      continue;
     }
     const adapter = await read('references/studio.md');
-    let guide;
-    if (name === 'oms') {
-      if (!adapter.includes('<!-- film-format -->')) throw new Error('Missing film-format slot');
-      const format = await read('film-format.md');
-      guide = adapter.replace('<!-- film-format -->', () => format.trimEnd());
-    } else {
-      const workflow = source.split('\n## Workflow\n');
-      if (workflow.length !== 2 || !workflow[1].trim()) throw new Error('Missing workflow in ' + name);
-      guide = adapter + workflow[1];
-      // The installed Studio guide must stand alone. The CLI reads these same chapters on demand.
-      if (name === 'oms-story-shorts') {
-        for (const chapter of ['deadpan-ink', 'production']) {
-          guide += '\n' + await read('references/' + chapter + '.md');
-        }
-      }
-    }
+    if (!adapter.includes('<!-- film-format -->')) throw new Error('Missing film-format slot');
+    const format = await read('film-format.md');
+    const guide = adapter.replace('<!-- film-format -->', () => format.trimEnd());
     const dest = join(output, 'skill', manifest.id);
     await mkdir(dest, { recursive: true });
     if (name === 'oms') {
