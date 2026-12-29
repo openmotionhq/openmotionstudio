@@ -459,7 +459,7 @@ function Busy({ size = 13 }: { size?: number }) {
   );
 }
 
-function CopyButton({ text, tip, bare = false }: { text: string; tip?: string; bare?: boolean }) {
+export function CopyButton({ text, tip, bare = false, role }: { text: string; tip?: string; bare?: boolean; role?: 'menuitem' }) {
   const { t: tr } = usePreferences();
   const [said, setSaid] = useState<{ ok: boolean; why?: string } | null>(null);
   useEffect(() => {
@@ -470,6 +470,7 @@ function CopyButton({ text, tip, bare = false }: { text: string; tip?: string; b
   return (
     <button
       type="button"
+      role={role}
       className="quiet"
       data-tip={said && !said.ok ? tr("Not copied: {0}", {0: said.why}) : bare && said?.ok ? tr("Copied") : (tip ?? tr("Copy the agent’s answer"))}
       aria-label={bare ? (tip ?? tr("Copy")) : undefined}

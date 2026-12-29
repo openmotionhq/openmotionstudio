@@ -267,6 +267,7 @@ export const zh: Record<string, string> = {
   "Import": "导入",
   "Add": "添加",
   "Copy": "复制",
+  "Copy folder path": "复制文件夹路径",
   "Apply": "应用",
   "Undo": "撤销",
   "Every film": "每个视频",

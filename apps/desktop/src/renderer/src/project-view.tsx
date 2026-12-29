@@ -53,7 +53,7 @@ import {
   type FilmReview,
   type SceneStills,
 } from '../../shared/api';
-import { Assistant, sameReference, type TrayFeedback, type AssistantHandle } from './assistant';
+import { Assistant, CopyButton, sameReference, type TrayFeedback, type AssistantHandle } from './assistant';
 import { ProjectTitle } from './project-title';
 import { AssetsPanel, type AssetsPanelHandle, assetReference } from './assets-panel';
 import { CodeFiles, type CodeFocus, CodeView, ModelView } from './code-view';
@@ -294,20 +294,22 @@ export function ProjectMenu({ project, task, onResult, onError, onVersions, onRe
             </button>
           )}
           <hr />
-          {/* Where the project is: its folder, written out, and a way to open it. */}
-          <button
-            type="button"
-            role="menuitem"
-            className="icon-item folder-item"
-            title={project.path}
-            onClick={() => act(() => window.studio.libraryAction(project.path, 'show'))}
-          >
-            <FolderOpen size={15} aria-hidden="true" />
-            <span className="folder-text">
-              <b>{tr("Show in folder")}</b>
-              <span className="mono">{project.display}</span>
-            </span>
-          </button>
+          <div className="folder-row">
+            <button
+              type="button"
+              role="menuitem"
+              className="icon-item folder-item"
+              title={project.path}
+              onClick={() => act(() => window.studio.libraryAction(project.path, 'show'))}
+            >
+              <FolderOpen size={15} aria-hidden="true" />
+              <span className="folder-text">
+                <b>{tr("Show in folder")}</b>
+                <span className="mono">{project.display}</span>
+              </span>
+            </button>
+            <CopyButton bare role="menuitem" text={project.path} tip={tr('Copy folder path')} />
+          </div>
         </div>
       )}
     </div>

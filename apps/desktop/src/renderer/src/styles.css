@@ -1082,7 +1082,7 @@ input[type='radio'] {
 .project-switcher {
   position: relative;
   min-width: 0;
-  max-width: min(18vw, 240px);
+  max-width: clamp(180px, 100% - 760px, 34vw);
 }
 .project-mark { position: relative; display: inline-flex; flex: none; }
 .project-switcher-button .project-mark { margin-inline-end: var(--title-gap); color: var(--muted); }
@@ -1185,7 +1185,10 @@ input[type='radio'] {
 }
 
 /* The folder's row: what it does over where the folder is, the path wrapping rather than widening the menu. */
+.project-menu .folder-row { display: flex; align-items: center; }
 .menu [role='menuitem'].folder-item {
+  flex: 1;
+  min-width: 0;
   align-items: flex-start;
 }
 
@@ -1213,7 +1216,6 @@ input[type='radio'] {
 
 @media (max-width: 1100px) {
   .topbar { gap: 4px; padding-inline: 8px; }
-  .project-switcher { max-width: 14vw; }
   .project-switcher-button { --title-gap: 4px; }
 }
 

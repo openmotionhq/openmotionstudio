@@ -11,6 +11,14 @@ Every key change to OpenMotionStudio, newest first, by date. What counts as key 
 - **Upgrade:** Nothing. Previously deleted clips are not restored automatically.
 - **Refs:** `apps/desktop/src/main/narration.ts`, `apps/desktop/src/main/film/verify.ts`.
 
+## 2026-12-29 — Show more of the film title and copy the project folder path
+
+- **What:** The title uses more top bar space. The project menu has a copy button beside the folder path.
+- **Why:** Long titles were cut short, and copying the full path required opening the folder.
+- **Breaking:** None
+- **Upgrade:** Nothing
+- **Refs:** `project-view.tsx`, `styles.css`, `assistant.tsx`
+
 ## 2026-12-29 — Keep workspace tabs steady during live updates
 
 - **What:** Workspace tabs and Tools show status dots over icons. Hover for details or read progress inside the workspace.
