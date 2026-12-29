@@ -9,7 +9,7 @@
 // the runtime to the preview core (src/preview/core.tsx) and bundling three.js from its own copy,
 // and plays, stills and exports it from there; the faces of the project's motions go beside it in fonts.css.
 
-import { skill } from '../plugins/registry';
+import { pluginBytes, skill } from '../plugins/registry';
 import type { BuildContext, BuildOptions, Message, Plugin } from 'esbuild';
 import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
@@ -37,6 +37,13 @@ const { build, context, formatMessages } = require(bundlerEntry) as typeof impor
  * the plugins at start.
  */
 export const filmSkill = (): string => skill('film');
+
+/** Creative planning belongs to a turn, never to a reusable agent session. */
+export function filmCreative(): string {
+  const text = pluginBytes({ kind: 'skill', id: 'film' }, 'creative.md')?.toString('utf8').trim();
+  if (!text) throw new Error('The Film plugin is missing creative.md.');
+  return text;
+}
 
 /** The project's own instructions to coding agents, at its root, by the convention most of them share. */
 export const AGENTS_MD = 'AGENTS.md';

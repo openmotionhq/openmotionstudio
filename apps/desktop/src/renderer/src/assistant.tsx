@@ -39,7 +39,6 @@ import {
   type QueuedMessage,
   type MessageDraft,
   type SentMark,
-  type SkillCommand,
   type UsageTotals,
   applyEvent,
   turnStart,
@@ -63,15 +62,14 @@ import {
   turnFacts,
   turnLine,
 } from './activity';
-import { builtinTask, commandAvailable, commandDraft, commandId, resolveCommand, type ComposerDraft, type TaskCommand } from '../../shared/skill-commands';
-import { BUILTIN_COMMANDS } from '../../shared/builtin-commands';
+import { builtinTask, commandAvailable, commandId, type ComposerDraft, type HomeBrief, type TaskCommand } from '../../shared/skill-commands';
+import { useComposerSkills } from './composer-skills';
 import { Brief } from './brief';
 import { Markdown } from './markdown';
 import { elementName, timecode } from './preview';
 import { assetReference, carriesAsset, droppedAsset } from './assets-panel';
 import { reason } from './reason';
-import { type Pickable, ReferencePicker, insertReference, matchPicks, mentionAt, pickables, skillPicks, slashPicks, useProjectFiles } from './reference-picker';
-import { SkillDraftCard, useSkillLibrary } from './skill-panel';
+import { SkillDraftCard } from './skill-panel';
 import { useAgentModels } from './settings';
 import { ServiceMark } from './provider-logo';
 import { ModelList, useServiceModels, wayOf } from './model-service';
@@ -967,7 +965,7 @@ interface Props {
   onOpenPanel(panel: 'assets' | 'motions'): void;
   feedback: TrayFeedback | null;
   /** What the person asked for on Home when they created the project: the first message, sent once it can go. */
-  brief: string | null;
+  brief: HomeBrief | null;
   /** The brief has gone, or the person sent something else first; it must not go again. */
   onBriefTaken(): void;
   /** What the composer held when this assistant was drawn: a switch of agent draws it again, and the words stay. */
@@ -1080,7 +1078,7 @@ export function Assistant({
   title,
   fallbackTitle,
 }: Props) {
-  const { t: tr, chinese, system } = usePreferences();
+  const { t: tr, system } = usePreferences();
   const [items, setItems] = useState<Row[]>([]);
   const current: AgentKind = agents?.current ?? 'built-in';
   const currentProtocol = agents?.harnesses.find((h) => h.kind === current)?.protocol;
@@ -1130,34 +1128,17 @@ export function Assistant({
   const refreshUsage = () =>
     window.studio.projectUsage().then(setUsage, (e) => setItems((items) => [...items, { kind: 'notice', text: reason(e), error: true }]));
   useEffect(() => void refreshUsage(), []);
-  const [entry, setEntry] = useState(kept);
+  const composer = useRef<HTMLTextAreaElement>(null);
+  const { entry, setEntry, body, prefix, chips, setChips, commands, builtins, changed, noPlaybook,
+    mention, setMention, setPickAt, files, typed, blocked, selection: selectedDraft, skillChips, picker, change, handleKey }
+    = useComposerSkills(composer, kept, linkedPlaybook, film, onReference);
+  const [taskSkill, setTaskSkill] = useState<TaskCommand>();
+  const [restoredSkills, setRestoredSkills] = useState(false);
+  const [heldSkills, setHeldSkills] = useState<string[]>([]);
   const [returnedEntry, setReturnedEntry] = useState<ComposerDraft>();
   const draft = entry.text;
   const quotes = entry.quotes;
   const setDraft = (text: string) => setEntry({ text, quotes });
-  const builtins = BUILTIN_COMMANDS.filter(c => !c.requiresPlaybook || linkedPlaybook);
-  const [commands, setCommands] = useState<SkillCommand[] | null>(null);
-  const [taskSkill, setTaskSkill] = useState<TaskCommand>();
-  useEffect(() => {
-    let revision = 0;
-    const read = async () => {
-      const request = ++revision;
-      try {
-        const next = await window.studio.skillCommands();
-        if (request === revision) setCommands(next);
-      } catch (error) {
-        if (request !== revision) return;
-        setCommands([]);
-        setItems(rows => [...rows, { kind: 'notice', text: reason(error), error: true }]);
-      }
-    };
-    void read();
-    const stop = window.studio.onSettingsChanged(() => void read());
-    return () => { revision++; stop(); };
-  }, []);
-  const taskId = entry.task && commandId(entry.task.key);
-  const prefix = taskId ? `/${taskId} ` : '';
-  const body = draft.slice(prefix.length);
   useEffect(() => {
     onDraft(entry);
   }, [entry]);
@@ -1167,75 +1148,6 @@ export function Assistant({
   const [agentMenu, setAgentMenu] = useState<{ target: MenuDetail } | null>(null);
   /** Whether the empty conversation shows the brief. */
   const [briefing, setBriefing] = useState(false);
-  /** The @ being typed in the draft (where it starts, what follows it), while the picker is open; the match in hand. */
-  const [mention, setMention] = useState<{
-    start: number; query: string; sign: '@' | '/';
-    domain?: { name: string; label: string; at: number };
-  } | null>(null);
-  const [pickAt, setPickAt] = useState(0);
-  const files = useProjectFiles(mention?.sign === '@');
-  /** The skills the conversation names (ADR 0065): the chips, sent with every message; and those the Studio holds as named. */
-  const [chips, setChips] = useState<string[]>([]);
-  const [heldSkills, setHeldSkills] = useState<string[]>([]);
-  const library = useSkillLibrary();
-  const matches = !mention
-    ? []
-    : mention.sign === '/'
-      ? slashPicks(entry.task ? [] : builtins, entry.task ? [] : commands ?? [],
-          chips.length >= 3 ? [] : skillPicks(library.skills ?? [], chips), mention.query, chinese, mention.domain?.name)
-      : matchPicks(pickables(film, files.assets, files.motions, files.references), mention.query);
-  function typedCommand(text: string, literal?: boolean) {
-    if (entry.task || literal || !text.startsWith('/')) return;
-    const parsed = commandDraft(text, [...BUILTIN_COMMANDS, ...(commands ?? [])]);
-    if (!parsed.id) return;
-    const task = resolveCommand(parsed.id, BUILTIN_COMMANDS, commands ?? [], (library.skills ?? []).map(s => s.name));
-    return { id: parsed.id, task, complete: !!parsed.prefix, body: parsed.prefix ? parsed.body : '' } as const;
-  }
-  const typed = typedCommand(draft, entry.literal);
-  const needsPlaybook = (id: string) => !linkedPlaybook && BUILTIN_COMMANDS.some(c => c.id === id && c.requiresPlaybook);
-  const changed = tr('This command changed or is unavailable. Select a command again.');
-  const noPlaybook = tr('This command needs a project made from a playbook.');
-  const problem = entry.task && commands && !commandAvailable(entry.task, builtins, commands)
-    ? taskId && needsPlaybook(taskId) ? noPlaybook : changed
-    : typed?.task === 'ambiguous' ? tr('Choose the source of this command from the list.')
-    : typed && needsPlaybook(typed.id) ? noPlaybook : null;
-  function backToGroups() {
-    if (!mention?.domain) return;
-    setPickAt(mention.domain.at);
-    setMention({ ...mention, domain: undefined });
-  }
-  function pick(chosen: Pickable) {
-    if (!mention) return;
-    if ('domain' in chosen) {
-      setMention({ ...mention, domain: { name: chosen.domain, label: chosen.label, at: matches.indexOf(chosen) } });
-      setPickAt(0);
-      return;
-    }
-    if ('ref' in chosen) {
-      if (!onReference(chosen.ref)) return;
-      const { text, caret } = insertReference(body, mention, tr(chosen.ref.kind), chosen.label);
-      setEntry({ ...entry, text: prefix + text });
-      setMention(null);
-      composer.current?.focus();
-      requestAnimationFrame(() => composer.current?.setSelectionRange(caret, caret));
-      return;
-    }
-    const rest = typed?.id === mention.query && mention.start === 0 ? typed.body
-      : body.slice(0, mention.start) + body.slice(mention.start + 1 + mention.query.length);
-    if ('task' in chosen) setEntry({ quotes, text: '/' + chosen.skill + ' ' + rest, task: chosen.task });
-    else {
-      setEntry({ ...entry, text: prefix + rest });
-      setChips(current => current.includes(chosen.skill) || current.length >= 3 ? current : [...current, chosen.skill]);
-    }
-    setMention(null);
-    composer.current?.focus();
-  }
-  /** Why a chip's skill cannot be sent: not among the person's skills any more, or broken. */
-  const chipProblem = (name: string): string | null => {
-    if (!library.skills) return null;
-    const found = library.skills.find((s) => s.name === name);
-    return !found ? tr('Not among your skills any more.') : found.broken ?? null;
-  };
   /** Opens the picker from its button: an @ where the caret is, as if typed. */
   function startMention() {
     const field = composer.current;
@@ -1279,7 +1191,6 @@ export function Assistant({
   useEffect(() => onWorking(working), [working, onWorking]);
   const [shown, setShown] = useState<{ image: string; caption: string } | null>(null);
   const log = useRef<HTMLDivElement>(null);
-  const composer = useRef<HTMLTextAreaElement>(null);
   // The selection goes with the message as a reference, unless it is one already or there is no room.
   const selectionRef = selection && !refs.some((r) => sameReference(r, selection)) && refs.length < 8 ? selection : null;
   const sending = selectionRef ? [...refs, selectionRef] : refs;
@@ -1323,7 +1234,7 @@ export function Assistant({
     const named = skills.filter(name => !heldSkills.includes(name));
     const removed = heldSkills.filter(name => !skills.includes(name));
     const skillsSaid = named.length || removed.length ? { skills: { ...(named.length ? { named } : {}), ...(removed.length ? { removed } : {}) } } : {};
-    setItems(rows => [...rows, { kind: 'user', text, at: Date.now(), marks: shown, refs, version, ...skillsSaid }]);
+    setItems(rows => [...rows, { kind: 'user', text, at: Date.now(), marks: shown, refs, version, ...(task && { command: task.key }), ...skillsSaid }]);
     setHeldSkills(skills);
   }
   const workspaceLabels = useWorkspaceLabels();
@@ -1405,6 +1316,7 @@ export function Assistant({
         setItems(items);
         if (!running) setSuggestion(suggestion ?? '');
         setChips(skills);
+        setRestoredSkills(true);
         setHeldSkills(skills);
         // A turn already running (this panel drawn again while it ran) is taken up here, until its end event.
         if (running) setWorking(true);
@@ -1434,11 +1346,16 @@ export function Assistant({
 
   // The brief waits in the composer, where the person sees it, and goes by itself once the agent and the film are ready.
   useEffect(() => {
-    if (brief) setEntry(current => current.text ? current : { ...current, text: brief, literal: true });
-  }, [brief]);
+    if (!brief || !restoredSkills) return;
+    const { skills, ...draft } = brief;
+    setChips(skills);
+    setEntry(current => current.text ? current : draft);
+  }, [brief, restoredSkills]);
   useEffect(() => {
-    if (brief && ready && !disabled && !working && version > 0) void sendText(brief, [], refs);
-  }, [brief, ready, disabled, working, version, refs]);
+    if (!brief || !restoredSkills || !ready || disabled || working || blocked || version <= 0 || entry.text !== brief.text) return;
+    if (brief.task && (!commands || !commandAvailable(brief.task, builtins, commands))) return;
+    void sendText(brief.text, [], refs, brief.task, chips, entry);
+  }, [brief, restoredSkills, ready, disabled, working, version, refs, commands, entry.text, blocked]);
 
   const stale = (item: QueuedMessage) => !!item.task && !!commands && !commandAvailable(item.task, builtins, commands);
   const canSteer = queue.canSteer && !compressing && !entry.task && !typed?.task && !tray &&
@@ -1457,14 +1374,14 @@ export function Assistant({
 
   async function send(event?: FormEvent, interrupt = false, retry = false) {
     event?.preventDefault();
-    if (typed?.task === 'ambiguous') {
+    if (typed?.ambiguous) {
       setMention({ start: 0, query: typed.id, sign: '/' });
       setPickAt(-1);
       composer.current?.focus();
       return;
     }
-    if (problem || (typed && !library.skills) || ((typed || entry.task) && !commands)) return;
-    const original = typed?.task ? { task: typed.task, text: `/${typed.id} ${typed.body}`, quotes } : entry;
+    if (blocked) return;
+    const original = selectedDraft;
     const task = original.task;
     const excerpts = quotes?.map(({ heading, text }) => `${tr('Playbook excerpt: {0}', { 0: heading })}\n${text.replace(/^/gm, '> ')}`) ?? [];
     const text = excerpts.length ? [original.text.trim(), ...excerpts].filter(Boolean).join('\n\n') : original.text;
@@ -1597,34 +1514,7 @@ export function Assistant({
   const offered = suggestion && !draft && !quotes?.length && !working && !disabled ? suggestion : '';
 
   function onKey(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (mention && !event.nativeEvent.isComposing) {
-      if (mention.domain && (event.key === 'ArrowLeft' || event.key === 'Backspace')) {
-        event.preventDefault();
-        backToGroups();
-        return;
-      }
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        setMention(null);
-        return;
-      }
-      if (matches.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
-        event.preventDefault();
-        setPickAt(at => event.key === 'ArrowDown' ? (at + 1) % matches.length : (Math.max(0, at) + matches.length - 1) % matches.length);
-        return;
-      }
-      const current = matches[Math.min(pickAt, matches.length - 1)];
-      if (current && (event.key === 'Enter' || event.key === 'Tab' || (event.key === 'ArrowRight' && 'domain' in current))) {
-        event.preventDefault();
-        pick(current);
-        return;
-      }
-      if (event.key === 'Enter' && mention.sign === '/') {
-        event.preventDefault();
-        return;
-      }
-    }
+    if (handleKey(event)) return;
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
       void send(undefined, working && (event.ctrlKey || event.metaKey));
@@ -2098,6 +1988,7 @@ export function Assistant({
           return (
             <div key={i} className="user-message">
               {said}
+              {item.command && <p className="sent-skills hint">{tr('Using {0}', { 0: '/' + commandId(item.command) })}</p>}
               {item.skills && (
                 <p className="sent-skills hint">
                   {[
@@ -2164,24 +2055,7 @@ export function Assistant({
           {tr("Back to latest ↓")}
         </button>
       )}
-      {chips.length > 0 && (
-        // The skills the conversation names (ADR 0065): sent with every message until removed here.
-        <ul className="skill-chips" aria-label={tr('Skills this conversation names')}>
-          {chips.map((name) => {
-            const problem = chipProblem(name);
-            const description = library.skills?.find((s) => s.name === name)?.description;
-            return (
-              <li key={name} className={problem ? 'skill-chip broken' : 'skill-chip'} data-skill={name} title={problem ? undefined : description}>
-                <span className="mono">/{name}</span>
-                {problem && <small><SystemMessage text={problem} error /></small>}
-                <button type="button" aria-label={tr('Stop using {0}', { 0: name })} onClick={() => setChips((current) => current.filter((n) => n !== name))}>
-                  <X size={12} />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      {skillChips}
       {addingFiles && <div className="attachment-progress" role="status">
         <Loader size={16} className="spin" />
         <span>{addingFiles.length === 1 ? tr('Preparing {0}…', {0: addingFiles[0]}) : addingFiles.length
@@ -2361,28 +2235,7 @@ export function Assistant({
             ))}
           </ul>
         )}
-        {taskId && <button type="button" className="command-chip" onClick={() => {
-          setEntry({ quotes, text: body, literal: body.startsWith('/') });
-          composer.current?.focus();
-        }} aria-label={tr('Remove command {0}', { 0: taskId })}>/{taskId} <X size={12} /></button>}
-        {problem && <p role="status" className="note">{problem}</p>}
-        {mention && (
-          <ReferencePicker
-            matches={matches}
-            active={Math.min(pickAt, matches.length - 1)}
-            loading={mention.sign === '@' ? files.loading : !library.skills && !library.error}
-            error={mention.sign === '@' ? files.error : library.error}
-            onPick={pick}
-            onHover={setPickAt}
-            {...(mention.sign === '/'
-              ? {
-                  label: tr('Commands and skills'),
-                  back: mention.domain ? { label: mention.domain.label, click: backToGroups } : undefined,
-                  empty: needsPlaybook(mention.query) ? noPlaybook : chips.length >= 3 ? tr('At most three skills at once.') : tr('Nothing here by that name.'),
-                }
-              : {})}
-          />
-        )}
+        {picker}
         <textarea
           ref={composer}
           value={body}
@@ -2399,18 +2252,7 @@ export function Assistant({
           aria-label={tr("Message")}
           onChange={(e) => {
             setSuggestion('');
-            const value = e.target.value;
-            const pasted = ['insertFromPaste', 'insertFromDrop'].includes((e.nativeEvent as InputEvent).inputType);
-            const literal = value.startsWith('/') && (pasted || !!entry.literal);
-            let next = pasted ? null : mentionAt(value, e.target.selectionStart);
-            const parsed = typedCommand(value, literal);
-            if (parsed?.task === 'ambiguous') next = { start: 0, query: parsed.id, sign: '/' };
-            if (commands && library.skills && parsed?.complete && parsed.task && parsed.task !== 'ambiguous' && !needsPlaybook(parsed.id)) {
-              setEntry({ quotes, text: `/${parsed.id} ${parsed.body}`, task: parsed.task });
-              next = mentionAt(parsed.body, Math.max(0, e.target.selectionStart - parsed.id.length - 2));
-            } else setEntry({ quotes, text: prefix + value, task: entry.task, literal });
-            setMention(next);
-            setPickAt(parsed?.task === 'ambiguous' ? -1 : 0);
+            change(e);
           }}
           onBlur={() => { setMention(null); }}
           onKeyDown={onKey}
@@ -2505,12 +2347,12 @@ export function Assistant({
             </button>
           )}
           {working ? hasMessage && (
-            <SendPicker mode={sendMode} canSteer={canSteer} disabled={!canSubmit || !!problem}
+            <SendPicker mode={sendMode} canSteer={canSteer} disabled={!canSubmit || blocked}
               onChange={next => { setMode(next); composer.current?.focus(); }} />
           ) : (
             <button type="submit" data-action="send" aria-label={tr(enqueuing ? 'Queue message' : 'Send')}
               data-tip={tr(enqueuing ? 'Queue message' : 'Send')} data-key="Enter"
-              className={tray && !enqueuing ? 'send with-tray' : 'send'} disabled={!canSubmit || !!problem}>
+              className={tray && !enqueuing ? 'send with-tray' : 'send'} disabled={!canSubmit || blocked}>
               {tray > 0 && !enqueuing && <span>{tr('Send')} {tray}</span>}
               {enqueuing ? <ListEnd size={16} /> : <ArrowUp size={16} />}
             </button>

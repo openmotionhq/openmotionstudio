@@ -20,7 +20,7 @@ function sample(raw: unknown): SkillExample | undefined {
   if (brief(example) && brief(exampleEn) && lines(output) && lines(outputEn)) return { example, exampleEn, output, outputEn };
 }
 
-type Entry = { sample?: SkillExample; command: SkillCommand; version: string; url: string; bytes: number; sha256: string };
+type Entry = { film?: SkillManifest['film']; sample?: SkillExample; command: SkillCommand; version: string; url: string; bytes: number; sha256: string };
 const hash = (data: Buffer) => createHash('sha256').update(data).digest('hex');
 const compare = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
 const command = (p: SkillManifest): SkillCommand => ({
@@ -38,7 +38,7 @@ function parse(raw: unknown): Entry {
       !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(m.id) || /^(con|prn|aux|nul|com\d|lpt\d)$/.test(m.id) ||
       typeof bytes !== 'number' || !Number.isInteger(bytes) || bytes < 1 || bytes > 32768 || typeof sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(sha256) ||
       url !== '/skills/' + m.id + '/guide-' + m.version + '-' + sha256.slice(0, 12) + '.md') throw new Error('Invalid command package.');
-  return { sample: sample(raw), command: command(m), version: m.version, url, bytes, sha256 };
+  return { film: m.film, sample: sample(raw), command: command(m), version: m.version, url, bytes, sha256 };
 }
 
 function verify(entry: Entry, data: Buffer) {
@@ -101,6 +101,7 @@ export class SkillCatalog {
   }
 
   commands() { return [...this.copies.values()].map(({ entry }) => ({ ...entry.command, current: entry.version })); }
+  creativeMode(id: string) { return this.copies.get(id)?.entry.film?.creative; }
   guide(id: string) { return this.copies.get(id)?.text; }
 
   // A preview cannot install, activate a command, or request an arbitrary URL.

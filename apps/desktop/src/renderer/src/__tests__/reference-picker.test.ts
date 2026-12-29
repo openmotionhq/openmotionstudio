@@ -3,7 +3,7 @@ import type { Asset, ProjectMotion } from '../../../shared/api';
 import type { FilmInfo } from '../../../shared/preview';
 import { insertReference, matchPicks, mentionAt, pickables, skillPicks, slashPicks } from '../reference-picker';
 import { BUILTIN_COMMANDS, BUILTIN_GROUPS } from '../../../shared/builtin-commands';
-import { commandAvailable, matchCommands, officialTask, resolveCommand } from '../../../shared/skill-commands';
+import { commandAvailable, leadingCommand, matchCommands, officialTask, resolveCommand } from '../../../shared/skill-commands';
 import { readReferences } from '../../../main/agent/references';
 
 const box = { x: 0, y: 0, w: 10, h: 10, z: 0 };
@@ -31,6 +31,25 @@ const motions: ProjectMotion[] = [
 describe('the slash picker', () => {
   const installed = { id: 'motion-extract', name: 'Extract motion', nameZh: '提取动效', description: 'Use a video', descriptionZh: '使用影片', keywords: [], current: '1.0' };
   const personal = skillPicks([{ name: 'review', description: 'Personal review', bytes: 1, origin: null }], []);
+  it('carries a Home command with its installed version and keeps prose and paths literal', () => {
+    const shorts = { ...installed, id: 'story-shorts' };
+    const parse = (s: string) => leadingCommand(s, BUILTIN_COMMANDS.filter(c => !c.requiresPlaybook), [shorts], []);
+    expect(parse('/story-shorts 做一部 20 秒的短片')).toMatchObject({ task: officialTask(shorts), body: '做一部 20 秒的短片' });
+    expect(parse('/storyboard\nSketch this')?.task).toEqual({ key: 'builtin:storyboard' });
+    expect(parse('Explain /story-shorts')).toBeUndefined();
+    expect(parse('/tmp/my-film')).toBeUndefined();
+    expect(parse('/story-short')?.task).toBeUndefined();
+    expect(parse('/playbook-update now')?.task).toBeUndefined();
+  });
+
+  it('requires a pick for pasted or ambiguous commands and refuses a stale pick', () => {
+    const input = '/motion-extract a clip';
+    const task = officialTask(installed);
+    expect(leadingCommand(input, [], [installed], [], true)?.task).toBeUndefined();
+    expect(leadingCommand(input, [], [installed], [installed.id])?.task).toBeUndefined();
+    expect(commandAvailable(task, [], [installed])).toBe(true);
+    expect(commandAvailable(task, [], [{ ...installed, current: '2' }])).toBe(false);
+  });
   const browse = (query: string, domain?: string) => slashPicks(BUILTIN_COMMANDS, [installed], personal, query, true, domain);
 
   it('browses groups first, then shows only actions of the selected group', () => {

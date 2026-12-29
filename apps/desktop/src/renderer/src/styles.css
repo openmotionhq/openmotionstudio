@@ -9961,6 +9961,23 @@ input.select-trigger:disabled {
   position: relative;
 }
 
+.slash-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.home-prompt-field .slash-choice {
+  margin: 10px 16px 0;
+}
+.home-prompt-field .reference-picker {
+  top: 100%;
+  bottom: auto;
+  max-height: min(34vh, 300px);
+}
+.home-prompt-field .command-chip {
+  margin: 10px 16px 0;
+}
+
 .home-prompt-hint {
   margin: 0;
   padding: 0 20px;

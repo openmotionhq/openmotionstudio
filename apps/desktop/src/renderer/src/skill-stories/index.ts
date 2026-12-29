@@ -19,6 +19,12 @@ import timing from './timing.webp';
 import stillform1 from './stillform1.webp';
 import stillform2 from './stillform2.webp';
 import stillform3 from './stillform3.webp';
+import lastbox_en from './story-shorts.en.md?raw';
+import lastbox_zh from './story-shorts.zh.md?raw';
+import lastbox0 from './lastbox0.webp';
+import lastbox1 from './lastbox1.webp';
+import lastbox2 from './lastbox2.webp';
+import lastbox3 from './lastbox3.webp';
 
 export const stories = new Map([
   ['video-recreate', {
@@ -43,6 +49,14 @@ export const stories = new Map([
       { image: stillform1, ...{"at":0.3,"en":"Give the photo a beat","zh":"先让照片停留","caption":"In the first cut the title starts at 0.08 s. In this revision, the mountains still fill the frame at 0.30 s.","captionZh":"原版标题在 0.08 秒开始出现。新版到了 0.30 秒仍只有山景，让观众先看见照片。"} },
       { image: stillform2, ...{"at":0.83,"en":"Offset the entrance","zh":"只调整入场时机","caption":"The new title starts at 0.58 s. Keep this half-second offset independent of the photo and typeface.","captionZh":"新版标题从 0.58 秒开始出现。把这半秒偏移单独记录，照片和字体都可以自由替换。"} },
       { image: stillform3, ...{"at":6.3,"en":"Keep the closing cue","zh":"保留收尾节点","caption":"The masthead gives way to the issue name on the original schedule. Only the first entrance moved.","captionZh":"刊名按原有节奏交给本期主题。只推迟第一次入场，后续镜头不跟着整体后移。"} },
+    ],
+  }],
+  ['story-shorts', {
+    en: lastbox_en, zh: lastbox_zh, poster: lastbox0, key: 'lastbox', length: '0:12', name: ["The Last Box · Three-shot animatic","最后一格 · 三镜动态分镜"], download: ["/skills/demos/lastbox.tsx?v=1","Editable film.tsx","下载 film.tsx 源码"],
+    frames: [
+      { image: lastbox1, ...{"at":2,"en":"One empty box","zh":"只差一格","caption":"The clerk raises the stamp. Leave enough time to spot the empty square.","captionZh":"职员举起印章。留一点时间，让观众看清纸上只剩一个空格。"} },
+      { image: lastbox2, ...{"at":5.5,"en":"The check mark","zh":"红勾落定","caption":"The stamp lifts to reveal the check. Hold for a beat before the paper changes.","captionZh":"印章抬起，红勾露出来。先停一拍，再让纸面发生变化。"} },
+      { image: lastbox3, ...{"at":9,"en":"Overtime","zh":"又要加班了","caption":"Twelve new boxes fill the page. The clerk glances sideways and blinks once.","captionZh":"纸上长出十二个新格子。职员只挪了挪眼珠，眨了一次眼。"} },
     ],
   }],
 ]);

@@ -51,6 +51,7 @@ const installed = new Map<string, string>();
 let personal = false;
 let offline = false;
 let attempts = 0;
+const sentPersonal: string[][] = [];
 const sentSkills: (string | undefined)[] = [];
 const settingsListeners = new Set<() => void>();
 let finishTurn: () => void;
@@ -62,9 +63,18 @@ function publishQueue(change: Partial<MessageQueueState>) {
   queue = { ...queue, ...change };
   queueListener(queue);
 }
+let homeBrief: { text: string; task?: { key: string; version?: string }; skills: string[]; references: [] } | null = null;
+let testingBrief = false;
 const api = {
-  references: async () => ({ references: [] }), takeBrief: async () => null,
-  skills: async () => editor ? [{ name: 'export', description: 'My old export skill', bytes: 1, origin: null }] : !personal ? [] : [
+  createProject: async (text: string, _agent: unknown, _files: unknown, task?: { key: string; version?: string }, skills: string[] = []) => {
+    homeBrief = { text, task, skills, references: [] };
+  },
+  references: async () => ({ references: [] }), takeBrief: async () => {
+    const taken = homeBrief;
+    homeBrief = null;
+    return taken;
+  },
+  skills: async () => testingBrief ? ['alpha', 'beta', 'gamma', 'delta'].map(name => ({ name, description: name, bytes: 1, origin: null })) : editor ? [{ name: 'export', description: 'My old export skill', bytes: 1, origin: null }] : !personal ? [] : [
     { name: 'brand-intro', description: '按品牌配色制作片头，保留标志和标题动画。', bytes: 180, origin: { kind: 'made' } },
     { name: 'caption-style', description: '为访谈视频统一字幕样式与重点词标注。', bytes: 200, origin: { kind: 'installed', from: 'studio/captions' } },
   ],
@@ -106,6 +116,7 @@ const api = {
   },
   stopAgent: async () => { finishTurn(); },
   sendMessage: async (_text: string, _marks: unknown, _refs: unknown, _version: number, _chips: string[], skill?: string) => {
+    sentPersonal.push(_chips);
     sentSkills.push(skill);
     if (_text === 'Stop this turn') {
       await new Promise<void>(resolve => { finishTurn = resolve; });
@@ -157,7 +168,7 @@ const api = {
   showHome: async (target?: SettingsTarget) => { homeRequests.push(target); },
   onShowSettings: (listener: typeof showSettings) => { showSettings = listener; return () => {}; },
   playbooks: async () => [{place:'builtin', folder:'data', id:'data', name:'A story in numbers', name_zh:'用数字讲故事', summary:'Turn a change into a clear visual.', summary_zh:'把变化讲成清楚的画面。', version:1, needs:[], seconds:7, origin:{from:'builtin', id:'data', version:1}, updated:'', history:[], leave:[], missing:[], tooNew:false}],
-  lastBuild: async () => null, projectUsage: async () => null,
+  lastBuild: async () => testingBrief ? { ok: false, version: 1, errors: ['fixture'] } : null, projectUsage: async () => null,
   conversation: async () => ({ items: [], running: false, skills: [] }), projectAssets: async () => [], projectMotions: async () => [], history: async () => [],
 };
 window.studio = new Proxy(api, {get(target, key: string) {
@@ -735,4 +746,55 @@ const nav = async (label: string) => action(() => { const found = Array.from(doc
   const previewRoot = createRoot(document.getElementById('root')!);
   await action(() => previewRoot.render(<PreferencesProvider><App /></PreferencesProvider>));
   await action(() => updateTasks(library.map((project, i) => ({ project, status: (['running', 'waiting', 'idle'] as const)[i] }))));
+};
+
+(window as any).runHomeBrief = async () => {
+  testingBrief = true;
+  installed.set(shorts.id, shorts.version);
+  await action(() => root.render(<PreferencesProvider><App /></PreferencesProvider>));
+  const homeField = document.querySelector<HTMLTextAreaElement>('.home-prompt textarea')!;
+  const request = '/story-shorts 做一部 20 秒的竖屏墨线冷面卡通。先让我看动态分镜。';
+  const homeInput = (value: string, inputType = 'insertText') => action(() => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(homeField, value);
+    homeField.dispatchEvent(new InputEvent('input', { bubbles: true, inputType }));
+  });
+  await homeInput(request);
+  assert(document.querySelector('.home-prompt .command-chip')?.textContent?.includes('/story-shorts'), 'Typed Home command missing');
+  await action(() => document.querySelector<HTMLButtonElement>('.home-prompt .command-chip')!.click());
+  await homeInput('/missing example');
+  assert(document.querySelector<HTMLButtonElement>('.home-prompt .send-button')?.disabled, 'Unknown command must not silently send');
+  await homeInput(request, 'insertFromPaste');
+  assert(document.querySelector<HTMLButtonElement>('.home-prompt .send-button')?.disabled, 'Pasted command requires a choice');
+  await action(() => document.querySelector<HTMLButtonElement>('#skill-story-shorts')!.click());
+  const words = request.slice('/story-shorts '.length);
+  const addSkill = async (name: string) => {
+    await homeInput(words + ' /' + name);
+    await action(() => homeField.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+  };
+  for (const name of ['alpha', 'beta', 'gamma']) await addSkill(name);
+  await homeInput(words + ' /delta');
+  assert(!document.querySelector('#skill-delta'), 'Fourth skill must be unavailable');
+  await action(() => document.querySelector<HTMLButtonElement>('.home-prompt [data-skill="beta"] button')!.click());
+  await homeInput(words);
+  await addSkill('delta');
+  await action(() => document.querySelector<HTMLButtonElement>('.home-prompt .send-button')!.click());
+  assert(homeBrief?.task?.key === shorts.id && homeBrief.task.version === shorts.version && homeBrief.text === request, 'Home lost the selected command');
+  assert(homeBrief?.skills.join() === 'alpha,gamma,delta', 'Home lost personal skills');
+  await action(() => root.render(<></>));
+  editor = true;
+  const beforeBrief = sentSkills.length;
+  await action(() => root.render(<PreferencesProvider><App /></PreferencesProvider>));
+  assert(sentSkills.length === beforeBrief + 1 && sentSkills.at(-1) === shorts.id, 'First editor turn must send the command once');
+  assert(sentPersonal.at(-1)?.join() === 'alpha,gamma,delta', 'Editor lost personal skills');
+  assert(document.querySelector('.sent-skills')?.textContent?.includes('/story-shorts'), 'Missing command receipt');
+  await action(() => document.querySelector<HTMLButtonElement>('.skill-chips [data-skill="delta"] button')!.click());
+  const editorField = document.querySelector<HTMLTextAreaElement>('.composer textarea')!;
+  await action(() => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(editorField, '/beta');
+    editorField.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+  });
+  await action(() => editorField.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })));
+  assert(document.querySelector('.skill-chips [data-skill="beta"]') && !document.querySelector('.skill-chips [data-skill="delta"]'), 'Editor must support replacing Home skills');
+  await act(async () => root.unmount());
+  return 'Home command reached the first editor turn exactly once';
 };

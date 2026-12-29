@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { commandGuide, skillCommands } from '../commands';
+import { filmSkill } from '../../film/film';
+import { commandGuide, creativeGuide, skillCommands } from '../commands';
 import { readManifest } from '../../plugins/manifest';
 import { officialSkills } from '../../skill-catalog';
 import { commandDraft, matchCommands } from '../../../shared/skill-commands';
@@ -15,6 +16,26 @@ describe('explicit Studio commands', () => {
     vi.spyOn(officialSkills(), 'guide').mockImplementation(id => installed.some(c => c.id === id) ? `Installed guide for ${id}` : undefined);
   });
   afterEach(() => { vi.restoreAllMocks(); });
+
+  it('keeps Core stable and scopes creative direction to the current task', () => {
+    expect(filmSkill()).toContain('verify_film');
+    expect(filmSkill()).toContain('# Reference safety');
+    expect(filmSkill()).not.toContain('Structures: three ways');
+    expect(creativeGuide(undefined)).toContain('Structures: three ways');
+    expect(creativeGuide('builtin:export')).toBe('');
+    for (const skill of [story, motion, breakdown, recreate]) {
+      expect(readManifest(skill, skill.id)).toMatchObject({ film: { creative: 'replace' } });
+      expect(creativeGuide(skill.id)).toBe('');
+    }
+    const mode = vi.spyOn(officialSkills(), 'creativeMode');
+    mode.mockReturnValue('extend');
+    expect(creativeGuide(story.id)).toContain('selected workflow first');
+    mode.mockReturnValue('inherit');
+    expect(creativeGuide(story.id)).toEqual(creativeGuide(undefined));
+    mode.mockReturnValue('replace');
+    expect(creativeGuide('other')).toBe('');
+    expect(() => readManifest({ ...story, film: { creative: 'off' } }, story.id)).toThrow('film.creative');
+  });
 
   it('matches installed commands and activates only their own instructions', () => {
     const all = skillCommands();

@@ -38,6 +38,8 @@ import { settingsSections, Settings, type SettingsSection, type SettingsNavigati
 import { ProjectMark, TaskRing } from './task-ring';
 import { Select } from './select';
 import { SystemMessage, usePreferences } from './preferences';
+import { commandId, type TaskCommand } from '../../shared/skill-commands';
+import { useComposerSkills } from './composer-skills';
 import { reason } from './reason';
 import { PlaybookPage, needLabel } from './playbook-page';
 
@@ -441,7 +443,7 @@ function Prompt({ field, available, agents, providers, disabled, onCreate, onEmp
   providers: Providers | null;
   disabled: boolean;
   /** Creates the project, talking to `agent`; the words and files stay in the field until it has. */
-  onCreate(brief: string, agent: AgentKind | undefined, files: BriefFile[]): Promise<boolean>;
+  onCreate(brief: string, agent: AgentKind | undefined, files: BriefFile[], skills: string[], task?: TaskCommand): Promise<boolean>;
   /** A new film with its starter scene and nothing asked yet. */
   onEmpty(): void;
   /** A film the person already has: a project folder, or a film file an agent packed (.oms). */
@@ -451,7 +453,8 @@ function Prompt({ field, available, agents, providers, disabled, onCreate, onEmp
   onProviders(providers: Providers): void;
 }) {
   const { t } = usePreferences();
-  const [brief, setBrief] = useState('');
+  const { entry, setEntry, body: brief, chips, setChips, picker, skillChips, setMention, change, handleKey, blocked, selection }
+    = useComposerSkills(field, { text: '' });
   const [files, setFiles] = useState<BriefFile[]>([]);
   const [options, setOptions] = useState<Record<Option, string>>({ length: '', frame: '', language: '' });
   const [dragging, setDragging] = useState(false);
@@ -507,13 +510,17 @@ function Prompt({ field, available, agents, providers, disabled, onCreate, onEmp
     const words = open.reduceRight((text, b) => text.slice(0, b.from) + text.slice(b.from + 1, b.to - 1) + text.slice(b.to), brief).trim();
     return said.length ? `${words}\n\n${said.join(' · ')}` : words;
   };
+  const cannotSubmit = disabled || blocked || (!brief.trim() && !selection.task);
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
-    if (!brief.trim() || disabled) return;
+    if (cannotSubmit) return;
     setProblem('');
-    void onCreate(message(), agent, files).then((created) => {
+    const words = entry.task ? '/' + commandId(entry.task.key) + ' ' + message() : message();
+    void onCreate(words, agent, files, chips, selection.task).then((created) => {
       if (!created) return;
-      setBrief('');
+      setEntry({ text: '' });
+      setChips([]);
+      setMention(null);
       setBlanks([]);
       setFiles([]);
     });
@@ -561,7 +568,9 @@ function Prompt({ field, available, agents, providers, disabled, onCreate, onEmp
           </div>
         )}
         {/* The field over a copy of its words in which only the open blanks show, so each reads as a space to fill. */}
+        {skillChips}
         <div className="home-prompt-field">
+        {picker}
         {open.length > 0 && (
           <div ref={backdrop} className="home-prompt-blanks" aria-hidden="true">
             {open.map((b, i) => [brief.slice(i ? open[i - 1]!.to : 0, b.from), <mark key={b.from}>{brief.slice(b.from, b.to)}</mark>])}
@@ -573,14 +582,15 @@ function Prompt({ field, available, agents, providers, disabled, onCreate, onEmp
           rows={3}
           maxLength={MAX_BRIEF}
           value={brief}
-          data-update-draft={!!(brief || files.length)}
+          data-update-draft={!!(entry.text || chips.length || files.length)}
           aria-label={t('Describe the film you want to make')}
           placeholder={t('Describe the film you want to make…')}
           onChange={(event) => {
             setProblem('');
-            setBrief(event.target.value);
+            change(event);
             if (!event.target.value) setBlanks([]);
           }}
+          onBlur={() => setMention(null)}
           onScroll={(event) => {
             if (backdrop.current) backdrop.current.scrollTop = event.currentTarget.scrollTop;
           }}
@@ -592,6 +602,7 @@ function Prompt({ field, available, agents, providers, disabled, onCreate, onEmp
             }
           }}
           onKeyDown={(event) => {
+            if (handleKey(event)) return;
             if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) submit(event);
             // While blanks are open, Tab goes from one to the next instead of out of the field.
             if (event.key === 'Tab' && !event.nativeEvent.isComposing && toBlank(event.shiftKey)) event.preventDefault();
@@ -646,7 +657,7 @@ function Prompt({ field, available, agents, providers, disabled, onCreate, onEmp
               onSettings={(target) => onSettings(target ?? { models: true })}
             />
           ) : null}
-          <button className="send-button" type="submit" aria-label={t('Start creating')} data-tip={t('Start creating')} disabled={disabled || !brief.trim()}>
+          <button className="send-button" type="submit" aria-label={t('Start creating')} data-tip={t('Start creating')} disabled={cannotSubmit}>
             <ArrowUp size={16} />
           </button>
         </div>
@@ -687,7 +698,8 @@ function Prompt({ field, available, agents, providers, disabled, onCreate, onEmp
                 const text = t(starter.text);
                 const own = [...text.matchAll(BLANK)].map((m) => m[0]);
                 setProblem('');
-                setBrief(text);
+                setEntry({ text, literal: true });
+                setMention(null);
                 setBlanks(own);
                 // The first blank chosen, ready to be typed over.
                 requestAnimationFrame(() => {
@@ -1143,9 +1155,9 @@ export function Home({ providers, workspace, tasks, busy, error, revision, setti
               agents={agents}
               providers={providers}
               disabled={disabled}
-              onCreate={(brief, agent, files) => onAction(async () => {
+              onCreate={(brief, agent, files, skills, task) => onAction(async () => {
                 const inputs = await Promise.all(files.map(async (file) => 'path' in file ? file.path : new Uint8Array(await file.screenshot.arrayBuffer())));
-                return window.studio.createProject(brief, agent, inputs);
+                return window.studio.createProject(brief, agent, inputs, task, skills);
               })}
               onEmpty={() => void onAction(() => window.studio.createProject())}
               onImport={() => void onAction(window.studio.openProject)}

@@ -20,9 +20,12 @@ export interface ComposerDraft {
   text: string;
   task?: TaskCommand;
   literal?: boolean;
+  /** Pasted slash text needs a pick or an explicit plain-text choice. */
+  pasted?: boolean;
   /** Composer-only excerpts. The queue and the agent receive the same complete message text. */
   quotes?: { heading: string; text: string }[];
 }
+export type HomeBrief = ComposerDraft & { skills: string[] };
 export const commandId = (key: string) => key.replace(/^builtin:/, '');
 export const builtinTask = (id: string): TaskCommand => ({ key: 'builtin:' + id });
 export const officialTask = (c: SkillCommand): TaskCommand => ({ key: c.id, version: c.current });
@@ -45,4 +48,16 @@ export function commandDraft(draft: string, commands: SkillCommand[]) {
   const command = match && commands.find((p) => p.id === match[1]);
   const prefix = command && match[2] ? match[0] : '';
   return { id: command?.id, prefix, body: draft.slice(prefix.length), query: match && !match[2] ? match[1]! : null };
+}
+
+/** Resolve only a leading token. Pasted and ambiguous names need an explicit choice. */
+export function leadingCommand(text: string, builtins: BuiltinCommand[], installed: SkillCommand[], personal: string[],
+  pasted = false) {
+  const token = /^\/([^\s/]*)(?=\s|$)/.exec(text.trimStart());
+  if (!token) return;
+  const query = token[1]!;
+  const parsed = commandDraft(text.trimStart(), [...builtins, ...installed]);
+  const resolved = parsed.id && resolveCommand(parsed.id, builtins, installed, personal);
+  const task = !pasted && resolved && resolved !== 'ambiguous' ? resolved : undefined;
+  return { id: query, body: text.trimStart().slice(token[0].length).trimStart(), task, complete: !!parsed.prefix, ambiguous: resolved === 'ambiguous' };
 }

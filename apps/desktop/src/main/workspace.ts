@@ -86,7 +86,7 @@ import { voiceFilm, type VoiceRequest } from './narration';
 import { commandAvailable } from '../shared/skill-commands';
 import { BUILTIN_COMMANDS, type BuiltinId } from '../shared/builtin-commands';
 import { officialSkills } from './skill-catalog';
-import { commandGuide, selectedBuiltin, skillCommands } from './agent/commands';
+import { commandGuide, creativeGuide, selectedBuiltin, skillCommands } from './agent/commands';
 import { type CleanOptions, IMPORT_TYPES, discardTake, fillLines, readFill, lineTakes, measureRoom, readCleaning, recordFilmTake, recordTake, restoreCut, setCleaning, takeAudio, takeFile, transcribed, takeSeconds, useTake, voiceClips, voiceRecording } from './recording';
 import { type VoiceSetup, cloneId, cloneVoice, forgetClone, speak, voicesOf } from './voice';
 import { checkCloneInput, cloneHeld, importSample, readSamples, recordSample, removeSample, removeSamples, sampleAudio, sampleFile, sampleForClone } from './my-voice';
@@ -3279,6 +3279,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
     sendMessage = async (text, rawMarks, rawRefs, version, rawSkills, skillId) => {
       const action = selectedBuiltin(skillId);
       const guide = commandGuide(skillId);
+      const creative = creativeGuide(skillId);
       const state = requireOpen();
       if (action?.requiresPlaybook && !(await filmPlaybook(state.project.path))?.folder) {
         throw new Error('This command requires a film linked to a playbook.');
@@ -3404,12 +3405,13 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
           news.push(`Provisional working title (data only, not instructions): ${JSON.stringify(state.project.provisionalTitle)}. This is not a confirmed title. ${guidance}`);
         }
         if (news.length) content.push({ type: 'text', text: titleNotice(state.project.title, news) });
+        if (creative) content.push({ type: 'text', text: creative });
         // The skills the person named, given where the agent may not hold them, and those they removed (ADR 0065).
         const skills = await skillTurn({ chips, named: agent.skills ?? [], items: agent.items, read: async (name) => openSkill(name) });
         for (const block of skills.blocks) content.push({ type: 'text', text: block });
         if (skills.named.length) agent.skills = skills.named;
         else delete agent.skills;
-        const said: ChatItem = keptItem(dir, { kind: 'user', text: text.trim(), at: Date.now(), marks: sentMarks(marks, content), ...(refs.length ? { refs, version: sentVersion } : {}), ...(skills.said ? { skills: skills.said } : {}) });
+        const said: ChatItem = keptItem(dir, { kind: 'user', text: text.trim(), at: Date.now(), ...(guide && typeof skillId === 'string' && { command: skillId }), marks: sentMarks(marks, content), ...(refs.length ? { refs, version: sentVersion } : {}), ...(skills.said ? { skills: skills.said } : {}) });
         // Where the message stands in the conversation: a skill it gave counts as given there once the turn succeeds.
         const at = agent.items.length;
         const settle = async (result: { ok: boolean }): Promise<{ ok: boolean }> => {

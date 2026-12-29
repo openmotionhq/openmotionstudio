@@ -4,9 +4,15 @@
 
 How does Studio resolve a slash selection or a spoken request, and what may the agent do during that task?
 
-Film stays in the base instructions. The [Skills page](skills.md) separates **My skills** (installed official and personal skills) and **Discover** (the [official catalog](skill-distribution.md)). **Help → Built-in commands** groups local actions by purpose. Browsing a built-in group shows each action's name, command, description and copyable example. It neither installs a skill nor starts a task. The Film group describes storyboard planning, not the always-active Film instructions.
+Film Core stays in the base instructions. It defines the editable film format, tool and safety rules, project memory, playbooks and verification. Studio sends Film Creative with ordinary requests for the current turn only. Explicit built-in actions use their own guide, and personal skills stay named across turns.
+
+Official commands may set `"film": { "creative": "replace" }` in `oms.json`. The installed manifest controls this setting. Inherit keeps default planning, extend gives the selected workflow priority with defaults for gaps, and replace omits Film Creative entirely. Older Story Shorts, Video Recreate, Video Breakdown and Motion Extract installations default to replace. Other commands default to inherit. An ordinary follow-up restores the defaults while preserving approved project decisions.
+
+The [Skills page](skills.md) separates **My skills** (installed official and personal skills) and **Discover** (the [official catalog](skill-distribution.md)). **Help → Built-in commands** groups local actions by purpose. Browsing a built-in group shows each action's name, command, description and copyable example. It neither installs a skill nor starts a task. The Film group describes storyboard planning, not the always-active Film instructions.
 
 ## Selecting a task
+
+- Home and the editor share the same slash picker, search, keyboard controls and removable chips. Choose one task command and up to three personal skills. Personal skills follow the conversation until removed. Home offers installed official commands and built-ins that work without a playbook. Type its exact leading ID or select a suggestion. For a pasted example, choose the command explicitly or send the text literally. The first editor turn receives the selected key and version with the brief and references. It waits for the command list and checks availability before sending. A sent message records the active command separately from its text.
 
 - In project chat, `/` opens **Commands and skills**. Browse built-in groups or type to filter directly. English and Chinese names and keywords work in either language. For commands, an exact ID ranks above a prefix, then names and keywords, then descriptions. A group name is not an executable command. Commands requiring a linked playbook are omitted for an unlinked film; the directory still explains them.
 - Pick an action before sending. A task chip can be removed without dropping the request. The task is separate from up to three explicitly selected [personal skills](skills.md), which stay with the conversation until removed ([ADR 0065](../adr/0065-a-skill-is-used-only-when-the-person-names-it.md)). Neither a video attachment nor a slash token embedded in prose activates a command.

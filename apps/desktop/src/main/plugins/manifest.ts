@@ -128,10 +128,17 @@ function checkSkill(m: Record<string, unknown>): SkillManifest {
     if (m.activation === undefined) return base;
     if (m.activation === 'always' && m.id === 'film') return { ...base, activation: 'always' };
     if (m.activation !== 'command' || m.id === 'film') throw new Refusal('only Film may be always active, other skills use command');
+    let film: SkillManifest['film'];
+    if (m.film !== undefined) {
+      const creative = (m.film as { creative?: unknown } | null)?.creative;
+      if (creative !== 'inherit' && creative !== 'extend' && creative !== 'replace')
+        throw new Refusal('film.creative must be inherit, extend or replace');
+      film = { creative };
+    }
     const keywords = m.keywords ?? [];
     if (!Array.isArray(keywords) || keywords.length > 32) throw new Refusal('keywords must be a list of up to 32 words');
     return {
-      ...base, activation: 'command', description: text(m.description, 'description'),
+      ...base, ...(film && { film }), activation: 'command', description: text(m.description, 'description'),
       nameZh: text(m.nameZh ?? name, 'nameZh', 60), descriptionZh: text(m.descriptionZh ?? m.description, 'descriptionZh'),
       keywords: keywords.map((word) => text(word, 'keyword', 60)),
     };

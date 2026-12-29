@@ -19,6 +19,10 @@ import { allowSoftwareWebGL } from './film/stage';
 import { startFilm } from './film/film';
 import { type CarriedAsk, settlePlaybook, playbookInWorkspace, playbookSource } from './playbooks';
 import { OMS_EXTENSION, filmFileQueue, filmFilesIn, takeProject } from './oms-file';
+import { readChips, openSkill } from './skills';
+import { skillCommands } from './agent/commands';
+import { BUILTIN_COMMANDS } from '../shared/builtin-commands';
+import { commandAvailable, commandId, type TaskCommand } from '../shared/skill-commands';
 import { createInWorkspace, duplicateProject, folderName, forgetProject, inLibrary, openProject, projectAt, projectLibrary, projectPlaybook, rememberProject, renameProject } from './project';
 import { restorePlaybookCatalog } from './playbook-catalog';
 import { askCatalogue } from './models/catalogue';
@@ -1056,7 +1060,16 @@ if (!primary) {
           else if (channel === CHANNELS.createProject) {
             if (args[0] !== undefined) {
               if (typeof args[0] !== 'string' || !args[0].trim() || args[0].length > MAX_BRIEF) throw new Error('Describe the film in a few words.');
-              brief = { text: args[0].trim(), references: [] };
+              const text = args[0].trim();
+              const task = args[3] as TaskCommand | undefined;
+              if (task !== undefined && (!task || typeof task.key !== 'string' ||
+                !commandAvailable(task, BUILTIN_COMMANDS.filter(c => !c.requiresPlaybook), skillCommands()) ||
+                text.split(/\s/, 1)[0] !== '/' + commandId(task.key))) {
+                throw new Error('This command changed or is unavailable. Select a command again.');
+              }
+              const skills = readChips(args[4]);
+              for (const name of skills) await openSkill(name);
+              brief = { text, references: [], skills, ...(task && { task }) };
             }
             const agent = args[1] as AgentKind | undefined;
             if (agent !== undefined && agent !== 'built-in' && !agentPlugin(agent)) throw new Error('Choose an agent.');

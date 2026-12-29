@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "name": "Story Shorts",
   "activation": "command",
+  "film": { "creative": "replace" },
   "description": "Turn a story into an editable deadpan ink cartoon, starting with a playable animatic",
   "nameZh": "故事短片",
   "descriptionZh": "把故事做成墨线冷面卡通，先看动态分镜，再逐镜完成动画与声音",

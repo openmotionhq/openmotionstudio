@@ -54,6 +54,7 @@ it('installs, persists offline, updates numerically and fully uninstalls offline
   const restarted = new SkillCatalog(dir, index);
   old.serve.mockRejectedValue(new Error('offline'));
   expect(await restarted.list()).toMatchObject({ offline: true, items: [{ id, listed: false, current: '1.10.0', sample: { exampleEn: 'Scene' } }] });
+  expect(restarted.creativeMode(id)).toBe('replace');
   expect(restarted.guide(id)).toContain('1.10.0');
   await restarted.change(id, null);
   expect(restarted.guide(id)).toBeUndefined();

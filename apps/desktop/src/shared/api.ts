@@ -802,7 +802,7 @@ export type ChatItem =
    * The person's message; `steered`, sent while a turn ran and taken into it, so it starts no turn of its own; `at`,
    * when it was sent (milliseconds since 1970), absent from one an earlier release kept.
    */
-  | { kind: 'user'; text: string; marks: SentMark[]; refs?: Reference[]; version?: number; steered?: true; at?: number; /** The skills this message named or stopped (ADR 0065). */ skills?: { named?: string[]; removed?: string[] } }
+  | { kind: 'user'; text: string; marks: SentMark[]; refs?: Reference[]; version?: number; steered?: true; command?: string; at?: number; /** The skills this message named or stopped (ADR 0065). */ skills?: { named?: string[]; removed?: string[] } }
   | { kind: 'assistant'; text: string }
   | {
       kind: 'tool';
@@ -1720,9 +1720,9 @@ export interface StudioApi {
    * person chose with chooseFiles or dropped, at most BRIEF_FILES) and pasted PNG images become references and
    * go with the brief.
    */
-  createProject(brief?: string, agent?: AgentKind, files?: (string | Uint8Array)[]): Promise<void>;
+  createProject(brief?: string, agent?: AgentKind, files?: (string | Uint8Array)[], task?: import('./skill-commands').TaskCommand, skills?: string[]): Promise<void>;
   /** The brief this editor's project was created with, and the files imported with it, once: a second call answers null. */
-  takeBrief(): Promise<{ text: string; references: ReferenceVideo[] } | null>;
+  takeBrief(): Promise<{ text: string; task?: import('./skill-commands').TaskCommand; skills: string[]; references: ReferenceVideo[] } | null>;
   /** Asks for videos, images, fonts and sounds to go with a brief on Home: their paths and names, none when the person cancels. */
   chooseFiles(): Promise<{ path: string; name: string }[]>;
   /** The paths on this computer of files dropped or pasted into a page, for those that have one (a screenshot has none). */

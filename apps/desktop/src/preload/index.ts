@@ -101,7 +101,7 @@ const api: StudioApi = {
   signInAgent: (kind) => ipcRenderer.invoke(CHANNELS.signInAgent, kind),
   undoTurn: (checkpoint) => ipcRenderer.invoke(CHANNELS.undoTurn, checkpoint),
   openProject: () => ipcRenderer.invoke(CHANNELS.openProject),
-  createProject: (brief, agent, files) => ipcRenderer.invoke(CHANNELS.createProject, brief, agent, files),
+  createProject: (brief, agent, files, task, skills) => ipcRenderer.invoke(CHANNELS.createProject, brief, agent, files, task, skills),
   chooseFiles: () => ipcRenderer.invoke(CHANNELS.chooseFiles),
   pathsOf: (files) => [...files].map((file) => webUtils.getPathForFile(file)).filter(Boolean),
   takeBrief: () => ipcRenderer.invoke(CHANNELS.takeBrief),

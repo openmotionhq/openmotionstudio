@@ -298,6 +298,7 @@ export const zh: Record<string, string> = {
   "Failed": "失败",
   "Stopped": "已停止",
   "Loading…": "正在加载…",
+  "Use as plain text": "作为普通文本发送",
   "Effort": "推理强度",
   "Use the agent’s default effort": "恢复为 Agent 的默认推理强度",
   "Fallback model": "备用模型",

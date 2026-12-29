@@ -401,7 +401,7 @@ describe('located', () => {
     const stack = `ReferenceError: Cannot access 'W2' before initialization\n    at Cover (https://film.invalid/build/film-1.js:${line + 1}:${column})\n    at renderWithHooks (https://film.invalid/studio/core.js:1:2)`;
     expect(await located(stack, bundle, root)).toBe("ReferenceError: Cannot access 'W2' before initialization (at parts/cover.tsx:2:16)");
     // The project reached through a link, as macOS's temporary folders are (/var is /private/var).
-    await symlink(root, `${root}-link`);
+    await symlink(root, `${root}-link`, process.platform === 'win32' ? 'junction' : 'dir');
     try {
       expect(await located(stack, bundle, `${root}-link`)).toBe("ReferenceError: Cannot access 'W2' before initialization (at parts/cover.tsx:2:16)");
     } finally {

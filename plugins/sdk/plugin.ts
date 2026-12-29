@@ -86,6 +86,7 @@ export interface SkillManifest {
   manifest: typeof MANIFEST_VERSION;
   kind: 'skill';
   activation?: 'always' | 'command';
+  film?: { creative: 'inherit' | 'extend' | 'replace' };
   description?: string;
   nameZh?: string;
   descriptionZh?: string;

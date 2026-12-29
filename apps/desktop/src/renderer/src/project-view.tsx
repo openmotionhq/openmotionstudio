@@ -493,7 +493,7 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
     return () => window.clearTimeout(timer);
   }, [feedback]);
   /** What the person asked for on Home when they created this project, until the assistant sends it. */
-  const [brief, setBrief] = useState<string | null>(null);
+  const [brief, setBrief] = useState<import('../../shared/skill-commands').HomeBrief | null>(null);
   /** The files that came with the brief, kept in the tray through the film's first builds until the brief goes. */
   const briefRefs = useRef<Reference[]>([]);
   function refreshReferences(list: ReferenceList) {
@@ -508,7 +508,7 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
     window.studio.takeBrief().then(
       (taken) => {
         if (!taken) return;
-        setBrief(taken.text);
+        setBrief({ text: taken.text, task: taken.task, literal: !taken.task, skills: taken.skills });
         // The files that came with it wait in the message's tray, and go with it.
         briefRefs.current = taken.references.map(referenceVideo);
         if (briefRefs.current.length) setRefs(briefRefs.current);

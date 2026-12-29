@@ -885,7 +885,7 @@ async function skillLibrary() {
 }
 const texts = (content: { type: string; text?: string }[]) => {
   expect(content.at(-1)?.text).toContain('call suggest_next exactly once');
-  return content.slice(0, -1).filter(c => c.type === 'text').map(c => c.text!);
+  return content.slice(0, -1).filter(c => c.type === 'text' && !c.text?.startsWith('<film-creative>')).map(c => c.text!);
 };
 const agentFile = async () => JSON.parse(await (await import('node:fs/promises')).readFile(join(a, '.oms', 'agent.json'), 'utf8'));
 
@@ -982,6 +982,23 @@ it('loads one built-in guide explicitly or on demand, enforcing the same limits 
     await pending;
     expect(tools.builtinId()).toBeUndefined();
   }
+});
+
+it('switches Film Creative off for Story Shorts and back on in the same conversation', async () => {
+  const guide = vi.spyOn(officialSkills(), 'guide').mockReturnValue('Specialist workflow');
+  try {
+    const { state } = await seeded([]);
+    for (const [i, id] of [undefined, 'story-shorts', undefined].entries()) {
+      const sent = call(state, CHANNELS.sendMessage, 'Make a film', [], [], 1, [], id);
+      await vi.waitFor(() => expect(mocks.turns).toHaveLength(i + 1));
+      const { context, done } = mocks.turns[i];
+      const payload = JSON.stringify(context.content);
+      expect(payload.includes('Structures: three ways')).toBe(!id);
+      expect(payload.includes('Specialist workflow')).toBe(!!id);
+      done({ ok: true });
+      await sent;
+    }
+  } finally { guide.mockRestore(); }
 });
 
 it('uses an installed command as a draft source and activates the edited personal copy independently', async () => {

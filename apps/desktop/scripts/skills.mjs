@@ -42,7 +42,12 @@ export async function writeStudioSkills(output, { includeOnline = false } = {}) 
     }
     const dest = join(output, 'skill', manifest.id);
     await mkdir(dest, { recursive: true });
-    if (name === 'oms') await cp(join(root, name, 'blender'), join(dest, 'blender'), { recursive: true });
+    if (name === 'oms') {
+      await cp(join(root, name, 'blender'), join(dest, 'blender'), { recursive: true });
+      const creative = await read('references/creative.md');
+      if (!creative.trim()) throw new Error('Missing Film Creative instructions');
+      await writeFile(join(dest, 'creative.md'), creative);
+    }
     await writeFile(join(dest, 'oms.json'), await read('oms.json'));
     await writeFile(join(dest, 'SKILL.md'), guide);
   }
