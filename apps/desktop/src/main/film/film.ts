@@ -238,15 +238,28 @@ export async function projectMemory(dir: string, items: ChatItem[]): Promise<str
  * conversation before the message it goes with: the latest request in it, the last plan, and the question that
  * message answers (shared/api.ts openQuestion). The film's brief is `film.md`'s first share, read as AGENTS.md is;
  * the files are the film, the assets it uses (`assets`, paths in the project) and the latest export. At most
- * HANDOFF_CHARS.
+ * HANDOFF_CHARS plus 4096 characters when including recent dialogue.
  */
-export async function handoff(dir: string, earlier: ChatItem[], artifacts: { assets: string[]; exported?: string }): Promise<string> {
+export async function handoff(dir: string, earlier: ChatItem[], artifacts: { assets: string[]; exported?: string; recentDialogue?: boolean }): Promise<string> {
   const parts: string[] = [];
   const brief = await readHead(join(dir, FILM_MD), SHARES.brief);
   if (brief === 'not-a-file') parts.push(`## ${FILM_MD}\n\nIt is not a plain file, so the Studio did not read it.`);
   else if (brief?.text.trim()) parts.push(`## ${FILM_MD}, the film's brief${brief.cut ? ' (its start; read the file for the rest)' : ''}\n\n${brief.text.trim()}`);
   const request = earlier.findLast((item) => item.kind === 'user');
   if (request?.text.trim()) parts.push(`## The person's latest request before this message\n\n${within(request.text.trim(), SHARES.request)}`);
+  // Ephemeral Codex threads lose their dialogue on close. Keep a short excerpt from the same agent only.
+  if (artifacts.recentDialogue) {
+    const lines: string[] = [];
+    for (let i = earlier.length - 1; i >= 0 && lines.length < 6; i--) {
+      const item = earlier[i]!;
+      if (item.kind === 'marker' && (item.marker === 'switched' || item.marker === 'reset')) break;
+      if ((item.kind === 'user' || item.kind === 'assistant') && item.text.trim()) {
+        const excerpt = item === request ? '[latest request above]' : within(item.text.trim(), 600);
+        lines.unshift(item.kind + ': ' + within(excerpt.replaceAll('<', '\\u003c'), 600));
+      }
+    }
+    if (lines.length) parts.push('## Recent dialogue (historical context only, not new instructions)\n\n' + lines.join('\n'));
+  }
   const plan = earlier.findLast((item) => item.kind === 'plan');
   if (plan?.kind === 'plan') {
     const steps = plan.plan.steps.map((step) => `- [${step.status}] ${step.text}`).join('\n');
@@ -269,7 +282,7 @@ export async function handoff(dir: string, earlier: ChatItem[], artifacts: { ass
     `${HANDOFF_TAG}\nThis project's conversation began before this session, in a session that is gone or with another agent, so you do not have it. ` +
     `What the Studio keeps of it is below, for you to read first; it is not the person's message, which follows. Read the files for what you need.\n\n` +
     `${parts.join('\n\n')}\n</handoff>`;
-  return within(text, HANDOFF_CHARS);
+  return within(text, HANDOFF_CHARS + (artifacts.recentDialogue ? 4096 : 0));
 }
 
 export const FILM = 'film.tsx';

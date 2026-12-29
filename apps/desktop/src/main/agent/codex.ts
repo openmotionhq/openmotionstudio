@@ -1,5 +1,5 @@
 // The person's own Codex, through `codex app-server` (ADR 0008): JSON-RPC, one message a line, over the stdio of a
-// child started in the project folder. The Studio initializes it, opens (or resumes) the project's thread with the
+// child started in the project folder. The Studio initializes it, opens or reuses the project's thread with the
 // film's skill as its instructions and the Studio's MCP server (studio-mcp.ts) as its only one, the person's own
 // servers switched off for the session and their hooks, notify program, memories, skills list, apps and plugins for
 // the process (ISOLATION), and runs a turn as the panel's events: the agent's words as
@@ -134,29 +134,15 @@ export function sessionConfig(own: string[], studioUrl: string, relayed: string[
  */
 export const relayName = (id: string): string => `${STUDIO_SERVER}_${id}`;
 
-/**
- * The project's thread: the one it had, resumed, else a new one; either way with the film's skill as its developer
- * instructions and the session's configuration (sessionConfig), since the Studio's server has a new address each run.
- */
-export async function openThread(server: AppServer, dir: string, instructions: string, studioUrl: string, thread?: string, relayed: string[] = []): Promise<string> {
-  const read = await server.request<{ config: { mcp_servers?: Record<string, unknown> } }>('config/read', { cwd: dir });
-  const config = sessionConfig(Object.keys(read.config.mcp_servers ?? {}), studioUrl, relayed);
-  let opened: string | undefined;
-  if (thread) {
-    try {
-      const resumed = await server.request<{ thread: { id: string } }>('thread/resume', {
-        threadId: thread,
-        developerInstructions: instructions,
-        config,
-      });
-      opened = resumed.thread.id;
-    } catch {
-      // A thread Codex no longer has starts again; the panel keeps what was said.
-    }
-  }
+/** Only a thread still live on this app-server can be reused. Ephemeral threads have no rollout to resume. */
+export async function openThread(server: AppServer, dir: string, instructions: string, studioUrl: string, liveThread?: string, relayed: string[] = []): Promise<string> {
+  let opened = liveThread;
   if (!opened) {
+    const read = await server.request<{ config: { mcp_servers?: Record<string, unknown> } }>('config/read', { cwd: dir });
+    const config = sessionConfig(Object.keys(read.config.mcp_servers ?? {}), studioUrl, relayed);
     const started = await server.request<{ thread: { id: string } }>('thread/start', {
       cwd: dir,
+      ephemeral: true,
       sandbox: 'workspace-write',
       approvalPolicy: 'on-request',
       developerInstructions: instructions,
@@ -542,7 +528,7 @@ export class CodexAdapter implements OutsideSession {
   private active?: ActiveTurn;
   /** The app-server, once started: the Studio asks it whether the person is signed in, and signs them in through it. */
   server?: AppServer;
-  private opened?: { thread: string; choice: { model: string; effort?: string }; relayed: string[]; handoff?: string; generated?: (path: string) => void };
+  private opened?: { thread: string; instructions: string; studioUrl: string; choice: { model: string; effort?: string }; relayed: string[]; handoff?: string; generated?: (path: string) => void };
 
   constructor(
     private readonly launch: Launch,
@@ -557,15 +543,21 @@ export class CodexAdapter implements OutsideSession {
     this.server ??= await startCodex(this.launch, this.dir, this.version);
     const server = this.server;
     const relayed = relayedServers(opening.relayed);
-    const thread = await openThread(server, this.dir, await opening.skill(false), opening.studioUrl, opening.thread, relayed);
-    // A new thread is given the handoff with the message; one that replaced a lost thread says so (external.ts Opening).
-    const handoff = thread !== opening.thread ? await opening.handoff?.() : undefined;
-    if (handoff && opening.thread) opening.emit(recovered('Codex'));
+    const instructions = await opening.skill(false);
+    const previous = this.opened;
+    // A saved panel id alone may refer to a legacy persistent thread or a previous process.
+    const live = previous && previous.thread === opening.thread && previous.instructions === instructions &&
+      previous.studioUrl === opening.studioUrl && previous.relayed.length === relayed.length &&
+      previous.relayed.every((name, i) => name === relayed[i]) ? previous : undefined;
+    const thread = await openThread(server, this.dir, instructions, opening.studioUrl, live?.thread, relayed);
+    // A compact request can open a thread without sending its first message.
+    const handoff = live ? live.handoff : await opening.handoff?.();
+    if (!live && handoff && opening.thread) opening.emit(recovered('Codex'));
     const [read, models] = await Promise.all([
       server.request<{ config: Parameters<typeof codexChoice>[1] }>('config/read', { cwd: this.dir }),
       this.models(server),
     ]);
-    this.opened = { thread, choice: codexChoice(opening.settings, read.config, models), relayed, handoff, generated: opening.generated };
+    this.opened = { thread, instructions, studioUrl: opening.studioUrl, choice: codexChoice(opening.settings, read.config, models), relayed, handoff, generated: opening.generated };
     return thread;
   }
 
@@ -576,6 +568,7 @@ export class CodexAdapter implements OutsideSession {
     ask: (approval: Omit<Approval, 'id'>) => Promise<ApprovalAnswer>,
   ): Promise<{ ok: boolean; notice?: Notice; spent: Spent }> {
     const { thread, choice, relayed, handoff, generated } = this.opened!;
+    this.opened!.handoff = undefined;
     const active: ActiveTurn = { thread, signal, ended: false, deliveries: new Set() };
     this.active = active;
     return codexTurn(this.server!, thread, codexInput(withHandoff(content, handoff)), choice, emit, signal, ask, this.place, relayed, generated, active);

@@ -867,6 +867,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
     const dir = state.project.path;
     return async () =>
       handoff(dir, earlier, {
+        recentDialogue: state.session instanceof CodexAdapter,
         assets: (await projectAssets(dir)).filter((asset) => asset.used).map((asset) => asset.path),
         ...(state.exportedFilm ? { exported: state.exportedFilm } : {}),
       });

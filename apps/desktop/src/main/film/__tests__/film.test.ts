@@ -317,6 +317,20 @@ describe('the handoff to a new native session', () => {
     expect(text).not.toContain('Drafted.');
   });
 
+  it('restores bounded dialogue for ephemeral sessions only since the last agent switch', async () => {
+    const text = await handoff(root, [
+      { kind: 'assistant', text: 'Other agent' },
+      { kind: 'marker', marker: 'switched', text: 'Codex' },
+      ...earlier,
+      { kind: 'assistant', text: 'x'.repeat(5000) + 'TAIL' },
+    ], { assets: [], recentDialogue: true });
+    expect(text).toContain('assistant: Drafted.');
+    expect(text).toContain('assistant: Which mood?');
+    expect(text.match(/Now the title in blue/g)).toHaveLength(1);
+    expect(text).not.toMatch(/Other agent|TAIL/);
+    expect(text).toContain('</handoff>');
+  });
+
   it('with none of them, names the film alone; an answered question is no longer open', async () => {
     const text = await handoff(root, [{ kind: 'user', text: ' ', marks: [] }], { assets: [] });
     expect(text).not.toMatch(/film\.md|request|plan|question/);

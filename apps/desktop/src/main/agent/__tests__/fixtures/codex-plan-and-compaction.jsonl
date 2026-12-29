@@ -13,7 +13,7 @@
 {"studio":{"method":"initialized"}}
 {"studio":{"id":2,"method":"config/read","params":{"cwd":"/project"}}}
 {"codex":{"id":2,"result":{"config":{"model":"gpt-6.1-sol","mcp_servers":{"pencil":{"command":"pencil-mcp","args":[]}}},"origins":{}}}}
-{"studio":{"id":3,"method":"thread/start","params":{"cwd":"/project","sandbox":"workspace-write","approvalPolicy":"on-request","developerInstructions":"The film's skill.","config":{"mcp_servers":{"pencil":{"enabled":false},"open_motion_studio":{"url":"http://127.0.0.1:5/mcp/x","enabled":true}}}}}}
+{"studio":{"id":3,"method":"thread/start","params":{"cwd":"/project","ephemeral":true,"sandbox":"workspace-write","approvalPolicy":"on-request","developerInstructions":"The film's skill.","config":{"mcp_servers":{"pencil":{"enabled":false},"open_motion_studio":{"url":"http://127.0.0.1:5/mcp/x","enabled":true}}}}}}
 {"codex":{"id":3,"result":{"thread":{"id":"thr_1","preview":"","modelProvider":"openai","createdAt":1765180800,"path":null,"cwd":"/project","cliVersion":"0.167.0","source":"appServer","gitInfo":null,"turns":[]},"model":"gpt-6.1-sol","modelProvider":"openai","cwd":"/project","approvalPolicy":"on-request","sandbox":{"type":"workspaceWrite"},"reasoningEffort":null}}}
 {"codex":{"method":"thread/started","params":{"thread":{"id":"thr_1","preview":"","modelProvider":"openai","createdAt":1765180800,"cwd":"/project","turns":[]}}}}
 {"studio":{"id":4,"method":"mcpServerStatus/list","params":{"threadId":"thr_1","serverName":"open_motion_studio","detail":"toolsAndAuthOnly"}}}

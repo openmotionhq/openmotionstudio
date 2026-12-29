@@ -136,7 +136,7 @@ describe('a Codex session with the Studio’s tools', () => {
     expect(env.NO_PROXY).toBe('example.org');
   });
 
-  it.each([undefined, 'existing-thread'])('requires the Studio tools before using a new or resumed thread (%s)', async (thread) => {
+  it.each([undefined, 'existing-thread'])('requires the Studio tools before using a new or live thread (%s)', async (thread) => {
     const request = vi.fn(async (method: string) => {
       if (method === 'config/read') return { config: {} };
       if (method === 'mcpServerStatus/list') return { data: [{ name: STUDIO_SERVER, tools: Object.fromEntries(STUDIO_TOOLS.map((name) => [name, {}])) }] };
@@ -146,14 +146,14 @@ describe('a Codex session with the Studio’s tools', () => {
     expect(request).toHaveBeenLastCalledWith('mcpServerStatus/list', { threadId: thread ?? 'new-thread', serverName: STUDIO_SERVER, detail: 'toolsAndAuthOnly' });
   });
 
-  it('reports missing tools before a turn and keeps the resumed thread instead of silently starting another', async () => {
+  it('reports missing tools before a turn and keeps the live thread instead of silently starting another', async () => {
     const request = vi.fn(async (method: string) => {
       if (method === 'config/read') return { config: {} };
       if (method === 'mcpServerStatus/list') return { data: [{ name: STUDIO_SERVER, tools: {} }] };
       return { thread: { id: 'existing' } };
     });
     await expect(openThread({ request } as never, '/project', 'skill', 'http://127.0.0.1:5/mcp/x', 'existing')).rejects.toThrow('voice_lines');
-    expect(request.mock.calls.map(([method]) => method)).toEqual(['config/read', 'thread/resume', 'mcpServerStatus/list']);
+    expect(request.mock.calls.map(([method]) => method)).toEqual(['mcpServerStatus/list']);
   });
 
   it('switches off the person’s own servers and adds the Studio’s', () => {
@@ -563,11 +563,7 @@ describe('Codex turns replayed from recorded protocol lines', () => {
   });
 });
 
-/**
- * The project's thread lost (fixtures/codex-lost-thread.jsonl) or gone on with (codex-resumed-thread.jsonl), through
- * the adapter as workspace.ts opens it with the panel's earlier turns.
- */
-describe('Codex’s lost thread, replayed', () => {
+describe('Codex ephemeral thread continuity', () => {
   const HANDOFF = '<handoff>\nWhat the Studio keeps.\n</handoff>';
   async function turnOn(name: string) {
     const launch = { command: process.execPath, prefix: [join(__dirname, 'fixtures', 'fake-codex.mjs'), join(__dirname, 'fixtures', `codex-${name}.jsonl`)] };
@@ -577,6 +573,15 @@ describe('Codex’s lost thread, replayed', () => {
     const events: AgentEvent[] = [];
     const handoff = vi.fn(async () => HANDOFF);
     try {
+      if (name === 'resumed-thread') {
+        await adapter.open({
+          skill: async () => "The film's skill.",
+          studioUrl: 'http://127.0.0.1:5/mcp/x',
+          relayed: [],
+          settings: { model: '', effort: '' },
+          emit: vi.fn(),
+        });
+      }
       const thread = await adapter.open({
         thread: 'thr_old',
         skill: async () => "The film's skill.",
@@ -596,7 +601,7 @@ describe('Codex’s lost thread, replayed', () => {
     }
   }
 
-  it('starts a new thread when thread/resume fails, with the handoff before the message and a recovered marker', async () => {
+  it('ignores a saved id after reopening and starts an ephemeral thread, with the handoff before the message and a recovered marker', async () => {
     const { thread, outcome, events, handoff, left } = await turnOn('lost-thread');
     expect(thread).toBe('thr_2');
     expect(outcome).toMatchObject({ ok: true, notice: undefined });
@@ -609,7 +614,7 @@ describe('Codex’s lost thread, replayed', () => {
     expect(left).toBe(0);
   });
 
-  it('gives a resumed thread no handoff and no marker', async () => {
+  it('gives a live thread no handoff and no marker', async () => {
     const { thread, events, handoff, left } = await turnOn('resumed-thread');
     expect(thread).toBe('thr_old');
     expect(events).toEqual([{ type: 'text', text: 'Going on.' }]);

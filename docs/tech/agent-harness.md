@@ -164,13 +164,15 @@ pending by its id until answered, stopped or reset.
   creative turns. Each regular message includes the section within the first 3.5 KB as reference data, even on a resumed
   thread. With no brief beyond a title, the Studio can instead provide a bounded text excerpt of the latest generated
   design and following feedback since reset, not a decision or an image attachment. It does not rewrite old projects.
-- **The handoff** (`handoff()` in `film/film.ts`) is at most 8 KB (`HANDOFF_CHARS`): `film.md`'s first 3.5 KB (never
+- **The handoff** (`handoff()` in `film/film.ts`) reserves 8192 characters (`HANDOFF_CHARS`) for `film.md`'s first 3.5 KB (never
   through a symbolic link), the person's latest request, the last `plan`, the question this message answers
   (`openQuestion`), and the paths of the film, the latest MP4 exported while the project is open and the assets the
   film uses, each part with its own share. It goes tagged `<handoff>` before the person's words, to the agent only.
+  Codex has an extra 4096 characters for up to six recent user and assistant messages since the last switch or reset.
+  Each excerpt is capped at 600 characters. The latest request is referenced where it occurred to avoid repeating it.
 - **When it is given**: the workspace offers it whenever the panel's items hold a turn of the person's, and an adapter
   uses it only when it opens a new native session: Claude Code with a new session id or when `--resume` fails
-  (`CLAUDE_LOST`), Codex when `thread/resume` fails or there is no thread, an ACP agent when its session cannot be
+  (`CLAUDE_LOST`), Codex when it starts an ephemeral thread, an ACP agent when its session cannot be
   resumed or loaded, the built-in agent when `.oms/native-session.json` is empty. A lost session adds a `recovered`
   marker; after a switch the switch's marker stands alone.
 
