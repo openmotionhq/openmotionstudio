@@ -58,7 +58,7 @@
   visibility: hidden;
 }
 
-.wn-tab[data-compact] :is(span, small) { display: none; }
+.wn-tab[data-compact] .wn-label { display: none; }
 
 .workspace-nav .wn-open {
   height: 30px;
@@ -111,6 +111,14 @@
   font-weight: 400;
 }
 
+.wn-icon { position: relative; display: flex; }
+.wn-icon i {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  box-shadow: 0 0 0 1px var(--s2);
+}
+
 .workspace-nav i {
   width: 7px;
   height: 7px;
@@ -118,7 +126,7 @@
   background: var(--cobalt);
 }
 
-.workspace-nav [data-state=pending] i { background: var(--changed); }
+.workspace-nav [data-state=pending] i { background: color-mix(in srgb, var(--changed) 65%, var(--bad)); }
 .workspace-nav [data-state=idle] i { background: var(--muted); }
 .workspace-nav [data-state=done] i { background: var(--good); }
 .workspace-nav :is([data-state=recording], [data-state=failed]) i { background: var(--bad); }
@@ -132,19 +140,17 @@
 
 @container (max-width: 480px) {
   .workspace-nav .wn-open { padding-inline: 9px; }
-  .wn-open small { display: none; }
-  .wn-tab[data-workspace=edit]:not(:has([aria-current])) span { display: none; }
+  .wn-tab[data-workspace=edit]:not(:has([aria-current])) .wn-label { display: none; }
 }
 
 @container (max-width: 360px) {
-  .wn-tab[data-workspace=browser][data-state] span { display: none; }
+  .wn-tab[data-workspace=browser] .wn-label { display: none; }
 }
 
 @container (max-width: 280px) {
-  .wn-open span { display: none; }
+  .wn-open .wn-label { display: none; }
 }
 
 @container (max-width: 185px) {
   .workspace-nav .wn-open { padding-inline: 6px; }
-  .wn-open i { position: absolute; top: 2px; right: 1px; }
 }

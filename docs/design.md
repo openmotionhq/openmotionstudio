@@ -1,6 +1,6 @@
 # Design
 
-> **Status:** Current · **Updated:** 2026-12-28
+> **Status:** Current · **Updated:** 2026-12-29
 
 The Studio's visual system: its identity, colour, type, shape, icons, the workspace's layout, and the rules components follow.
 
@@ -131,8 +131,9 @@ A top bar over a grid of panels (`project-view.tsx`):
   the area beside the assistant. Tool headers start with the same name as the active tab. Use the Video editor tab or Esc to return. When space runs out, the current and pinned tabs take priority; Tools lists overflow first.
 - **Agent activity** can surface a temporary tab without selecting it: browsing or recording with elapsed time,
   searching for or adding a motion, or generating narration with line progress. Visiting a tab keeps it open.
-  Closing it hides that activity, not the job. Browser keeps a compact indicator while active, expands for approval,
-  and stays on the strip between calls in a turn. The label shows the operation; hover for the host, title and tab count.
+  Closing it hides that activity, not the job. Browser keeps a compact indicator while active, including during approval,
+  and stays on the strip between calls in a turn. Status dots overlay tab and Tools icons without resizing them.
+  Hover or use a screen reader for progress and, for Browser, the operation, host, title and tab count.
   Success clears after five seconds; failure stays until dismissed or retried. A request to participate is marked **Waiting for you**.
 - The preview follows the agent automatically without switching workspaces. Manual controls take priority.
   For example, when the agent inspects a still from the film, the player can

@@ -75,6 +75,7 @@ type Shown = { id: string; name: string; line: string; fit: string; tags: string
 type Confirm = { kind: 'apply' | 'remove'; id: string; name: string; held: boolean };
 
 export function MotionLibrary({
+  operation,
   focusTarget,
   disabled,
   revision,
@@ -84,6 +85,7 @@ export function MotionLibrary({
   onClose,
 }: {
   focusTarget?: { id: string };
+  operation?: string;
   disabled: boolean;
   /** The film's build, whose change may mean the film uses another motion. */
   revision: number;
@@ -250,7 +252,7 @@ export function MotionLibrary({
           />
         </label>
         <span className="spacer" />
-        <span className="note">{tr("A motion brings colours, type and animated parts from motionhub. Apply one and the assistant restyles the video with it.")}</span>
+        <span className="note">{operation ?? tr("A motion brings colours, type and animated parts from motionhub. Apply one and the assistant restyles the video with it.")}</span>
       </div>
       {tags.length > 0 && (
         <div className="library-tags" role="group" aria-label={tr("Tags")}>

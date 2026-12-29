@@ -1448,7 +1448,7 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
           {browsing && <BrowserView onClose={closeCentre} operation={spaces.activity.browser} />}
           {(library || spaces.pinned.includes('motions')) && (
             <Activity mode={library ? 'visible' : 'hidden'}>
-            <MotionLibrary focusTarget={motionTarget}
+            <MotionLibrary focusTarget={motionTarget} operation={spaces.activity.motions}
               disabled={busy || importing || progress !== null}
               revision={build?.version ?? 0}
               onBusy={setImporting}

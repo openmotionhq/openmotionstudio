@@ -35,18 +35,28 @@ it('keeps browser activity beside the current workspace when fixed tabs overflow
   expect(tab('voice').ariaHidden).toBe('true');
   expect(tab('browser').ariaHidden).toBeNull();
   expect(tab('assets').querySelector('[aria-current]')).not.toBeNull();
-  expect(tab('browser').querySelector('small')?.textContent).toBe('Reading');
+  expect(tab('browser').textContent).toBe('Browser');
+  expect(tab('browser').querySelector('.wn-icon i')).not.toBeNull();
   expect(tab('browser').querySelector('button')?.dataset.tip).toBe('Browser · Reading · example.org');
   expect(props.onOpen).not.toHaveBeenCalled();
 });
 
-it('keeps a compact browser clickable and expands it for approval', () => {
+it('keeps a compact browser clickable and marks approval without expanding', () => {
   act(() => root.render(<WorkspaceNav {...props} browserCompact browserStatus="idle" />));
   expect(tab('browser').dataset.compact).toBe('true');
   act(() => tab('browser').querySelector('button')!.click());
   expect(props.onOpen).toHaveBeenCalledWith('browser');
   act(() => root.render(<WorkspaceNav {...props} browserCompact browserStatus="approval" activity={{ browser: 'Confirm' }} />));
-  expect(tab('browser').dataset.compact).toBeUndefined();
+  expect(tab('browser').dataset.compact).toBe('true');
   expect(tab('browser').dataset.state).toBe('pending');
-  expect(tab('browser').querySelector('small')?.textContent).toBe('Confirm');
+  expect(tab('browser').querySelector('button')?.getAttribute('aria-description')).toBe('Confirm');
+});
+
+it('keeps progress out of tab labels and badges the overflow trigger', () => {
+  for (const voice of [undefined, 'Generating narration', 'Voicing 10 of 12 lines', undefined]) {
+    act(() => root.render(<WorkspaceNav {...props} activity={voice ? { voice } : {}} />));
+    expect(tab('voice').textContent).toBe('Voice');
+    expect(tab('voice').querySelector('button')?.dataset.tip).toBe(voice ? `Voice · ${voice}` : 'Voice');
+    expect(!!document.querySelector('.wn-tools .wn-icon i')).toBe(!!voice);
+  }
 });

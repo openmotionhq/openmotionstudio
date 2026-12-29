@@ -3,6 +3,14 @@
 Every key change to OpenMotionStudio, newest first, by date. What counts as key and the entry format are in
 `CLAUDE.md`, "The changelog".
 
+## 2026-12-29 — Keep workspace tabs steady during live updates
+
+- **What:** Workspace tabs and Tools show status dots over icons. Hover for details or read progress inside the workspace.
+- **Why:** Changing status text and indicators moved neighboring tabs.
+- **Breaking:** None
+- **Upgrade:** Nothing
+- **Refs:** `apps/desktop/src/renderer/src/workspace-nav.css`
+
 ## 2026-12-29 — Keep film edits available through Windows short paths
 
 - **What:** Delete, undo and redo work when the film's folder uses a Windows short name.

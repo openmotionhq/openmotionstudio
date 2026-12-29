@@ -46,7 +46,7 @@ export function WorkspaceNav({ active, fixed, playbook, tabs, available, activit
   const trigger = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState<'tools' | Workspace | null>(null);
   const open = menu !== null;
-  const compact = browserCompact && browserStatus !== 'approval' && pending !== 'browser';
+  const compact = browserCompact;
   const closable = tabs.filter(id => !fixed.includes(id) && !(id === 'browser' && compact));
   const context = menu && menu !== 'tools' ? menu : null;
   const others = closable.filter(id => id !== context);
@@ -54,7 +54,7 @@ export function WorkspaceNav({ active, fixed, playbook, tabs, available, activit
   const [overflow, setOverflow] = useState<Workspace[]>([]);
   const liveBrowser = !!activity.browser || recording || pending === 'browser';
   const priority = (id: Workspace) => id === active || id === 'edit' || (id === 'browser' && liveBrowser)
-    ? 0 : fixed.includes(id) ? 1 : id === pending ? 2 : activity[id] ? 3 : 4;
+    ? 0 : fixed.includes(id) ? 1 : 2;
   const order = [...tabs].sort((a, b) => priority(a) - priority(b)).join(' ');
   const keys = tabs.join(' ');
 
@@ -233,9 +233,8 @@ export function WorkspaceNav({ active, fixed, playbook, tabs, available, activit
                   if ((event.nativeEvent as PointerEvent).pointerType === 'touch') return;
                   if (closable.length) setMenu(id);
                 }}>
-                <Icon size={15} />{state(id) && <i />}
-                <span>{labels[id]}</span>
-                {id !== 'playbook' && status(id) && <small>{status(id)}</small>}
+                <span className="wn-icon"><Icon size={15} />{state(id) && <i />}</span>
+                <span className="wn-label">{labels[id]}</span>
               </button>
             </div>
           );
@@ -245,7 +244,7 @@ export function WorkspaceNav({ active, fixed, playbook, tabs, available, activit
         <button ref={trigger} type="button" className="wn-tools" aria-haspopup="menu" aria-expanded={menu === 'tools'}
           aria-label={t('Tools')} data-tip={alert ? `${labels[alert]} · ${description(alert) ?? ''}` : t('Tools')}
           data-state={alert && state(alert)} onClick={() => setMenu(menu === 'tools' ? null : 'tools')}>
-          <LayoutGrid size={15} />{alert && <i />}
+          <span className="wn-icon"><LayoutGrid size={15} />{alert && <i />}</span>
         </button>
         {menu === 'tools' && (
           <div className="wn-menu" role="menu" aria-label={t('Tools')}>
