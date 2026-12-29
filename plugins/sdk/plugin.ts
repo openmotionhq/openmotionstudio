@@ -4,12 +4,12 @@
 // page and the renderer, and depending on none of them.
 
 /**
- * A plugin's mark: an SVG in its folder, drawn white on `background` wherever the plugin is shown (Settings' lists, the
+ * A plugin's mark: an SVG or PNG in its folder, drawn on `background` wherever the plugin is shown (Settings' lists, the
  * model menu). An SVG with a script, an event handler, an outside link or an entity is refused (registry.ts).
  */
 export interface PluginIcon {
   file: string;
-  /** Its brand colour, as #RRGGBB. */
+  /** Its brand colour as #RRGGBB, or transparent. */
   background: string;
 }
 

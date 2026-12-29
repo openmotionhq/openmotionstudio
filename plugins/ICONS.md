@@ -1,9 +1,9 @@
 # Plugin icons
 
-Each plugin's `icon.svg`, and each maker's mark in the catalogue of model services
+Each plugin's SVG or PNG icon, and each maker's mark in the catalogue of model services
 (`apps/desktop/src/main/models/marks/`, ADR 0031), names the service it reaches and nothing more; the marks remain their
 owners' trademarks.
-They are drawn white on the colour in the plugin's `oms.json` (`icon.background`), through `<img>`, and a plugin's
+They are drawn on the background in the plugin's `oms.json` (`icon.background`), through `<img>`, and a plugin's
 icon is refused if it holds anything but a picture (`apps/desktop/src/main/plugins/registry.ts`).
 
 | Icon | Where | Source | Licence | Colour |
@@ -28,6 +28,7 @@ icon is refused if it holds anything but a picture (`apps/desktop/src/main/plugi
 | SiliconFlow | `marks/siliconflow.svg` | models.dev's logo (`models.dev/logos/siliconflow-cn.svg`) | MIT, as models.dev | `7C3AED` |
 | Antigravity | `agent/antigravity` | LobeHub Icons, `@lobehub/icons-static-svg` 1.107.0 | MIT | Google's blue, `3186FF` |
 | fal | `mcp/fal` | LobeHub Icons, `@lobehub/icons-static-svg` 1.107.0 | MIT | LobeHub's colour mark, `EC0648` |
+| Flova | `mcp/flova` | [Flova favicon](https://flova.tv/favicon-96x96.png), unmodified PNG | Brand mark, no licence stated in image | Transparent |
 | Exa | `mcp/exa` | LobeHub Icons, `@lobehub/icons-static-svg` 1.107.0 | MIT | LobeHub's colour mark, `1F40ED` |
 | Tavily | `mcp/tavily` | LobeHub Icons, `@lobehub/icons-static-svg` 1.107.0 | MIT | LobeHub's colour mark's red, `FE363B` |
 | Firecrawl | `mcp/firecrawl` | LobeHub Icons, `@lobehub/icons-static-svg` 1.107.0 | MIT | LobeHub's colour mark, `FF4D00` |

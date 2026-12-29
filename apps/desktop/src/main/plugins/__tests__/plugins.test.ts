@@ -47,6 +47,7 @@ describe('the manifests', () => {
       ['fal', 'https://mcp.fal.ai/mcp-relay', 'Authorization', 'Key'],
       ['replicate', 'https://mcp.replicate.com/mcp', undefined, undefined],
       ['runway', 'https://mcp.runwayml.com/mcp', undefined, undefined],
+      ['flova', 'https://service.flova.ai/api/mcp/', undefined, undefined],
       ['lottiefiles', 'https://mcp.lottiefiles.com/mcp', undefined, undefined],
       ['canva', 'https://mcp.canva.com/mcp', undefined, undefined],
       ['exa', 'https://mcp.exa.ai/mcp', 'x-api-key', undefined],
@@ -66,7 +67,10 @@ describe('the manifests', () => {
     // MiniMax's speech is the voice's: its server's speech tools are off unless the person turns them on.
     expect(mcpPlugins().find((p) => p.id === 'minimax')?.tools).toMatchObject({ text_to_audio: 'off', voice_clone: 'off', play_audio: 'off' });
     // Those with no key are signed in to in the browser (ADR 0034).
-    expect(mcpPlugins().filter((p) => p.oauth).map((p) => p.id)).toEqual(['replicate', 'runway', 'lottiefiles', 'canva', 'notion', 'meshy', 'tripo']);
+    expect(mcpPlugins().filter((p) => p.oauth).map((p) => p.id)).toEqual(['replicate', 'runway', 'flova', 'lottiefiles', 'canva', 'notion', 'meshy', 'tripo']);
+    expect(mcpPlugins().find((p) => p.id === 'flova')).toMatchObject({
+      category: 'media', costs: true, tools: { creation_quick_generate: 'ask', creation_run: 'ask', creation_export_video: 'ask' },
+    });
   });
 
   it('read a skill with its text, and refuse one whose text is not there or not Markdown', () => {
@@ -144,7 +148,7 @@ describe('the manifests', () => {
     ['a setting named as the key', { settings: { key: { label: 'Region', pattern: 'x' } } }, "is not a setting's name"],
     ['a choice whose key page is not https', { settings: { region: { label: 'Region', enum: [{ value: 'china', label: 'Mainland China', link: 'http://platform.minimax.cn/console/keys' }] } } }, 'enum[0].link must be an https address'],
     ['an icon outside its folder', { icon: { file: '../azure/icon.svg', background: '#000000' } }, 'icon.file must be'],
-    ['an icon that is not an SVG', { icon: { file: 'icon.png', background: '#000000' } }, 'icon.file must be'],
+    ['an unsupported icon format', { icon: { file: 'icon.html', background: '#000000' } }, 'icon.file must be'],
     ['an icon on no colour', { icon: { file: 'icon.svg', background: 'red' } }, 'icon.background must be'],
   ])('refuses %s', (_what, change, said) => {
     expect(() => readManifest({ ...minimaxJson(), ...change }, 'voice/minimax')).toThrow(said);
@@ -161,6 +165,14 @@ describe('the manifests', () => {
 });
 
 describe('a plugin’s icon', () => {
+  it('serves the original Flova favicon without a backdrop', () => {
+    const mark = pluginMark(mcpPlugins().find((p) => p.id === 'flova')!);
+    expect(mark).toEqual({
+      background: 'transparent',
+      url: 'data:image/png;base64,' + readFileSync(join(source, 'mcp/flova/icon.png')).toString('base64'),
+    });
+  });
+
   it('is read for every plugin that has one, as a data URL on its colour', () => {
     for (const plugin of [...voicePlugins(), ...agentPlugins()]) {
       expect(plugin.icon, `${plugin.kind}/${plugin.id} needs a catalogue icon`).toBeDefined();

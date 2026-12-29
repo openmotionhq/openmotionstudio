@@ -1,0 +1,40 @@
+{
+  "manifest": 0,
+  "kind": "mcp",
+  "id": "flova",
+  "version": "1.0.0",
+  "name": "Flova",
+  "icon": {
+    "file": "icon.png",
+    "background": "transparent"
+  },
+  "note": "Generate images and video clips, animate keyframes and export Flova projects",
+  "order": 15,
+  "category": "media",
+  "url": "https://service.flova.ai/api/mcp/",
+  "oauth": true,
+  "costs": true,
+  "tools": {
+    "creation_quick_generate": "ask",
+    "creation_run": "ask",
+    "creation_run_resume": "ask",
+    "creation_export_video": "ask",
+    "creation_upscale_media": "ask"
+  },
+  "guide": {
+    "steps": [
+      "Sign in to Flova in your browser and authorize OpenMotionStudio.",
+      "Generation uses Flova credits. Check your balance, model, duration and resolution before generating."
+    ],
+    "link": "https://flova.tv/",
+    "linkLabel": "Open Flova"
+  },
+  "translations": {
+    "zh": {
+      "Generate images and video clips, animate keyframes and export Flova projects": "生成图片和视频片段，将关键帧制作成动画，导出 Flova 工程",
+      "Sign in to Flova in your browser and authorize OpenMotionStudio.": "在浏览器中登录 Flova 并授权 OpenMotionStudio。",
+      "Generation uses Flova credits. Check your balance, model, duration and resolution before generating.": "生成会消耗 Flova 积分。请先核对余额、模型、时长和分辨率。",
+      "Open Flova": "打开 Flova"
+    }
+  }
+}

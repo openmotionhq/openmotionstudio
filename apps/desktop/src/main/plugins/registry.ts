@@ -50,21 +50,28 @@ export function readPluginFolder(dir: string, folder: string): Plugin {
 const MAX_ICON = 32 * 1024;
 
 /**
- * An icon is an SVG and nothing that acts: no script, foreign content, event handler, entity, or link outside itself.
+ * An SVG icon must contain nothing that acts: no script, foreign content, event handler, entity, or link outside itself.
  * It is only ever drawn through <img>, where none of these would run; a plugin offering them is refused all the same.
  */
 function checkIcon(bytes: Buffer | undefined, where: string): void {
   if (!bytes) throw new Error(`${where} is missing.`);
   if (bytes.length > MAX_ICON) throw new Error(`${where} is larger than ${MAX_ICON / 1024} KB.`);
+  if (where.endsWith('.png')) {
+    if (bytes.length < 33 || bytes.toString('hex', 0, 16) !== '89504e470d0a1a0a0000000d49484452') throw new Error(`${where} is not a PNG.`);
+    const width = bytes.readUInt32BE(16);
+    const height = bytes.readUInt32BE(20);
+    if (!width || !height || width > 1024 || height > 1024) throw new Error(`${where} has invalid icon dimensions.`);
+    return;
+  }
   const svg = bytes.toString('utf8').trim();
   if (!/^(<\?xml[^>]*>\s*)?<svg[\s>]/i.test(svg)) throw new Error(`${where} is not an SVG.`);
   if (/<script|<foreignObject|<!ENTITY|<!DOCTYPE|\son[a-z]+\s*=|(?:xlink:)?href\s*=\s*["'](?!#)/i.test(svg)) throw new Error(`${where} holds more than a picture.`);
 }
 
-/** A plugin's mark as the renderer draws it: its SVG as a data URL, on its background; null for one with none. */
+/** A plugin's mark as the renderer draws it: its image as a data URL, on its background; null for one with none. */
 export function markOf(manifest: AnyManifest, files: Map<string, Buffer> | undefined): PluginMark | null {
   const bytes = manifest.icon && files?.get(manifest.icon.file);
-  return manifest.icon && bytes ? { url: `data:image/svg+xml;base64,${bytes.toString('base64')}`, background: manifest.icon.background } : null;
+  return manifest.icon && bytes ? { url: `data:image/${manifest.icon.file.endsWith('.png') ? 'png' : 'svg+xml'};base64,${bytes.toString('base64')}`, background: manifest.icon.background } : null;
 }
 
 /** The mark of a plugin the Studio runs with. */

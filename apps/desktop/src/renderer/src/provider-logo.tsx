@@ -1,6 +1,4 @@
-// A plugin's mark, wherever a service is named: its icon white on its brand colour, as the main process sends it with
-// the plugin (a provider gets its preset's), or the name's initials where it has none. The icons are the plugins' own
-// (plugins/<kind>/<id>/icon.svg, plugins/ICONS.md); drawn through <img>, an SVG runs nothing.
+// Transparent marks retain their original colours. Solid brand tiles use a white silhouette.
 import { useState } from 'react';
 import type { PluginMark } from '../../shared/api';
 
@@ -39,7 +37,7 @@ export function ServiceMark({ mark, name, className = 'provider-logo', siteIcon 
     </span>
   );
   return mark && failed !== mark.url ? (
-    <span className={`${className} marked`} style={{ background: mark.background }} aria-hidden="true">
+    <span className={`${className} marked${mark.background === 'transparent' ? ' full-color' : ''}`} style={{ background: mark.background }} aria-hidden="true">
       <img src={mark.url} alt="" onError={() => setFailed(mark.url)} />
     </span>
   ) : (

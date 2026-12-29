@@ -1492,12 +1492,14 @@ input[type='radio'] {
   filter: brightness(0) invert(1);
 }
 
+.marked.full-color,
 .mcp-pane .custom-icon.marked {
   background: transparent;
   overflow: hidden;
   box-shadow: none;
 }
 
+.marked.full-color > img,
 .mcp-pane .custom-icon.marked > img {
   filter: none;
   object-fit: contain;

@@ -17,8 +17,8 @@ function icon(raw: unknown): PluginIcon | undefined {
   if (raw === undefined) return undefined;
   const given = raw as Record<string, unknown> | null;
   if (!given || typeof given !== 'object') throw new Refusal('icon must be an object');
-  if (typeof given.file !== 'string' || !/^[\w.-]+(\/[\w.-]+)*\.svg$/.test(given.file) || given.file.split('/').includes('..')) throw new Refusal('icon.file must be an .svg file inside the plugin');
-  if (typeof given.background !== 'string' || !/^#[0-9A-Fa-f]{6}$/.test(given.background)) throw new Refusal('icon.background must be a colour as #RRGGBB');
+  if (typeof given.file !== 'string' || !/^[\w.-]+(\/[\w.-]+)*\.(svg|png)$/.test(given.file) || given.file.split('/').includes('..')) throw new Refusal('icon.file must be an .svg or .png file inside the plugin');
+  if (typeof given.background !== 'string' || !/^(?:#[0-9A-Fa-f]{6}|transparent)$/.test(given.background)) throw new Refusal('icon.background must be a colour as #RRGGBB or transparent');
   return { file: given.file, background: given.background };
 }
 
