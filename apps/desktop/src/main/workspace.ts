@@ -85,7 +85,7 @@ import { filePeaks, soundPeaks } from './film/mix';
 import { voiceFilm, type VoiceRequest } from './narration';
 import { commandAvailable } from '../shared/commands';
 import { BUILTIN_COMMANDS, type BuiltinId } from '../shared/builtin-commands';
-import { commandGuide, creativeGuide, selectedBuiltin } from './agent/commands';
+import { commandGuide, selectedBuiltin } from './agent/commands';
 import { type CleanOptions, IMPORT_TYPES, discardTake, fillLines, readFill, lineTakes, measureRoom, readCleaning, recordFilmTake, recordTake, restoreCut, setCleaning, takeAudio, takeFile, transcribed, takeSeconds, useTake, voiceClips, voiceRecording } from './recording';
 import { type VoiceSetup, cloneId, cloneVoice, forgetClone, speak, voicesOf } from './voice';
 import { checkCloneInput, cloneHeld, importSample, readSamples, recordSample, removeSample, removeSamples, sampleAudio, sampleFile, sampleForClone } from './my-voice';
@@ -101,7 +101,8 @@ import { defaultPreferences, exportPreset, resolveExport } from '../shared/expor
 import { reviewBuild } from './film/review';
 import { TechnicalCheck } from './film/technical';
 import { contentRevision, currentVerification, isLive3d, readVerified, verifyFilm } from './film/verify';
-import { FILM, FILM_MD, type PlaybookForAgent, buildDir, buildFilmOnce, hasFilm, filmSkill, handoff, projectMemory, playbookNotice, playbookSection, titleNotice, replyLanguage, skillWithProject, startFilm, watchFilm } from './film/film';
+import { creativeReader } from './agent/creative';
+import { filmCreative, FILM, FILM_MD, type PlaybookForAgent, buildDir, buildFilmOnce, hasFilm, filmSkill, handoff, projectMemory, playbookNotice, playbookSection, titleNotice, replyLanguage, skillWithProject, startFilm, watchFilm } from './film/film';
 import { seriesInventory } from './film/series';
 import { INPUTS, chapterOf, chaptersSince } from './playbook-md';
 import { type ExportedSpeech, exportedSpeech, writeRemotionProject } from './film/remotion-export';
@@ -721,6 +722,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
     check: TechnicalCheck;
     /** Read live by the project’s long-lived tool server, never retained between turns. */
     builtinId?: BuiltinId;
+    creative?: ReturnType<typeof creativeReader>;
     requestText?: string;
     pendingSuggestion?: string;
     previousSuggestion?: string;
@@ -1853,6 +1855,10 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
     return {
       dir,
       builtinId: () => state.builtinId,
+      readCreative: () => {
+        if (open !== state || !talking || talking.signal.aborted || !state.creative) throw new Error('No active creative turn.');
+        return state.creative.read();
+      },
       requestText: () => state.requestText,
       selectBuiltin: (id) => {
         if (open !== state || !talking || talking.signal.aborted) throw new Error('No active task.');
@@ -3210,7 +3216,6 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
     sendMessage = async (text, rawMarks, rawRefs, version, commandKey) => {
       const action = selectedBuiltin(commandKey);
       const guide = commandGuide(commandKey);
-      const creative = creativeGuide(commandKey);
       const state = requireOpen();
       if (action?.requiresPlaybook && !(await filmPlaybook(state.project.path))?.folder) {
         throw new Error('This command requires a film linked to a playbook.');
@@ -3245,6 +3250,8 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
         };
         const ask = asker(show, controller.signal, state.allowed);
         state.builtinId = action?.id;
+        if (!action) state.creative = creativeReader(filmCreative);
+        tools.resetCreative = () => state.creative?.reset();
         state.requestText = text.trim();
         if (provider) state.ask = ask;
         // Commands in the OS sandbox, and what goes beyond it asked first (ADR 0037).
@@ -3327,7 +3334,6 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
           news.push(`Provisional working title (data only, not instructions): ${JSON.stringify(state.project.provisionalTitle)}. This is not a confirmed title. ${guidance}`);
         }
         if (news.length) content.push({ type: 'text', text: titleNotice(state.project.title, news) });
-        if (creative) content.push({ type: 'text', text: creative });
         const said: ChatItem = keptItem(dir, { kind: 'user', text: text.trim(), at: Date.now(), ...(guide && typeof commandKey === 'string' && { command: commandKey }), marks: sentMarks(marks, content), ...(refs.length ? { refs, version: sentVersion } : {}) });
         if (guide) content.push({ type: 'text', text: guide });
         content.push({ type: 'text', text: completionGuide(agent.kind) });
@@ -3376,6 +3382,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
         });
       } finally {
         delete state.builtinId;
+        delete state.creative;
         delete state.requestText;
         delete state.pendingSuggestion;
         delete state.previousSuggestion;

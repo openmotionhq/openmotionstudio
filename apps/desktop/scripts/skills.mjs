@@ -19,7 +19,7 @@ export async function writeStudioSkills(output) {
       throw new Error('Check skill name, manifest and catalogue for ' + folder.name);
     }
     // The three reference commands are statically imported by builtin-guides.ts.
-    // Story Shorts ships as a playbook. Only Film is a runtime plugin.
+    // Story Shorts is distributed through the web catalog. Only Film is a runtime plugin.
     if (!missing.delete('skill/' + manifest.id)) {
       if (manifest.activation !== 'command' || name === 'oms') throw new Error('Unexpected package ' + name);
       continue;
@@ -33,7 +33,8 @@ export async function writeStudioSkills(output) {
     if (name === 'oms') {
       await cp(join(root, name, 'blender'), join(dest, 'blender'), { recursive: true });
       const creative = await read('references/creative.md');
-      if (!creative.trim()) throw new Error('Missing Film Creative instructions');
+      if (!creative.startsWith('# Film Creative\n') || creative.includes('\uFFFD') || !creative.slice(16).trim())
+        throw new Error('Missing or invalid Film Creative instructions');
       await writeFile(join(dest, 'creative.md'), creative);
     }
     await writeFile(join(dest, 'oms.json'), await read('oms.json'));

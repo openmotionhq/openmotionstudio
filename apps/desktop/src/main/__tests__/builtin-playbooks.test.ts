@@ -29,9 +29,10 @@ async function filesOf(folder: string): Promise<string[]> {
 
 it('describes every built-in playbook in both languages, with its method', async () => {
   const playbooks = await builtinPlaybooks();
+  expect(BUILTIN_IDS).not.toContain('story-shorts');
   expect(playbooks.map((t) => t.id)).toEqual([...BUILTIN_IDS]);
   for (const playbook of playbooks) {
-    expect(playbook, playbook.id).toMatchObject({ place: 'builtin', folder: playbook.id, origin: { from: 'builtin', id: playbook.id, version: playbook.version } });
+    expect(playbook, playbook.id).toMatchObject({ place: 'builtin', slug: playbook.id, folder: playbook.id, origin: { from: 'builtin', id: playbook.id, version: playbook.version } });
     for (const field of ['name', 'name_zh', 'summary', 'summary_zh'] as const) expect(playbook[field], `${playbook.id} ${field}`).toBeTruthy();
     expect(playbook.seconds).toBeGreaterThan(0);
     const playbookMd = await readFile(join(builtinFolder(playbook.id), 'PLAYBOOK.md'), 'utf8');
@@ -54,7 +55,7 @@ it('builds every built-in playbook as a normal film, with the expected frame', a
       await context.dispose();
     }
     const source = await readFile(join(project.path, 'film.tsx'), 'utf8');
-    expect(source, id).toContain(id === 'story-shorts' ? 'width: 540, height: 960' : 'width: 1920, height: 1080');
+    expect(source, id).toContain('width: 1920, height: 1080');
   }
 });
 

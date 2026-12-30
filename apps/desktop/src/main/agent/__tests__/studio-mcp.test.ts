@@ -142,12 +142,16 @@ describe('the person’s MCP servers, relayed (ADR 0032)', () => {
     let active: ReturnType<NonNullable<ToolContext['builtinId']>>;
     const importGrokMedia = vi.fn();
     const checklist = vi.fn(async () => 'Recorded');
-    server = await startStudioMcp({ ...tools, builtinId: () => active, selectBuiltin: id => { active = id; }, importGrokMedia, checklist }, '1', relay);
+    server = await startStudioMcp({ ...tools, readCreative: () => 'Creative guidance', builtinId: () => active, selectBuiltin: id => { active = id; }, importGrokMedia, checklist }, '1', relay);
     const url = server.url;
     const call = async (name: string, args = {}, suffix = '') =>
       (await rpc(url + suffix, { id: 2, method: 'tools/call', params: { name, arguments: args } }, { accept: 'application/json' })).json();
     expect(await listed(url)).toContain('read_command');
+    expect(await listed(url)).toContain('read_guide');
+    expect(await call('read_guide', { id: 'creative' })).toMatchObject({ result: { isError: false, content: [{ type: 'text', text: 'Creative guidance' }] } });
+    expect(active).toBeUndefined();
     expect(await call('read_command', { id: 'motion-search' })).toMatchObject({ result: { isError: false } });
+    expect(await call('read_guide', { id: 'creative' })).toMatchObject({ result: { isError: true } });
     expect(await call('search_motions')).toMatchObject({ result: { isError: false } });
     expect(await call('voice_lines', { lines: 'all' })).toMatchObject({ result: { isError: true } });
     expect(await call('read_command', { id: 'export' })).toMatchObject({ result: { isError: true } });

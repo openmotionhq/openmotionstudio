@@ -2,7 +2,7 @@
 
 Home and the editor share one local registry. Type / to browse eight groups, filter by English or Chinese name, or enter a complete leading command. Pasted text requires an explicit choice. Select one task at a time. Removing it keeps the request. Home forwards the selection to the first editor turn. Playbook actions that need a link appear only in linked films.
 
-A task is stored separately from chat text. Clarifications can continue that task. An ordinary follow-up receives Film Creative again. Changing the linked playbook never installs a command.
+A task is stored separately from chat text. Clarifications can continue that task. On ordinary turns, read_guide with id creative loads Film Creative only for unresolved story, visual or scene planning. The linked playbook takes priority. A locked command cannot read it. Native replay replaces expired guidance with a marker. If compaction removes the current result, the agent can read it again. External agents manage their own context. Changing the linked playbook never installs a command.
 
 ## Built-in actions
 
@@ -34,4 +34,4 @@ A task is stored separately from chat text. Clarifications can continue that tas
 
 ## Reference video workflows
 
-The three reference tasks use study-only imports. They cannot promote a reference to a film asset. Built-in guides use the Studio adapter and the Workflow section of each source package, bundled with the application. For animated shorts, open Story Shorts in Playbooks.
+The three reference tasks use study-only imports. They cannot promote a reference to a film asset. Built-in guides use the Studio adapter and the Workflow section of each source package, bundled with the application. For animated shorts, get Story Shorts from Discover in Playbooks.

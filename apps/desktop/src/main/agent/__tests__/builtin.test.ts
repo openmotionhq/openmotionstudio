@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AgentEvent } from '../../../shared/api';
+import { creativeReader } from '../creative';
 import { BuiltInAdapter, type BuiltInOpening } from '../builtin';
 import type { Message, MessageParam } from '@openmotionhq/harness';
 import type { ToolContext } from '../tools';
@@ -97,7 +98,7 @@ describe('the built-in agent’s steer', () => {
 describe('the built-in agent’s compaction', () => {
   const summary = reply([say('Earlier: a film was made.')]);
   /** An adapter on a conversation of one finished turn, its model's window 1,000 tokens, answering `replies` in order. */
-  function compacting(replies: Message[], window: number | null = 1000) {
+  function compacting(replies: Message[], window: number | null = 1000, extra: Partial<ToolContext> = {}) {
     const messages: MessageParam[] = [
       { role: 'user', content: words('Make a film') },
       { role: 'assistant', content: [say('Made.')] },
@@ -112,7 +113,7 @@ describe('the built-in agent’s compaction', () => {
     });
     const adapter = new BuiltInAdapter();
     const save = vi.fn(async (m: MessageParam[]) => void saved.push(structuredClone(m)));
-    adapter.open({ messages, call, tools: { dir: '/nowhere' } as unknown as ToolContext, save, model: 'm', failure: (e) => `Failed: ${String(e)}`, window: window ?? undefined });
+    adapter.open({ messages, call, tools: { dir: '/nowhere', ...extra } as unknown as ToolContext, save, model: 'm', failure: (e) => `Failed: ${String(e)}`, window: window ?? undefined });
     const turn = async (text: string) => {
       const events: AgentEvent[] = [];
       const outcome = await adapter.turn(words(text), (e) => events.push(e), new AbortController().signal);
@@ -213,6 +214,21 @@ describe('the built-in agent’s compaction', () => {
     expect(messages.map((m) => m.role)).toEqual(['user', 'user', 'assistant', 'user', 'assistant', 'user', 'assistant']);
     // The last call read the compacted conversation.
     expect(sent.at(-1)).toHaveLength(6);
+  });
+
+  it('can read Creative again if in-turn compaction removed its result', async () => {
+    const load = vi.fn(() => '# Film Creative\nNew look');
+    const reader = creativeReader(load);
+    const guide = (id: string) => reply([use(id, 'read_guide', { id: 'creative' })], 'tool_use');
+    const steps = Array.from({ length: 7 }, (_, i) => ({
+      ...reply([use('p' + i, 'update_plan', { steps: [{ text: 'Draw', status: 'active' }] })], 'tool_use'),
+      usage: { input_tokens: i === 6 ? 800 : 100 },
+    }) as unknown as Message);
+    const { turn, sent } = compacting([guide('a'), ...steps, summary, guide('b'), reading(200)], 1000,
+      { readCreative: reader.read, resetCreative: reader.reset });
+    expect((await turn('Reimagine this film')).outcome.ok).toBe(true);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(sent.at(-1)).match(/New look/g)).toHaveLength(1);
   });
 
   it('compacts on request between turns, keeping the latest turn, and counts the call', async () => {

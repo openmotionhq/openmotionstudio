@@ -12,6 +12,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { type Cut, type MessageParam, NO_TOKENS, type Tokens, addTokens, isFull, joinSteered, stepCut, turnCut } from '@openmotionhq/harness';
 import type { AgentEvent, Notice } from '../../shared/api';
 import { type AgentCaps, type AgentSession, type TurnOutcome, COMPACTED } from './external';
+import { containsCreative, withoutPastCreative } from './creative';
 import { type Turn, compact, pruneStills, runTurn } from './loop';
 
 /**
@@ -51,7 +52,7 @@ export class BuiltInAdapter implements AgentSession {
 
   /** Gives the next turn its conversation, model and tools. */
   open(opening: BuiltInOpening): void {
-    this.opening = opening;
+    this.opening = { ...opening, call: withoutPastCreative(opening.messages, opening.call) };
   }
 
   /** Its cards are put by the Studio's tools themselves (`ToolContext`), not through `ask`. */
@@ -135,6 +136,7 @@ export class BuiltInAdapter implements AgentSession {
       into.failed = `The compacted conversation could not be kept: ${error instanceof Error ? error.message : String(error)} It goes on as it was.`;
       return 'failed';
     }
+    if (containsCreative(messages) && !containsCreative(next)) this.opening!.tools.resetCreative?.();
     messages.splice(0, messages.length, ...next);
     // What the model read is no longer what the conversation holds; the next call says how full it is.
     this.used = undefined;

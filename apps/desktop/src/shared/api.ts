@@ -1114,6 +1114,8 @@ export interface ProjectOrigin extends PlaybookOrigin {
 export interface Playbook {
   /** Where it is: shipped with the Studio (read-only), or in My playbooks. */
   place: 'builtin' | 'mine';
+  /** Stable human-readable key. Local slugs may include non-Latin letters. */
+  slug: string;
   /** Its folder's name: a built-in id, or a folder in My playbooks. */
   folder: string;
   id: string;

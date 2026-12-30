@@ -1,5 +1,6 @@
 {
   "id": "music",
+  "slug": "music",
   "name": "Cut to the beat",
   "name_zh": "踩点剪辑",
   "summary": "Shapes and words that move on every beat of the track.",

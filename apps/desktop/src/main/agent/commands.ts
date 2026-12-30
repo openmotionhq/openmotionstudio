@@ -1,4 +1,3 @@
-import { filmCreative } from '../film/film';
 import { BUILTIN_COMMANDS } from '../../shared/builtin-commands';
 import { builtinGuide } from './builtin-guides';
 
@@ -8,11 +7,6 @@ export function selectedBuiltin(selection: unknown) {
   const action = BUILTIN_COMMANDS.find(c => 'builtin:' + c.id === selection);
   if (!action) throw new Error('Unknown Studio command.');
   return action;
-}
-
-export function creativeGuide(id: unknown): string {
-  if (selectedBuiltin(id)) return '';
-  return '<film-creative>\nFor this turn only. Follow the linked playbook where it specifies a method.\n' + filmCreative() + '\n</film-creative>';
 }
 
 /** Only explicit composer metadata can activate a command. Never parse references or model output. */

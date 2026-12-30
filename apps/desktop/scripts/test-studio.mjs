@@ -90,7 +90,10 @@ function pass(label) { console.log('PASS '+label); }
 const decisions = [], requests = [];
 async function modelResponse(body, signal) {
   requests.push(JSON.parse(body));
-  const step = await decisions.shift();
+  const last = requests.at(-1).messages.at(-1);
+  // A slow export reports progress. Keep the same task alive until it returns its output path.
+  const waiting = last?.role === 'tool' && String(last.content).startsWith('Exporting:') && decisions[0] === 'Complete.';
+  const step = waiting ? { name: 'export_film' } : await decisions.shift();
   assert(step, 'unexpected model call');
   if (step.waitForStop) {
     signal.throwIfAborted();
@@ -611,10 +614,14 @@ require(${JSON.stringify(join(desktop, 'out/main/index.js'))});
   const textOfTools = () => JSON.stringify(requests.at(-1)?.messages.at(-1)).slice(0,400);
   for (const id of ['video-recreate', 'video-breakdown', 'motion-extract']) {
     const allowed = await runCommand('/' + id, 'builtin:' + id);
-    assert(allowed.includes('study_reference') && !allowed.includes('use_reference') && !allowed.includes('export_film'), id);
+    assert(!allowed.includes('read_guide') && allowed.includes('study_reference') && !allowed.includes('use_reference') && !allowed.includes('export_film'), id);
     assert(JSON.stringify(requests[0].messages).includes('Evidence before selection'), 'Missing bundled workflow for ' + id);
   }
   pass('all three built-in reference commands load their guides over IPC with study-only media');
+  const creativeTools = await runCommand('Reimagine the story', undefined, { name: 'read_guide', args: { id: 'creative' } });
+  assert(creativeTools.includes('read_guide') && !JSON.stringify(requests[0].messages).includes('# Film Creative'), 'no automatic Creative');
+  assert(textOfTools().includes('# Film Creative'), 'creative guide missing');
+  pass('creative guidance loads only on demand through IPC');
   await runCommand('Show the file', undefined, { name: 'show_workspace', args: { workspace: 'code', target: 'film.tsx', participation: true, message: 'Check the source.' } });
   await until(()=>has(editor,'[data-workspace=code][data-state=pending]'),'agent request on the code tab');
   await workspace('edit');

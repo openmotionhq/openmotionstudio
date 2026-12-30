@@ -1,5 +1,6 @@
 {
   "id": "ranking",
+  "slug": "ranking",
   "name": "A top five",
   "name_zh": "前五排行榜",
   "summary": "A countdown from a table: change the items, and the bars follow.",

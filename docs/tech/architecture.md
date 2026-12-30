@@ -44,7 +44,8 @@ apps/desktop/
                        lessons back, and a .omp packed and installed
     playbook-md.ts     a playbook's PLAYBOOK.md (ADR 0050, 0053): its chapters and lessons read, merged, packed and shared
     playbook-catalog.ts openmotion.studio's playbook catalog: read, cached, and a playbook downloaded and checked
-    agent/commands.ts  local task selection and per-turn creative guidance
+    agent/commands.ts  local task selection
+    agent/creative.ts  on-demand Film Creative and native replay filtering
     agent/builtin-guides.ts  action guides, including the three bundled reference workflows
     browser.ts         the built-in browser (ADR 0051): a project's view in persist:oms-browser, driven over its debugger,
                        its site and click cards, the snapshot, input, shots and takes

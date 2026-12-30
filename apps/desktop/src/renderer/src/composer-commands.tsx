@@ -39,7 +39,7 @@ export function useComposerCommands(composer: RefObject<HTMLTextAreaElement | nu
   const needsPlaybook = (id: string) => !linkedPlaybook && BUILTIN_COMMANDS.some(c => c.id === id && c.requiresPlaybook);
   const changed = tr('This command changed or is unavailable. Select a command again.');
   const noPlaybook = tr('This command needs a project made from a playbook.');
-  const problem = (taskId ?? typed?.id) === 'story-shorts' ? tr('Story Shorts is now available in Playbooks.')
+  const problem = (taskId ?? typed?.id) === 'story-shorts' ? tr('Find Story Shorts in Playbooks under Discover.')
     : entry.task && !commandAvailable(entry.task, builtins)
     ? taskId && needsPlaybook(taskId) ? noPlaybook : changed
     : typed && needsPlaybook(typed.id) ? noPlaybook : null;

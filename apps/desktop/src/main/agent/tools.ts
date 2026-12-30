@@ -44,6 +44,8 @@ export function studyOnlyCommand(id?: string): boolean {
 
 export interface ToolContext {
   /** Read per call: an outside agent's Studio server can outlive a task. */
+  readCreative?(): string;
+  resetCreative?(): void;
   builtinId?(): BuiltinId | undefined;
   requestText?(): string | undefined;
   selectBuiltin?(id: BuiltinId): void;
@@ -191,6 +193,11 @@ export function allowsBuiltinTool(id: BuiltinId | undefined, name: string): bool
 }
 
 export const TOOLS: Tool[] = [
+  {
+    name: 'read_guide',
+    description: 'Read Film Creative before original story, visual direction or scene planning. Skip for commands, routine edits and settled plans.',
+    input_schema: { type: 'object', properties: { id: { type: 'string', enum: ['creative'] } }, required: ['id'], additionalProperties: false },
+  },
   {
     name: 'read_command',
     description: 'Start the single built-in task the person clearly requested, loading its instructions and limiting tools to that task. Never switch tasks with this tool.',
@@ -954,6 +961,13 @@ export async function runTool(name: string, raw: unknown, ctx: ToolContext): Pro
   if (!allowsBuiltinTool(command, name)) return text(`${name} is not available during /${command}. Stay within the selected task.`, false);
   try {
     switch (name) {
+      case 'read_guide': {
+        if (Array.isArray(raw) || input.id !== 'creative' || Object.keys(input).length !== 1 || !Object.hasOwn(input, 'id'))
+          return text('Expected only {"id":"creative"}.', false);
+        if (!ctx.readCreative) return text('No active creative turn.', false);
+        const content = ctx.readCreative();
+        return { ok: true, content, text: 'Film Creative' };
+      }
       case 'read_command': {
         const id = input.id;
         if (!isBuiltinId(id)) return text('Choose a built-in command ID without the leading slash.', false);

@@ -876,7 +876,7 @@ it('lets Blender go when the project holding it closes, and not when another one
 
 const texts = (content: { type: string; text?: string }[]) => {
   expect(content.at(-1)?.text).toContain('call suggest_next exactly once');
-  return content.slice(0, -1).filter(c => c.type === 'text' && !c.text?.startsWith('<film-creative>')).map(c => c.text!);
+  return content.slice(0, -1).filter(c => c.type === 'text').map(c => c.text!);
 };
 
 it('loads one built-in guide explicitly or on demand, enforcing the same limits until the turn ends', async () => {

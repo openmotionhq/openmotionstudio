@@ -1,5 +1,10 @@
 # Playbooks: the technical plan
 
+## Slugs
+
+Every Playbook carries a slug. Published and built-in entries use the public id (lower-case ASCII words or digits joined with hyphens). Personal entries keep their own UUID and a readable slug, including Unicode letters and numbers. A local copy uses its allocated folder slug, so keeping both copies can produce weekly-2. Edits and updates keep that slug. Older entries derive it on read from the folder and store it on save or export. Old catalog records use their id. Film links continue to resolve by origin and id.
+
+
 > **Status:** Plan · **Updated:** 2026-12-25
 
 How the [playbooks plan](../prd/playbooks.md) is built on today's playbook files ([playbook files](playbook-files.md), slice 1's rename of templates): what changes on

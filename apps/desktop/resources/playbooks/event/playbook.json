@@ -1,5 +1,6 @@
 {
   "id": "event",
+  "slug": "event",
   "name": "An event announcement",
   "name_zh": "活动预告",
   "summary": "Date, place, speakers and how to come, from one block of details.",
