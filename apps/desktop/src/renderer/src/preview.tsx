@@ -1110,7 +1110,7 @@ export function Stage({
         )}
         {(working || preview) && (
           <span className="stage-working" role="status">
-            {preview ? <ScanEye size={13} /> : <Loader size={13} className="spin" />}
+            {preview ? <ScanEye size={13} /> : <AgentActivity />}
             <span>{preview ? preview.label || (preview.to === undefined
               ? tr("Viewing frame · {0}", { 0: timecode(preview.time) })
               : tr("Replaying · {0}–{1}", { 0: timecode(preview.time), 1: timecode(preview.to) }))
@@ -1153,6 +1153,18 @@ export function Stage({
  * The stage's foot: play and step on the left; the tools that point at the picture, the film's size and full screen
  * on the right.
  */
+function AgentActivity() {
+  return (
+    <svg className="agent-activity" width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"
+      stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round">
+      <path className="agent-shell" fill="currentColor" fillOpacity=".14"
+        d="M10 1.5 L17.5 6 L17.5 14 L10 18.5 L2.5 14 L2.5 6 Z" />
+      <path className="agent-edges" fill="none" d="M2.5 6 L10 10.5 L17.5 6 M10 10.5 V18.5" />
+      <circle className="agent-focus" cx="10" cy="10" r="2.6" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
+
 function Controls({
   player,
   tool,

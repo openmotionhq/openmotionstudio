@@ -5965,6 +5965,60 @@ kbd {
   font-size: 11px;
 }
 
+.agent-activity {
+  flex: none;
+}
+
+.agent-focus {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .agent-activity > * {
+    transform-origin: center;
+    animation: agent-unfold 3.6s cubic-bezier(.45, 0, .2, 1) infinite;
+  }
+  .agent-edges { animation-name: agent-depth; }
+  .agent-focus { animation-name: agent-pulse; }
+}
+
+/* Keep six vertices throughout so the outline interpolates into the cube. */
+@keyframes agent-unfold {
+  94% {
+    d: path("M10 1.5 L17.5 6 L17.5 14 L10 18.5 L2.5 14 L2.5 6 Z");
+    transform: scale(0);
+    opacity: 0;
+  }
+  0%, 8%, 100% {
+    d: path("M10 2 L14 9 L18 16 L10 16 L2 16 L6 9 Z");
+    transform: scale(0);
+    opacity: 0;
+  }
+  23%, 32% {
+    d: path("M10 2 L14 9 L18 16 L10 16 L2 16 L6 9 Z");
+    transform: scale(1);
+    opacity: 1;
+  }
+  45%, 54% {
+    d: path("M10 3 L17 3 L17 17 L10 17 L3 17 L3 3 Z");
+  }
+  69%, 80% {
+    d: path("M10 1.5 L17.5 6 L17.5 14 L10 18.5 L2.5 14 L2.5 6 Z");
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes agent-depth {
+  0%, 54%, 94%, 100% { transform: scale(0); opacity: 0; }
+  69%, 80% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes agent-pulse {
+  0%, 8%, 94%, 100% { transform: scale(1); opacity: 1; }
+  20%, 82% { transform: scale(0); opacity: 0; }
+}
+
 .stage-working span {
   overflow: hidden;
   white-space: nowrap;
