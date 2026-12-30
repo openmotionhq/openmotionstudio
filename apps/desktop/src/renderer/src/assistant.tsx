@@ -20,6 +20,7 @@ import { FilmPen, OmsMotion, OmsPlaybook, OmsPlaybookPlus } from './oms-icons';
 import {
   ofPicture,
   type AgentEvent,
+  type Asset,
   type WorkspaceRequest,
   type ApprovalAnswer,
   type AgentKind,
@@ -1133,7 +1134,7 @@ export function Assistant({
   useEffect(() => void refreshUsage(), []);
   const composer = useRef<HTMLTextAreaElement>(null);
   const { entry, setEntry, body, prefix, builtins, changed, noPlaybook,
-    mention, setMention, setPickAt, files, typed, blocked, selection: selectedDraft, picker, change, handleKey }
+    mention, setMention, setPickAt, typed, blocked, selection: selectedDraft, picker, change, handleKey }
     = useComposerCommands(composer, kept, linkedPlaybook, film, onReference);
   const [activeTask, setActiveTask] = useState<TaskCommand>();
   const [conversationLoaded, setConversationLoaded] = useState(false);
@@ -1167,6 +1168,19 @@ export function Assistant({
   }
   const [following, setFollowing] = useState(true);
   const [working, setWorking] = useState(false);
+  // Replies can arrive before the @ picker has ever opened. Refresh once a link
+  // arrives and after generation finishes, without scanning on every token.
+  const [replyAssets, setReplyAssets] = useState<Asset[]>([]);
+  const mediaReply = items.findLastIndex(row => row.kind === 'assistant' && /\]\((?:\.\/)?media\/[^)\n]+\)/.test(row.text));
+  useEffect(() => {
+    if (mediaReply < 0) return;
+    let live = true;
+    window.studio.projectAssets().then(
+      assets => { if (live) setReplyAssets(assets); },
+      () => { if (live) setReplyAssets([]); },
+    );
+    return () => { live = false; };
+  }, [mediaReply, working]);
   /** The running turn is the person's Compress, with no message of theirs. */
   const [compressing, setCompressing] = useState(false);
   /** How full the model's context window is, as the conversation's latest turn last reported it. */
@@ -1330,7 +1344,7 @@ export function Assistant({
 
   useEffect(() => {
     if (following) log.current?.scrollTo({ top: log.current.scrollHeight });
-  }, [items, following]);
+  }, [items, following, replyAssets]);
 
   // What the last turn changed: the film when its message went against the film the preview has now.
   const lastTurn = [...items].reverse().find((item) => item.kind === 'turn');
@@ -1864,7 +1878,7 @@ export function Assistant({
           if (item.kind === 'assistant')
             return (
               <div key={i} className="message assistant">
-                <Markdown source={item.text} assets={files.assets} />
+                <Markdown source={item.text} assets={replyAssets} />
               </div>
             );
           if (item.kind === 'workspace-request') {

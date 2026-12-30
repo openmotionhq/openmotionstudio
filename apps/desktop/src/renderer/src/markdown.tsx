@@ -12,8 +12,10 @@ function MediaCard({ asset, label }: { asset: Media[number]; label: string }) {
   const [failed, setFailed] = useState(false);
   const Player = asset.kind === 'clip' ? 'video' : 'audio';
   return <span className="reply-media">
-    {label}
-    {failed ? <code>{asset.path}</code> : <Player controls playsInline preload="none" aria-label={label}
+    <span className="reply-media-title">{label}</span>
+    {failed ? <code>{asset.path}</code> : asset.kind === 'image'
+      ? <img loading="lazy" src={assetSource(asset)} alt={label} onError={() => setFailed(true)} />
+      : <Player controls playsInline preload="metadata" aria-label={label}
       src={assetSource(asset)} onError={() => setFailed(true)} />}
   </span>;
 }
@@ -21,7 +23,7 @@ function MediaCard({ asset, label }: { asset: Media[number]; label: string }) {
 /** Inline spans: `code`, **bold**, *italic* or _italic_, and [text](https://…). */
 function inline(text: string, assets?: Media): ReactNode[] {
   const out: ReactNode[] = [];
-  const pattern = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*|_[^_\s][^_]*_)|(\[[^\]]+\]\((https?:\/\/[^)\s]+|media\/[^)\n]+)\))/g;
+  const pattern = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*|_[^_\s][^_]*_)|(!?\[[^\]]*\]\((https?:\/\/[^)\s]+|(?:\.\/)?media\/[^)\n]+)\))/g;
   let last = 0;
   for (const match of text.matchAll(pattern)) {
     const at = match.index ?? 0;
@@ -31,10 +33,13 @@ function inline(text: string, assets?: Media): ReactNode[] {
     if (code) out.push(<code key={key}>{code.slice(1, -1)}</code>);
     else if (bold) out.push(<strong key={key}>{inline(bold.slice(2, -2), assets)}</strong>);
     else if (italic) out.push(<em key={key}>{inline(italic.slice(1, -1), assets)}</em>);
-    else if (href?.startsWith('media/')) {
-      const asset = assets?.find(a => a.path === href && (a.kind === 'clip' || a.kind === 'audio'));
-      out.push(asset ? <MediaCard key={`${key}:${href}`} asset={asset} label={whole.slice(1, whole.indexOf(']('))} /> : whole);
-    } else if (link && href)
+    else if (href && !href.startsWith('http')) {
+      const path = href.replace(/^\.\//, '');
+      const asset = assets?.find(a => a.path === path && a.kind !== 'font');
+      const label = whole.slice(whole.indexOf('[') + 1, whole.indexOf('](')) || path.split('/').pop()!;
+      out.push(asset ? <MediaCard key={`${key}:${href}`} asset={asset} label={label} /> : whole);
+    } else if (link?.startsWith('!')) out.push(whole);
+    else if (link && href)
       out.push(
         <a key={key} href={href} target="_blank" rel="noreferrer">
           {whole.slice(1, whole.indexOf(']('))}

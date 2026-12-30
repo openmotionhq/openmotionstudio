@@ -4,6 +4,22 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { blocks, Markdown } from '../markdown';
 
 describe('the Markdown an agent writes', () => {
+  it('renders the Skydive audition and image when the project index arrives', () => {
+    const source = '**[▶ 试听完整新版旁白（4 分 09 秒）](media/audio/skydive-audition.mp3)**\n\n![封面](./media/cover.png)';
+    const render = (assets: Parameters<typeof Markdown>[0]['assets']) =>
+      renderToStaticMarkup(createElement(Markdown, { source, assets }));
+    expect(render([])).toContain('](media/audio/skydive-audition.mp3)');
+    const html = render([
+      { path: 'media/audio/skydive-audition.mp3', kind: 'audio' },
+      { path: 'media/cover.png', kind: 'image' },
+    ]);
+    expect(html.match(/class="reply-media"/g)).toHaveLength(2);
+    expect(html).toContain('<audio controls');
+    expect(html).toContain('oms-preview://film/project/media/audio/skydive-audition.mp3');
+    expect(html).toContain('alt="封面"');
+    expect(html).not.toContain('](');
+  });
+
   it('plays only indexed media links in replies, including bold links and list items', () => {
     const source = '**[播放片头预览 MP4](media/tiger-v7-A-preview.mp4)**\n\n- [Listen](media/A B.wav)\n- [Missing](media/no.mp4)\n- [Outside](media/../private.mp4)\n- `[Code](media/A B.wav)`';
     const html = renderToStaticMarkup(createElement(Markdown, { source, assets: [

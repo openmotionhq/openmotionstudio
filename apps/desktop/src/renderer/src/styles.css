@@ -3284,13 +3284,20 @@ input[type='radio'] {
 
 .reply-media {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border: 1px solid var(--line);
   gap: 6px;
   margin-block: 6px;
   padding: 8px;
   border-radius: 8px;
   background: var(--s2);
 }
-.reply-media :is(video, audio) {
+.reply-media-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.reply-media :is(video, audio, img) {
+  object-fit: contain;
   width: 100%;
   min-width: 0;
   max-height: 320px;
