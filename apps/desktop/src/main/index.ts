@@ -30,6 +30,7 @@ import { addCheckedReferences, addReferences, checkReferenceFiles, findReference
 import { respondMediaImport, withMediaChoices } from './media-import';
 import { usageFile } from './usage';
 import { WebContentsView } from 'electron';
+import { installWindowSwitcher } from './window-switcher';
 import { log, logFailure } from './log';
 import { ElectronPluginHost } from './plugins/host';
 import { PluginInstalls, useInstalls } from './plugins/installs';
@@ -199,6 +200,7 @@ function silence(host: BaseWindow): void {
  * Studio's stops what it shows (closing an editor's window detaches its view, which says the same).
  */
 function quietWhenLeft(host: BaseWindow): void {
+  trackWindow?.(host);
   host.on('hide', () => silence(host));
   host.on('minimize', () => silence(host));
   host.on('focus', () => {
@@ -576,7 +578,14 @@ async function openFilmFile(file: string): Promise<void> {
 }
 const filmFiles = filmFileQueue(openFilmFile, (error) => logFailure('film-file.open', error));
 
+let trackWindow: ReturnType<typeof installWindowSwitcher>;
 async function createMain(): Promise<void> {
+  trackWindow = installWindowSwitcher(host => {
+    if (host === mainWindow) return { title: mainWindow.getTitle(), contents: mainWindow.webContents, activate: showHome };
+    const entry = [...editors.values()].find(editor => editor.host === host);
+    if (!entry || entry.closing) return null;
+    return { title: projectTitle(shown(entry)), contents: entry.view.webContents, activate: () => openEditor(entry) };
+  });
   const partition = `oms-home-${randomUUID()}`;
   mainWindow = new BrowserWindow({
     width: 1440, height: 900, minWidth: 960, minHeight: 600, show: false,
