@@ -3669,11 +3669,13 @@ kbd {
 .tooltip {
   position: fixed;
   z-index: 50;
-  transform: translateX(-50%);
+  width: max-content;
   display: flex;
   align-items: center;
   gap: 8px;
-  max-width: 280px;
+  max-width: min(280px, calc(100vw - 16px));
+  line-height: 1.45;
+  overflow-wrap: anywhere;
   padding: 5px 8px;
   border-radius: var(--r-control);
   background: var(--text);
@@ -3683,11 +3685,9 @@ kbd {
   box-shadow: var(--float-shadow);
 }
 
-.tooltip.above {
-  transform: translate(-50%, -100%);
-}
-
 .tooltip kbd {
+  flex: none;
+  white-space: nowrap;
   background: transparent;
   border-color: color-mix(in srgb, var(--sheet) 35%, transparent);
   color: var(--sheet);
