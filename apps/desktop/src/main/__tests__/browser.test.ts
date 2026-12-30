@@ -13,6 +13,50 @@ import type { BrowserState } from '../../shared/api';
 
 vi.mock('electron', () => ({}));
 
+it('only lets the displayed tab play audio in a focused editor', () => {
+  const window = Object.assign(new EventEmitter(), {
+    focused: true, minimized: false,
+    isFocused() { return this.focused; }, isMinimized() { return this.minimized; },
+    isVisible: () => true, isDestroyed: () => false,
+    contentView: { children: [], addChildView() {}, removeChildView() {} },
+  });
+  let host: BaseWindow | null = window as unknown as BaseWindow;
+  const browser = new Browser({ window: () => host, changed() {}, frame() {}, ffmpeg: () => '' });
+  const tabs = [0, 1].map(() => ({
+    contents: { audioMuted: false, isDestroyed: () => false },
+    view: { getBounds: () => ({ width: 800 }), setBounds() {} },
+  }));
+  Object.assign(browser, { tabs, tab: tabs[0] });
+  const muted = () => tabs.map(tab => tab.contents.audioMuted);
+  browser.moved();
+  expect(muted()).toEqual([true, true]);
+  const rect = { x: 0, y: 0, width: 800, height: 600 };
+  browser.show(rect);
+  expect(muted()).toEqual([false, true]);
+  window.focused = false;
+  window.emit('blur');
+  expect(muted()).toEqual([true, true]);
+  window.focused = true;
+  window.emit('focus');
+  expect(muted()).toEqual([false, true]);
+  Object.assign(browser, { tab: tabs[1] });
+  browser.moved();
+  expect(muted()).toEqual([true, false]);
+  window.minimized = true;
+  window.emit('minimize');
+  expect(muted()).toEqual([true, true]);
+  window.minimized = false;
+  window.emit('restore');
+  expect(muted()).toEqual([true, false]);
+  browser.show(null);
+  expect(muted()).toEqual([true, true]);
+  browser.show(rect);
+  host = null;
+  browser.moved();
+  expect(muted()).toEqual([true, true]);
+  expect(window.listenerCount('focus')).toBe(0);
+});
+
 describe('browser calls while the project has no visible editor', () => {
   function setup() {
     let host: BaseWindow | null = null;

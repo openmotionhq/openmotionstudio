@@ -376,13 +376,30 @@ export class Browser {
     });
   }
 
+  // Keep playback and agent input running even when the person can't see the pane.
+  private watchAudio(host: NodeJS.EventEmitter | null, listen: boolean): void {
+    for (const event of ['focus', 'blur', 'show', 'hide', 'minimize', 'restore', 'closed']) {
+      if (listen) host?.on(event, this.syncAudio);
+      else host?.off(event, this.syncAudio);
+    }
+  }
+
+  private readonly syncAudio = (): void => {
+    const audible = this.rect && this.visible() && this.host?.isFocused() ? this.tab : null;
+    for (const tab of this.tabs) {
+      if (!tab.contents.isDestroyed()) tab.contents.audioMuted = tab !== audible;
+    }
+  };
+
   /** Puts the tab shown in the project's window, over everything else in it, at the pane's box or its pixel; the others out of it. */
   private place(): void {
-    const window = this.deps.window();
+    const window = this.tab ? this.deps.window() : null;
     if (this.host !== window) {
       this.unhost();
       this.host = window && !window.isDestroyed() ? window : null;
+      this.watchAudio(this.host, true);
     }
+    this.syncAudio();
     if (!this.host) return;
     const content = this.host.contentView;
     // The others stay in the window under it, drawn at no size: a view taken out of the window and put back while the
@@ -425,6 +442,7 @@ export class Browser {
   }
 
   private unhost(): void {
+    this.watchAudio(this.host, false);
     if (!this.host || this.host.isDestroyed()) return;
     const content = this.host.contentView;
     for (const tab of this.tabs) if (content.children.includes(tab.view)) content.removeChildView(tab.view);
@@ -501,6 +519,7 @@ export class Browser {
     this.take?.stop.abort();
     this.take = null;
     for (const tab of [...this.tabs]) this.closeTab(tab, false);
+    this.unhost();
     this.host = null;
   }
 
@@ -682,6 +701,7 @@ export class Browser {
     });
     const tab = new Tab(`t${++this.made}`, view);
     const contents = view.webContents;
+    contents.audioMuted = true;
     harden(contents);
     // A new window is a new tab, shown unless the page asked for it behind; it keeps its opener (a sign-in's popup).
     contents.setWindowOpenHandler(({ url, disposition }) => {
