@@ -309,7 +309,7 @@ function ApprovalCard({ item, working, onError }: { item: Extract<ChatItem, { ki
   const { t: tr } = usePreferences();
   const { approval, answer } = item;
   const labels = approval.labels ?? {};
-  const answered = answer ? (labels[answer] ? tr(labels[answer]) : { once: tr("Allowed this once"), session: tr("Allowed for this session"), deny: tr("Denied") }[answer]) : null;
+  const answered = answer ? (labels[answer] ? tr(labels[answer]) : { all: tr("Allowed for this session"), once: tr("Allowed this once"), session: tr("Allowed for this session"), deny: tr("Denied") }[answer]) : null;
   const pending = !answered && working;
   const choices = approval.choices ?? (['once', 'session', 'deny'] as const);
   const label = (choice: ApprovalAnswer) => (labels[choice] ? tr(labels[choice]) : choice === 'once' ? tr("Allow once") : choice === 'session' ? tr("Allow for this session") : tr("Deny"));
@@ -415,6 +415,11 @@ function ApprovalCard({ item, working, onError }: { item: Extract<ChatItem, { ki
                     <button type="button" role="menuitem" onClick={() => choose('session')}>
                       {label('session')}
                     </button>
+                    {labels.all && (
+                      <button type="button" role="menuitem" onClick={() => choose('all')}>
+                        {label('all')}
+                      </button>
+                    )}
                   </span>
                 )}
               </span>

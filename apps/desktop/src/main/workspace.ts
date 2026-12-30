@@ -61,7 +61,7 @@ import { RpcError } from './agent/rpc';
 import { isRateLimit, retryDeadline } from '../shared/rate-limit';
 import { grokUsage, AgentProblem, type AgentSession, type Found, type OutsideSession, type TurnOutcome, claudeSignedIn, findAgent, recovered, withHandoff } from './agent/external';
 import { ClaudeAdapter, claudeApproval } from './agent/claude';
-import { keeping } from './approvals';
+import { forSession, GROK_IMPORT, GROK_IMPORT_LABEL, keeping, NARRATION, NARRATION_LABEL, siteGroup } from './approvals';
 import { AcpAdapter, agentFiles, listAcpModels } from './agent/acp';
 import type { AgentManifest } from '../../../../plugins/sdk/plugin';
 import { BuiltInAdapter, NATIVE_SESSION } from './agent/builtin';
@@ -1457,7 +1457,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
 
   /** What an agent is waiting for the person to answer, by approval id. */
   const interviews = new Interviews();
-  const approvals = new Map<string, (answer: ApprovalAnswer) => void>();
+  const approvals = new Map<string, { allowed: Set<string>; scope?: string; answer: (choice: ApprovalAnswer) => void }>();
 
   /** Puts a card to the person in the panel; Stop answers what is still asked with deny. */
   /**
@@ -1531,7 +1531,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
           done(choice);
         };
         const deny = () => answer('deny');
-        approvals.set(id, answer);
+        approvals.set(id, { allowed, scope: asked.scope, answer });
         signal.addEventListener('abort', deny);
         emit({ type: 'approval', approval: { id, ...asked } });
         if (signal.aborted) deny();
@@ -1915,8 +1915,8 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
               title: t('Generate narration with {0}?', { 0: plan.voice }),
               reason: t('The voice service may charge for these {0} lines ({1} characters).', { 0: plan.lines.length, 1: plan.characters }),
               detail: plan.lines.map(line => `${line.id}: ${line.text}`).join('\n'),
-              choices: ['once', 'deny'],
-            })) === 'once';
+              ...forSession(NARRATION, NARRATION_LABEL),
+            })) !== 'deny';
           },
         });
       },
@@ -2098,9 +2098,15 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
           importGrokMedia: agent.kind === 'grok' ? async (filename) => {
             const turn = state.ask;
             if (!turn) throw new Error('No active turn.');
+            const tGrok = await studioTranslator();
             return importGrokMedia(dir, filename, ffmpegPath(), file => nativeImage.createFromPath(file).getSize(),
               () => state.ask === turn && !!working && !working.signal.aborted,
-              async source => (await turn({ title: 'Import from Grok into media/?', detail: source, choices: ['once', 'deny'] })) === 'once');
+              async source => (await turn({
+                title: 'Import from Grok into media/?',
+                detail: source,
+                reason: tGrok('The Grok cache folder may contain files from other projects.'),
+                ...forSession(GROK_IMPORT, GROK_IMPORT_LABEL),
+              })) !== 'deny');
           } : undefined,
           // A link no server gave is fetched only once the person says yes, through the turn running when it comes.
           saveMedia: async (input) => saveLink({ dir, links: state.mcpLinks, ask: state.ask, emit: state.emit }, input, { studyOnly: studyOnlyCommand(state.builtinId), ffmpeg: ffmpegPath, t: await studioTranslator() }),
@@ -3041,10 +3047,18 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
     });
     handle(CHANNELS.answerInterview, (_event, id: unknown, answers: unknown) => interviews.answer(id, answers));
     handle(CHANNELS.answerApproval, (_event, id: unknown, answer: unknown) => {
-      if (typeof id !== 'string' || (answer !== 'once' && answer !== 'session' && answer !== 'deny')) throw new Error('Not an answer.');
+      if (typeof id !== 'string' || (answer !== 'all' && answer !== 'once' && answer !== 'session' && answer !== 'deny')) throw new Error('Not an answer.');
       const waiting = approvals.get(id);
       if (!waiting) throw new Error('That request was already answered, or its turn ended.');
-      waiting(answer);
+      const group = siteGroup(waiting.scope);
+      if (answer === 'all' && !group) throw new Error('This request cannot be approved in bulk.');
+      waiting.answer(answer);
+      if (waiting.scope && (answer === 'session' || answer === 'all')) {
+        for (const pending of approvals.values()) {
+          if (pending.allowed !== waiting.allowed) continue;
+          if (answer === 'all' ? siteGroup(pending.scope) === group : pending.scope === waiting.scope) pending.answer(answer);
+        }
+      }
     });
     handle(CHANNELS.messageQueue, async () => {
       await agentOf(requireOpen());

@@ -16,7 +16,7 @@ import { log } from './log';
 import { forAgent } from './pictures';
 import { NOT_STATED, howToUse } from './media';
 import { credit, intoMedia, mediaTypeOf, nearby, sizeOf } from './mcp';
-import { BROWSE_LABEL, browseScope, forSession, siteOf } from './approvals';
+import { BROWSE_LABEL, browseScope, forSession, PREVIEW_LABEL, previewScope, siteOf } from './approvals';
 
 /** The browser's partition: one for every project, so a sign-in made in it holds in each. */
 export const PARTITION = 'persist:oms-browser';
@@ -26,7 +26,7 @@ export interface BrowseTurn {
   dir: string;
   ask(asked: Omit<Approval, 'id'>): Promise<ApprovalAnswer>;
   signal: AbortSignal;
-  /** What the person allowed for the project's session (ADR 0062): a site as browseScope, a local host never. */
+  /** What the person allowed for the project's session (ADR 0062): public sites or individual loopback origins. */
   allowed: ReadonlySet<string>;
   /** Records the files `run` writes into the project's History. */
   record(run: () => Promise<void>): Promise<unknown>;
@@ -275,7 +275,7 @@ export class Browser {
   /** The turn whose tool call runs now, and the last turn that called one. */
   private turn: BrowseTurn | null = null;
   private lastTurn: BrowseTurn | null = null;
-  /** The site, or local host, the person allowed this once: until the agent leaves it or the turn ends. */
+  /** The site, or local origin, the person allowed this once: until the agent leaves it or the turn ends. */
   private once: string | null = null;
   /** A navigation the page tried while the agent drove it, to a site it may not browse. */
   private blocked: string | null = null;
@@ -772,9 +772,12 @@ export class Browser {
     if (url.protocol === 'about:' && url.href === 'about:blank') return !this.turn;
     if (url.protocol !== 'https:' && url.protocol !== 'http:') return false;
     if (!this.turn) return true;
-    if (nearby(url.hostname)) return this.once === url.hostname;
+    if (nearby(url.hostname.replace(/\.$/, ''))) {
+      const scope = previewScope(url);
+      return this.once === url.origin || (!!scope && this.turn.allowed.has(scope));
+    }
     const site = siteOf(url.hostname);
-    return this.turn.allowed.has(browseScope(site)) || this.once === site;
+    return this.turn.allowed.has('all-public-sites') || this.turn.allowed.has(browseScope(site)) || this.once === site;
   }
 
   private guard(event: Event, url: string): void {
@@ -799,14 +802,15 @@ export class Browser {
   /** Puts `url`'s site to the person, unless they allowed it already; throws when they decline. */
   private async admit(url: URL, turn: BrowseTurn, recorder?: Recorder): Promise<void> {
     if (this.permits(url.href)) return;
-    const local = nearby(url.hostname);
+    const local = nearby(url.hostname.replace(/\.$/, ''));
+    const preview = previewScope(url);
     const site = local ? url.hostname : siteOf(url.hostname);
     const asked: Omit<Approval, 'id'> = local
       ? {
           title: `The agent asks to browse ${site}, on this computer or its network`,
           detail: url.href,
           reason: 'A page there may be a service of your own, or a device such as a router, that no one on the web can reach.',
-          choices: ['once', 'deny'],
+          ...(preview ? forSession(preview, PREVIEW_LABEL) : { choices: ['once', 'deny'] as ApprovalAnswer[] }),
         }
       : {
           title: `The agent asks to browse ${site}`,
@@ -819,7 +823,7 @@ export class Browser {
     if (answer === 'deny') throw new Error(`The person declined to let you browse ${site}.`);
     if (turn.signal.aborted || !this.visible()) throw new Error('The browser is no longer active. Open the editor before browsing.');
     // Allowed for the session, the turn's asker keeps it; once, it holds until the agent goes to another site.
-    if (answer !== 'session') this.once = site;
+    this.once = answer === 'session' ? null : local ? url.origin : site;
     log('browser.site-allowed', { host: url.hostname, answer });
   }
 

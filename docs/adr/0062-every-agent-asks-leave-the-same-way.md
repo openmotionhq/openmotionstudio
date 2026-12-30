@@ -56,3 +56,13 @@ what they had allowed, nor why they were asked again.
   agent no longer keeps the network for one program, which was narrower but asked again for each program.
 - The plan's tainted turn ([the built-in browser](../tech/built-in-browser.md)), in which a turn that read a page asks
   again whatever the session allows, would be one check in `keeping`.
+
+## Session approval updates
+
+The following changes supersede the original scope table and exceptions above.
+
+- Downloads and public browsing each offer a separate all-sites grant alongside the single-site option.
+- Narration can be allowed across batches and voices. The session option warns that charges may apply.
+- Grok media imports can be allowed together. The card warns that cache folders can contain files from other projects. File checks still apply to each import.
+- HTTP and HTTPS on localhost, 127.0.0.1 and [::1] may be approved per origin, including the port. Public browsing grants never cover these origins. Other nearby hosts and guarded clicks still require individual decisions.
+- A session grant also resolves pending matching requests in the same workspace session. It does not decide which project controls Blender, whether to replace an open file, or whether to change a shared playbook.

@@ -952,7 +952,7 @@ export interface Approval {
 }
 
 /** The person's answer to an approval: this once, for the rest of the session, or not. */
-export type ApprovalAnswer = 'once' | 'session' | 'deny';
+export type ApprovalAnswer = 'all' | 'once' | 'session' | 'deny';
 
 /** The built-in browser as the workspace shows it (docs/tech/built-in-browser.md). */
 export interface BrowserState {
