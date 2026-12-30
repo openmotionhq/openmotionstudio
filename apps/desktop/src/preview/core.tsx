@@ -138,6 +138,9 @@ async function spoken(): Promise<Spoken | null> {
  */
 function info(module: FilmModule, narration: Spoken | null = null): FilmInfo {
   const film = module.film ?? {};
+  const mode = film.narrationMode;
+  if (mode !== undefined && !['ai', 'captions', 'original', 'external'].includes(mode))
+    throw new Error('film.narrationMode must be ai, captions, original or external.');
   if (typeof module.default !== 'function') throw new Error('film.tsx has no default export: export default the film component.');
   const frame = {
     width: positive(film.width, 'width', 1920),
@@ -175,6 +178,7 @@ function info(module: FilmModule, narration: Spoken | null = null): FilmInfo {
     sounds,
     captions: outline.captions,
     voice: outline.voice,
+    ...(mode && { narrationMode: mode }),
     narration: spokenLines,
     speech,
   };

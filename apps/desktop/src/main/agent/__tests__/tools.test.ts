@@ -362,6 +362,8 @@ describe('runTool', () => {
   });
 
   it('says which lines are not yet spoken in the film’s voice, and which are cut short', async () => {
+    await mkdir(join(dir, 'voice'));
+    await writeFile(join(dir, 'voice/line.mp3'), 'take');
     const lines = [
       { id: 'l1', text: 'Heat moves uphill.', start: 0.4, end: 2, voiced: true as const, words: [], over: 0.62 },
       { id: 'l2', text: 'If you push it.', start: 2, end: 4 },
@@ -369,13 +371,14 @@ describe('runTool', () => {
     const scenes = [{ id: 'intro', start: 0, duration: 4, layers: [], lines }];
     ctx.build = vi.fn().mockResolvedValue({ ok: true, version: 2, errors: [] });
     ctx.stage = vi.fn().mockResolvedValue({
-      film: { seconds: 4, width: 1920, height: 1080, fps: 30, scenes, layers: [], sounds: [], voice: 'azure:en-US-AvaNeural' },
+      film: { seconds: 4, width: 1920, height: 1080, fps: 30, scenes, layers: [], sounds: [], speech: { l1: { seconds: 2.22, words: [] } }, narration: [{ line: 'l1', src: 'voice/line.mp3', at: 0.4, until: 2 }], voice: 'azure:en-US-AvaNeural' },
       frame: vi.fn(),
       close: vi.fn(),
     });
     const outcome = await runTool('check', {}, ctx);
-    expect(outcome.ok).toBe(true);
-    expect(outcome.text.split('\n').slice(1)).toEqual([
+    expect(outcome.ok).toBe(false);
+    expect(outcome.text).toContain('Missing or stale: l2');
+    expect(outcome.text.split('\n').slice(1, 5)).toEqual([
       '- intro, 0 to 4 s: no layers; says l1: "Heat moves uphill." (0.4–2 s, voiced) l2: "If you push it." (2–4 s)',
       'Narration:',
       '- Not yet spoken in azure:en-US-AvaNeural: "If you push it.". voice_lines speaks them.',
@@ -390,7 +393,7 @@ describe('runTool', () => {
       { id: 'end', start: 2.6, duration: 2, layers: [], lines: [] },
     ];
     ctx.build = vi.fn().mockResolvedValue({ ok: true, version: 2, errors: [] });
-    const stage = (voice: string | null) => ({ film: { seconds: 4.6, width: 1920, height: 1080, fps: 30, scenes, layers: [], sounds: [], voice }, frame: vi.fn(), close: vi.fn() });
+    const stage = (voice: string | null) => ({ film: { seconds: 4.6, width: 1920, height: 1080, fps: 30, scenes, layers: [], sounds: [], speech: {}, narration: [], voice }, frame: vi.fn(), close: vi.fn() });
     ctx.stage = vi.fn().mockResolvedValue(stage(null));
     expect((await runTool('check', {}, ctx)).text.split('\n').slice(1)).toEqual([
       '- intro, 0 to 2.6 s (as long as its lines): no layers; says l1: "Heat moves uphill." (0.4–1.6 s, estimated)',

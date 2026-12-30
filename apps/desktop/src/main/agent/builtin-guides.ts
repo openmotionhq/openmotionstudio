@@ -8,7 +8,7 @@ import type { BuiltinId } from '../../shared/builtin-commands';
 
 const readOnly = 'Read only. Do not edit files, import assets, synthesize speech, change the playbook or export a film.';
 const linked = 'Use only the linked playbook. If unavailable, explain that this requires a film made from a playbook and stop.';
-const speech = `Run check to identify scenes and line IDs. Confirm the configured voice with list_voices. Do not edit files, change voices or replace personal recordings. Before any billed synthesis, describe the scope and voice and get the person's approval for that scope. Never invent a price. If nothing needs synthesis, stop. After voice_lines, check timing against the speech with check, then verify_film. Report reused, generated and unfinished lines only as supported by the results. Never retry a paid failure automatically.`;
+const speech = `Run check to identify scenes and stable Line IDs. Missing AI takes are expected before synthesis. If the script or <Film voice> is absent, report what needs authoring first. Never substitute a mixed Sound for editable takes. Confirm the configured voice with list_voices. Do not edit files, change voices or replace personal recordings. Before any billed synthesis, describe the scope and voice and get the person's approval for that scope. Never invent a price. If nothing needs synthesis, stop. After voice_lines, check timing against the speech with check, then verify_film. Report reused, generated and unfinished lines only as supported by the results. Never retry a paid failure automatically.`;
 
 function referenceGuide(source: string, studio: string) {
   const workflow = source.split(/^## Workflow\s*$/m)[1]?.trim();

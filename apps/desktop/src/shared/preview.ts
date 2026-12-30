@@ -5,6 +5,8 @@ import type { FilmLine, SpeechPart } from '@motionhub/runtime';
 import type { FilmSound } from './sound';
 
 export interface FilmInfo {
+  /** Author intent survives removing <Film voice> during an edit. */
+  narrationMode?: 'ai' | 'captions' | 'original' | 'external';
   seconds: number;
   width: number;
   height: number;

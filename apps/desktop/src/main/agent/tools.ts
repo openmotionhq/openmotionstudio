@@ -16,6 +16,7 @@ import type { FilmSound } from '../../shared/sound';
 import { BUILTIN_COMMANDS, type BuiltinId, isBuiltinId } from '../../shared/builtin-commands';
 import { builtinGuide } from './builtin-guides';
 import type { Stage } from '../film/capture';
+import { narrationCheck } from '../film/narration-check';
 import type { VerifiedRecord } from '../film/verify';
 import { mixSounds, soundInputs, soundFile } from '../film/mix';
 import { mixEvidence, scanAudioReference, scanReference, SCAN_SECONDS } from '../reference-scan';
@@ -237,13 +238,13 @@ export const TOOLS: Tool[] = [
   {
     name: 'check',
     description:
-      "Builds the film and plays it at its start, the middle of each scene and its end. Reports build errors and errors thrown while drawing, or, when it is sound, its length and size, each scene (its span, its layers' boxes and its lines) and each <Sound> (its file, when it plays, how loud); a sound whose file is not in the project fails the check.",
+      "Builds the film and plays it at its start, the middle of each scene and its end. Reports build errors and errors thrown while drawing, or, when it is sound, its length and size, each scene (its span, its layers' boxes and its lines) and each <Sound> (its file, when it plays, how loud); missing sounds and incomplete AI narration fail the check. Before synthesis use the reported Line IDs to plan the work.",
     input_schema: { type: 'object', properties: {} },
   },
   {
     name: 'verify_film',
     description:
-      "The final gate, slower than check: run it once after your last edit, before you say the film is done. Builds the film, runs the export's review (errors, WebGL and shader errors, an asset loaded with useAsset that did not arrive, frames drawn again out of order must match), with loop compares the film's first frame (0 s) with the frame at its full length (the frame after the last one an export draws, which a loop wraps back to), and for a film with three.js or a .glb model exports its first second to an MP4. Keeps the result against a digest of every file the film is made of: an edit afterwards, or during it, leaves the film unverified until you run it again. Say in your reply what passed and whether an export was performed.",
+      "The final gate, slower than check: run it once after your last edit, before you say the film is done. Checks individually playable narration and rejects missing or truncated AI lines. Builds the film, runs the export's review (errors, WebGL and shader errors, an asset loaded with useAsset that did not arrive, frames drawn again out of order must match), with loop compares the film's first frame (0 s) with the frame at its full length (the frame after the last one an export draws, which a loop wraps back to), and for a film with three.js or a .glb model exports its first second to an MP4. Keeps the result against a digest of every file the film is made of: an edit afterwards, or during it, leaves the film unverified until you run it again. Say in your reply what passed and whether an export was performed.",
     input_schema: {
       type: 'object',
       properties: { loop: { type: 'boolean', description: 'The film is meant to loop seamlessly: the frame at its full length must match the frame at 0 s.' } },
@@ -481,7 +482,7 @@ export const TOOLS: Tool[] = [
   {
     name: 'voice_lines',
     description:
-      "Speaks the film's <Line>s in its <Film voice> into the project's voice/ (only lines whose words changed; each one is paid for), then builds the film again, timing each voiced line by its speech. In a film the person narrates (voice=\"recording:…\") it never replaces their recording: only the lines with no take of their words are filled, by the clone of their voice they chose. Run check after it.",
+      "Speaks the film's <Line>s in its <Film voice> into the project's voice/ (only lines whose words changed; each one is paid for), then builds the film again, timing each voiced line by its speech. In a film the person narrates (voice=\"recording:…\") it never replaces their recording: only the lines with no take of their words are filled, by the clone of their voice they chose. Keep stable Line IDs and <Film voice>. Never replace them with an audition mix. For revisions pass only the changed IDs. Run check after it and verify_film before delivery.",
     input_schema: {
       type: 'object',
       properties: {
@@ -1258,10 +1259,12 @@ async function check(ctx: ToolContext): Promise<ToolOutcome> {
     for (const sound of sounds) await soundFile(ctx.dir, sound.src).catch((error: Error) => missing.push(error.message));
     const heard = sounds.length ? ['Sounds:', ...sounds.map(soundLine)] : [];
     const said = await narrationNotes(ctx.dir, stage.film);
+    const narration = await narrationCheck(ctx.dir, stage.film);
+    if (narration) said.push(narration.text);
     const webgl = await ctx.webgl?.();
     if (webgl) said.push(webgl);
     if (missing.length) return text([summary, ...scenes.map(outlineLine), ...heard, ...said, 'But:', ...missing].join('\n'), false);
-    return text([summary, ...scenes.map(outlineLine), ...heard, ...said].join('\n'));
+    return text([summary, ...scenes.map(outlineLine), ...heard, ...said].join('\n'), narration?.ok !== false);
   } finally {
     stage.close();
   }
