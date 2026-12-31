@@ -10,7 +10,22 @@ function subscribe<T>(channel: string, listener: (value: T) => void): () => void
   return () => ipcRenderer.removeListener(channel, handler);
 }
 
+// A file opened at launch can ask for a decision before React has mounted.
+type NoticeListener = Parameters<StudioApi['onNotice']>[0];
+const notices: Parameters<NoticeListener>[0][] = [];
+let receive: NoticeListener | undefined;
+subscribe<Parameters<NoticeListener>[0]>(EVENTS.notice, notice => {
+  if (receive) receive(notice);
+  else notices.push(notice);
+});
+
 const api: StudioApi = {
+  onNotice: listener => {
+    receive = listener;
+    notices.splice(0).forEach(listener);
+    return () => { if (receive === listener) receive = undefined; };
+  },
+  answerNotice: (id, response, checked) => ipcRenderer.invoke(CHANNELS.answerNotice, id, response, checked),
   updateStatus: () => ipcRenderer.invoke(CHANNELS.updateStatus),
   checkForUpdates: () => ipcRenderer.invoke(CHANNELS.checkForUpdates),
   installUpdate: () => ipcRenderer.invoke(CHANNELS.installUpdate),
@@ -29,6 +44,8 @@ const api: StudioApi = {
   showLogs: () => ipcRenderer.invoke(CHANNELS.showLogs),
   workspace: () => ipcRenderer.invoke(CHANNELS.workspace),
   chooseWorkspace: () => ipcRenderer.invoke(CHANNELS.chooseWorkspace),
+  readComposer: () => ipcRenderer.invoke(CHANNELS.readComposer),
+  saveComposer: value => ipcRenderer.invoke(CHANNELS.saveComposer, value),
   currentProject: () => ipcRenderer.invoke(CHANNELS.currentProject),
   setTitle: (title) => ipcRenderer.invoke(CHANNELS.setTitle, title),
   answerTitle: (id, answer) => ipcRenderer.invoke(CHANNELS.answerTitle, id, answer),
@@ -66,7 +83,7 @@ const api: StudioApi = {
   onMediaImport: (listener) => subscribe(EVENTS.mediaImport, listener),
   respondMediaImport: (id, choices) => ipcRenderer.invoke(CHANNELS.respondMediaImport, id, choices),
   importAssets: (files) => ipcRenderer.invoke(CHANNELS.importAssets, files === undefined ? undefined : [...files].map(file => webUtils.getPathForFile(file))),
-  projectFiles: () => ipcRenderer.invoke(CHANNELS.projectFiles),
+  projectFiles: onlyPath => ipcRenderer.invoke(CHANNELS.projectFiles, onlyPath),
   readProjectFile: (path) => ipcRenderer.invoke(CHANNELS.readProjectFile, path),
   openProjectFile: (path) => ipcRenderer.invoke(CHANNELS.openProjectFile, path),
   showProjectFile: (path) => ipcRenderer.invoke(CHANNELS.showProjectFile, path),
@@ -101,7 +118,7 @@ const api: StudioApi = {
   signInAgent: (kind) => ipcRenderer.invoke(CHANNELS.signInAgent, kind),
   undoTurn: (checkpoint) => ipcRenderer.invoke(CHANNELS.undoTurn, checkpoint),
   openProject: () => ipcRenderer.invoke(CHANNELS.openProject),
-  createProject: (brief, agent, files, task, skills) => ipcRenderer.invoke(CHANNELS.createProject, brief, agent, files, task, skills),
+  createProject: (brief, agent, files, task) => ipcRenderer.invoke(CHANNELS.createProject, brief, agent, files, task),
   chooseFiles: () => ipcRenderer.invoke(CHANNELS.chooseFiles),
   pathsOf: (files) => [...files].map((file) => webUtils.getPathForFile(file)).filter(Boolean),
   takeBrief: () => ipcRenderer.invoke(CHANNELS.takeBrief),
@@ -124,16 +141,20 @@ const api: StudioApi = {
   testProvider: (input) => ipcRenderer.invoke(CHANNELS.testProvider, input),
   serviceModels: (input) => ipcRenderer.invoke(CHANNELS.serviceModels, input),
   conversation: () => ipcRenderer.invoke(CHANNELS.conversation),
-  previewOfficialSkill: (id, digest) => ipcRenderer.invoke(CHANNELS.previewOfficialSkill, id, digest),
-  officialSkills: (refresh) => ipcRenderer.invoke(CHANNELS.officialSkills, refresh),
-  changeOfficialSkill: (id, digest) => ipcRenderer.invoke(CHANNELS.changeOfficialSkill, id, digest),
-  skillCommands: () => ipcRenderer.invoke(CHANNELS.skillCommands),
-  sendMessage: (text, marks, refs, version, skills, skillId) => ipcRenderer.invoke(CHANNELS.sendMessage, text, marks, refs, version, skills, skillId),
+  sendMessage: (text, marks, refs, version, commandKey) => ipcRenderer.invoke(CHANNELS.sendMessage, text, marks, refs, version, commandKey),
   stopAgent: () => ipcRenderer.invoke(CHANNELS.stopAgent),
   messageQueue: () => ipcRenderer.invoke(CHANNELS.messageQueue),
   changeQueue: action => ipcRenderer.invoke(CHANNELS.changeQueue, action),
   onMessageQueue: listener => subscribe(EVENTS.messageQueue, listener),
   steerAgent: (text) => ipcRenderer.invoke(CHANNELS.steerAgent, text),
+  openDiagnostics: (marker, seconds) => ipcRenderer.invoke(CHANNELS.openDiagnostics, marker, seconds),
+  diagnosticView: () => ipcRenderer.invoke(CHANNELS.diagnosticView),
+  compactDiagnostics: compact => ipcRenderer.invoke(CHANNELS.compactDiagnostics, compact),
+  seekDiagnosticFrame: seconds => ipcRenderer.invoke(CHANNELS.seekDiagnosticFrame, seconds),
+  onDiagnosticSeek: listener => subscribe(EVENTS.diagnosticSeek, listener),
+  onDiagnosticFocus: listener => subscribe(EVENTS.diagnosticFocus, listener),
+  onDiagnosticsAvailable: listener => subscribe(EVENTS.diagnosticsAvailable, listener),
+  diagnostics: (scope, action, offset, session) => ipcRenderer.invoke(CHANNELS.diagnostics, scope, action, offset, session),
   compactConversation: () => ipcRenderer.invoke(CHANNELS.compactConversation),
   resetConversation: () => ipcRenderer.invoke(CHANNELS.resetConversation),
   projectUsage: () => ipcRenderer.invoke(CHANNELS.projectUsage),
@@ -145,14 +166,6 @@ const api: StudioApi = {
   plugins: () => ipcRenderer.invoke(CHANNELS.plugins),
   installPlugin: (kind, id) => ipcRenderer.invoke(CHANNELS.installPlugin, kind, id),
   uninstallPlugin: (kind, id) => ipcRenderer.invoke(CHANNELS.uninstallPlugin, kind, id),
-  skills: () => ipcRenderer.invoke(CHANNELS.skills),
-  skillText: (name) => ipcRenderer.invoke(CHANNELS.skillText, name),
-  saveSkill: (previous, fields) => ipcRenderer.invoke(CHANNELS.saveSkill, previous, fields),
-  previewSkill: (source) => ipcRenderer.invoke(CHANNELS.previewSkill, source),
-  agentSkills: () => ipcRenderer.invoke(CHANNELS.agentSkills),
-  installSkill: (id) => ipcRenderer.invoke(CHANNELS.installSkill, id),
-  uninstallSkill: (name) => ipcRenderer.invoke(CHANNELS.uninstallSkill, name),
-  saveSkillDraft: (id, fields) => ipcRenderer.invoke(CHANNELS.saveSkillDraft, id, fields),
   saveVoice: (input) => ipcRenderer.invoke(CHANNELS.saveVoice, input),
   removeVoice: (kind) => ipcRenderer.invoke(CHANNELS.removeVoice, kind),
   myVoices: () => ipcRenderer.invoke(CHANNELS.myVoices),

@@ -87,12 +87,44 @@ describe('the content revision', () => {
 });
 
 describe('verifyFilm', () => {
+  const lines = [{ id: 'intro', text: 'Hello', start: 0, end: 1 }];
+  const script = { ...FILM, scenes: [{ id: 'a', start: 0, duration: 2, layers: [], lines }] };
+  const verify = (film: FilmInfo) => verifyFilm(host({
+    review: async ({ version }) => ({ version, checkedFrames: 1, issues: [], film }),
+  }), false);
+
+  it('rejects flattened auditions and removed voices while allowing intentional non-AI films', async () => {
+    const sounds = [{ src: 'media/audio/skydive-audition.mp3', at: 0, until: 2, dur: null, trim: 0, volume: 0, loop: false, fadeIn: 0, fadeOut: 0 }];
+    expect((await verify({ ...script, sounds })).passed).toBe(false);
+    expect((await verify({ ...script, narrationMode: 'ai' })).passed).toBe(false);
+    expect((await verify({ ...script, sounds: [{ ...sounds[0]!, src: 'media/music.mp3' }] })).passed).toBe(true);
+    await mkdir(join(root, 'voice'));
+    await writeFile(join(root, 'voice/lines.json'), '{}');
+    expect((await verify(script)).passed).toBe(false);
+    for (const narrationMode of ['original', 'external', 'captions'] as const)
+      expect((await verify({ ...script, narrationMode, sounds })).passed).toBe(true);
+  });
+
+  it('checks the individual audio file as well as the preview speech mapping and timing', async () => {
+    const line = { ...lines[0]!, voiced: true as const, words: [] };
+    const film = {
+      ...script, voice: 'openai:nova', scenes: [{ ...script.scenes[0]!, lines: [line] }],
+      narration: [{ line: 'intro', src: 'voice/intro.mp3', at: 0, until: 1 }],
+      speech: { intro: { seconds: 1, words: [] } },
+    };
+    expect((await verify(film)).passed).toBe(false);
+    await mkdir(join(root, 'voice'));
+    await writeFile(join(root, 'voice/intro.mp3'), 'take');
+    expect((await verify(film)).passed).toBe(true);
+    expect((await verify({ ...film, speech: {} })).passed).toBe(false);
+    expect((await verify({ ...film, scenes: [{ ...script.scenes[0]!, lines: [{ ...line, over: 0.5 }] }] })).passed).toBe(false);
+  });
+
   it('distinguishes a successful frame review from complete narration', async () => {
-    const lines = [{ id: 'intro', text: 'Hello', start: 0, end: 1 }];
-    const film = { ...FILM, voice: 'openai:nova', scenes: [{ id: 'a', start: 0, duration: 2, layers: [], lines }] };
-    const result = await verifyFilm(host({ review: async ({ version }) => ({ version, checkedFrames: 1, issues: [], film }) }), false);
-    expect(result.verification).toBe('verified');
-    expect(result.checks[0]?.text).toContain('Narration incomplete: 1 of 1');
+    const result = await verify({ ...script, voice: 'openai:nova' });
+    expect(result.verification).toBe('unverified');
+    expect(result.checks[0]?.ok).toBe(true);
+    expect(result.checks.find(c => c.name === 'narration')?.text).toContain('Narration incomplete: 1 of 1');
   });
 
   it('stays verified when the project is opened again', async () => {

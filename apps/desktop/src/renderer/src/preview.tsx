@@ -30,6 +30,7 @@ import {
   AlertTriangle,
   Copy,
 } from 'lucide-react';
+import { usePreviewUrl } from './use-preview-follow';
 import { type DragEvent, type PointerEvent, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { carriesAsset, draggedAssetKind, droppedAsset } from './assets-panel';
 import { assetKind } from '../../shared/asset-kinds';
@@ -538,6 +539,7 @@ export function Stage({
   const [lastGood, setLastGood] = useState<BuildResult | null>(null);
   if (build?.ok && build !== lastGood) setLastGood(build);
   const shownBuild = build?.ok ? build : lastGood;
+  const previewUrl = usePreviewUrl(shownBuild?.version, t);
 
   useEffect(() => {
     const element = stage.current;
@@ -847,7 +849,7 @@ export function Stage({
             ref={player.frame}
             title={tr("Film preview")}
             sandbox="allow-scripts"
-            src={`oms-preview://film/?v=${shownBuild.version}`}
+            src={previewUrl}
             style={{ inset: INSET, width: `calc(100% - ${2 * INSET}px)`, height: `calc(100% - ${2 * INSET}px)` }}
           />
         )}
@@ -939,7 +941,7 @@ export function Stage({
           <div ref={ask} className="mark-ask asset-choice" role="dialog" aria-label={tr('Replace or add')} data-update-draft={true}
             style={askAt ?? { left: 0, top: 0, visibility: 'hidden' }}>
             <div className="ask-actions">
-              <strong title={choice.path}>{choice.path.split('/').pop()}</strong>
+              <strong data-tip={choice.path}>{choice.path.split('/').pop()}</strong>
               <span className="spacer" />
               <button type="button" className="icon-button" aria-label={tr('Cancel')} onClick={() => setChoice(null)}><X size={14} /></button>
             </div>
@@ -961,7 +963,7 @@ export function Stage({
             <div className="pick-heading">
               <span className="number">{marks.length + 1}</span>
               <div className="pick-identity">
-                <strong title={draft.element?.path}>{draft.element ? elementName(draft.element) : tr('A region of the frame')}</strong>
+                <strong data-tip={draft.element?.path}>{draft.element ? elementName(draft.element) : tr('A region of the frame')}</strong>
                 <small>{[draft.element?.layer, timecode(draft.t)].filter(Boolean).join(' · ')}</small>
               </div>
               {draft.picked && draft.picked.levels > 1 && (
@@ -995,7 +997,7 @@ export function Stage({
             <div className="pick-body">
               {pickedPath && (
                 <div className="stage-asset-actions">
-                  <button type="button" className="button" title={pickedPath} onClick={() => onViewAsset(pickedPath)}>{tr('View original')}</button>
+                  <button type="button" className="button" data-tip={pickedPath} onClick={() => onViewAsset(pickedPath)}>{tr('View original')}</button>
                   <button type="button" className="button" disabled={full || disabled} onClick={() => {
                     const text = [replacement(pickedPath), note.trim()].filter(Boolean).join('\n');
                     onReplaceAsset(pickedPath, { t: draft.t, box: draft.box, element: draft.element, note: text.slice(0, MARK_NOTE), ...(changes.length ? { changes } : {}) });
@@ -1110,7 +1112,7 @@ export function Stage({
         )}
         {(working || preview) && (
           <span className="stage-working" role="status">
-            {preview ? <ScanEye size={13} /> : <Loader size={13} className="spin" />}
+            {preview ? <ScanEye size={13} /> : <AgentActivity />}
             <span>{preview ? preview.label || (preview.to === undefined
               ? tr("Viewing frame · {0}", { 0: timecode(preview.time) })
               : tr("Replaying · {0}–{1}", { 0: timecode(preview.time), 1: timecode(preview.to) }))
@@ -1153,6 +1155,18 @@ export function Stage({
  * The stage's foot: play and step on the left; the tools that point at the picture, the film's size and full screen
  * on the right.
  */
+function AgentActivity() {
+  return (
+    <svg className="agent-activity" width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"
+      stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round">
+      <path className="agent-shell" fill="currentColor" fillOpacity=".14"
+        d="M10 1.5 L17.5 6 L17.5 14 L10 18.5 L2.5 14 L2.5 6 Z" />
+      <path className="agent-edges" fill="none" d="M2.5 6 L10 10.5 L17.5 6 M10 10.5 V18.5" />
+      <circle className="agent-focus" cx="10" cy="10" r="2.6" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
+
 function Controls({
   player,
   tool,
@@ -1348,7 +1362,7 @@ function SpecMenu({ film, canAsk, onAsk }: { film: FilmInfo; canAsk: boolean; on
                 <strong>
                   {width}×{height}
                 </strong>
-                <span title={`${tr(shape)} · ${tr(use)}`}>{tr(shape)} · {tr(use)}</span>
+                <span data-tip={`${tr(shape)} · ${tr(use)}`}>{tr(shape)} · {tr(use)}</span>
               </button>
             )),
           )}

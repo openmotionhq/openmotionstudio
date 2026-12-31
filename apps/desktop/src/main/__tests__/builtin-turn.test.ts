@@ -188,7 +188,7 @@ it('runs Compress on the built-in agent: a summary in place of the older turns i
   const items = JSON.parse(await readFile(join(project, '.oms', 'agent.json'), 'utf8')).items as ChatItem[];
   expect(items.slice(0, before.length)).toEqual(before);
   expect(items.slice(before.length)).toEqual([{ kind: 'marker', marker: 'compacted', text: 'The conversation was compacted to fit the model’s context.' }]);
-  expect(await workspace.handlers.get(CHANNELS.conversation)!({} as never)).toEqual({ items, running: false, skills: [] });
+  expect(await workspace.handlers.get(CHANNELS.conversation)!({} as never)).toEqual({ items, running: false });
   await workspace.close();
 });
 
@@ -245,6 +245,32 @@ describe('one visible conversation for every agent', () => {
   });
   afterEach(async () => {
     await Promise.all(workspaces.splice(0).map((w) => w.close()));
+  });
+
+  it('delivers Creative only on demand, expires it on reload and allows a new direction later', async () => {
+    let w = await opened();
+    const seen: string[] = [];
+    mocks.calling = async messages => {
+      seen.push(JSON.stringify(messages));
+      if ([1, 2, 5].includes(seen.length))
+        return reply([{ type: 'tool_use', id: 'guide' + seen.length, name: 'read_guide', input: { id: 'creative' } }], 'tool_use');
+      return reply([{ type: 'text', text: 'OK' }]);
+    };
+    const send = (text: string) => call(w, CHANNELS.sendMessage, text, [], [], 1);
+    expect(await send('构思一部咖啡短片')).toEqual({ ok: true });
+    expect(seen[0]).not.toContain('<film-creative>');
+    expect(seen[1]).toContain('<film-creative>');
+    expect(seen[2]!.match(/<film-creative>/g)).toHaveLength(1);
+    expect(seen[2]).toContain('Already read this turn');
+    await w.close();
+    workspaces.pop();
+    w = await opened();
+    await send('Change only the subtitle color');
+    expect(seen[3]).not.toContain('<film-creative>');
+    expect(seen[3]).toContain('Creative guide expired');
+    expect(JSON.stringify(await onDisk('native-session.json'))).toContain('<film-creative>');
+    await send('Reimagine the story');
+    expect(seen[5]!.match(/<film-creative>/g)).toHaveLength(1);
   });
 
   it('sends a workspace request to the active window once, never as a replayable conversation step', async () => {

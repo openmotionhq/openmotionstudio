@@ -4,7 +4,7 @@
 
 import { translate, type MessageValues } from '../../shared/i18n';
 import type { Tokens } from '@openmotionhq/harness/tokens';
-import { type WorkspaceRequest, type ChatItem, type Reference, type TurnUsage, turnStart } from '../../shared/api';
+import { type WorkspaceRequest, type ChatItem, type Reference, type TurnUsage, type UsageTotals, turnStart } from '../../shared/api';
 import type { FilmInfo, LayerBox } from '../../shared/preview';
 
 type Translator = (text: string, values?: MessageValues) => string;
@@ -36,19 +36,26 @@ export function tokenCount(n: number): string {
   return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
 }
 
-/** What a turn's tokens were, part by part, for a tooltip. */
-export function tokenParts(t: Tokens & { calls?: number; model?: string }, tr: Translator = english): string {
+export function usageRows(t: UsageTotals | TurnUsage, tr: Translator = english) {
   const n = (v: number) => Math.round(v).toLocaleString('en');
-  return [
-    t.model,
-    t.calls ? tr(t.calls === 1 ? '{0} model call' : '{0} model calls', {0: t.calls}) : undefined,
-    tr('Input {0}', {0: n(t.input)}),
-    t.cacheRead ? tr('cached {0}', {0: n(t.cacheRead)}) : undefined,
-    t.cacheWrite ? tr('cache written {0}', {0: n(t.cacheWrite)}) : undefined,
-    tr('output {0}{1}', {0: n(t.output), 1: t.reasoning ? tr(' (reasoning {0})', {0: n(t.reasoning)}) : ''}),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const rows = [
+    'turns' in t
+      ? [tr('Project history'), tr(t.turns === 1 ? '1 turn' : '{0} turns', {0: n(t.turns)})]
+      : [tr('This turn'), t.calls ? tr(t.calls === 1 ? '{0} model call' : '{0} model calls', {0: n(t.calls)}) : ''],
+    [tr('Total tokens'), n(allTokens(t))],
+    [tr('Uncached input'), n(t.input)],
+  ];
+  if (t.cacheRead) rows.push([tr('Cache read'), n(t.cacheRead)]);
+  if (t.cacheWrite) rows.push([tr('Cache write'), n(t.cacheWrite)]);
+  rows.push([tr('Output'), n(t.output)]);
+  if (t.reasoning) rows.push([tr('Of which reasoning'), n(t.reasoning), 'detail']);
+  if ('calls' in t) {
+    if (t.model) rows.push([tr('Model'), t.model]);
+    return rows;
+  }
+  if (t.voicedCharacters) rows.push([tr('Speech'), tr('{0} characters · {1} s', {0: n(t.voicedCharacters), 1: t.voicedSeconds.toFixed(1)})]);
+  if (t.transcribedSeconds) rows.push([tr('Transcription'), tr('{0} s', {0: t.transcribedSeconds.toFixed(1)})]);
+  return rows;
 }
 
 /** A row of the conversation in the panel: what the transcript holds, and where turns ended. */

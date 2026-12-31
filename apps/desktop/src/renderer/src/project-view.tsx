@@ -79,7 +79,7 @@ import { useWorkspaces } from './use-workspaces';
 import { usePreviewFollow } from './use-preview-follow';
 
 /** A toast: its words, and what it offers beside them: the file it made, and after an export what the film may become. */
-type ToastMessage = { text: string; error: boolean; file?: string; offer?: 'save' | 'form'; history?: 'undo' | 'redo' };
+type ToastMessage = { text: string; error: boolean; file?: string; renderInfo?: { gpu: boolean; renderer: string }; offer?: 'save' | 'form'; history?: 'undo' | 'redo' };
 
 /** The width of a side panel put away to its rail, in pixels. */
 const RAIL = 40;
@@ -250,7 +250,7 @@ export function ProjectMenu({ project, task, onResult, onError, onVersions, onRe
           onDoubleClick={editTitle}
         >
           <ProjectMark task={task} />
-          <span className={project.title || project.provisionalTitle !== undefined ? 'name' : 'name untitled'} title={project.path}><ProjectTitle project={project} /></span>
+          <span className={project.title || project.provisionalTitle !== undefined ? 'name' : 'name untitled'} data-tip={project.path}><ProjectTitle project={project} /></span>
           <ChevronDown size={13} />
         </button>
       )}
@@ -299,7 +299,7 @@ export function ProjectMenu({ project, task, onResult, onError, onVersions, onRe
               type="button"
               role="menuitem"
               className="icon-item folder-item"
-              title={project.path}
+              data-tip={project.path}
               onClick={() => act(() => window.studio.libraryAction(project.path, 'show'))}
             >
               <FolderOpen size={15} aria-hidden="true" />
@@ -317,6 +317,7 @@ export function ProjectMenu({ project, task, onResult, onError, onVersions, onRe
 }
 
 interface Props {
+  saved: import('../../shared/api').SavedComposer | null;
   project: Project;
   providers: Providers | null;
   /** Takes the providers as they are after one is made the service in use. */
@@ -332,7 +333,7 @@ interface Props {
   onHome(): void;
 }
 
-export function ProjectView({ onGlobalSettings, task, project, providers, onProviders, onSettings, onVoiceSettings, settingsRevision, onChange, onHome }: Props) {
+export function ProjectView({ saved, onGlobalSettings, task, project, providers, onProviders, onSettings, onVoiceSettings, settingsRevision, onChange, onHome }: Props) {
   const { t, t: tr, chinese } = usePreferences();
   const [build, setBuild] = useState<BuildResult | null>(null);
   const [importing, setImporting] = useState(false);
@@ -483,7 +484,7 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
   }, [referenceOn, shownVideo?.id]);
   /** What was last selected in a panel, which goes with the next message unless it is put aside. */
   const [selection, setSelection] = useState<Reference | null>(null);
-  const [refs, setRefs] = useState<Reference[]>([]);
+  const [refs, setRefs] = useState<Reference[]>(saved?.refs ?? []);
   const [pendingMarks, setPendingMarks] = useState<{ items: Reference[]; anchor: HTMLButtonElement; rect: DOMRect } | null>(null);
   const attached = useMemo(() => new Set(refs.flatMap(ref => ref.kind === 'asset' && ref.path ? [ref.path] : [])), [refs]);
   const [feedback, setFeedback] = useState<TrayFeedback | null>(null);
@@ -493,7 +494,7 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
     return () => window.clearTimeout(timer);
   }, [feedback]);
   /** What the person asked for on Home when they created this project, until the assistant sends it. */
-  const [brief, setBrief] = useState<import('../../shared/skill-commands').HomeBrief | null>(null);
+  const [brief, setBrief] = useState<import('../../shared/commands').HomeBrief | null>(null);
   /** The files that came with the brief, kept in the tray through the film's first builds until the brief goes. */
   const briefRefs = useRef<Reference[]>([]);
   function refreshReferences(list: ReferenceList) {
@@ -508,7 +509,7 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
     window.studio.takeBrief().then(
       (taken) => {
         if (!taken) return;
-        setBrief({ text: taken.text, task: taken.task, literal: !taken.task, skills: taken.skills });
+        setBrief({ text: taken.text, task: taken.task, literal: !taken.task });
         // The files that came with it wait in the message's tray, and go with it.
         briefRefs.current = taken.references.map(referenceVideo);
         if (briefRefs.current.length) setRefs(briefRefs.current);
@@ -675,7 +676,7 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
    */
   const [switches, setSwitches] = useState(0);
   /** The composer's words, kept here: a switch of agent draws the assistant again, and must not drop them. */
-  const draft = useRef<import('../../shared/skill-commands').ComposerDraft>({ text: '' });
+  const draft = useRef<import('../../shared/commands').ComposerDraft>(saved?.entry ?? { text: '' });
 
   /**
    * Runs the built-in agent on a service's model: the model made the service's own (one by its address is shown a
@@ -891,9 +892,9 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
       if (exported) {
         const offer = await exportOffer();
         if (offer.offer) {
-          const words = { 0: exported.file.split(/[/\\]/).pop(), 1: exported.renderer };
           afterExport.current = {
-            text: exported.gpu ? translate("Exported {0}, drawn on the GPU ({1})", false, words) : translate("Exported {0}, drawn on the CPU ({1})", false, words),
+            text: exported.file.split(/[/\\]/).pop() || exported.file,
+            renderInfo: { gpu: exported.gpu, renderer: exported.renderer },
             error: false,
             file: exported.file,
             ...offer,
@@ -1818,7 +1819,19 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
             ) : undefined
           }
         >
-          <SystemMessage text={toast.text} error={toast.error} />
+          {toast.renderInfo ? (
+            <span className="export-result">
+              <strong>{tr('Your film is exported')}</strong>
+              <span className="export-filename" title={toast.text}>{toast.text}</span>
+              <small title={toast.renderInfo.renderer}>
+                {toast.renderInfo.gpu
+                  ? tr('drawn on the GPU ({0})', { 0: toast.renderInfo.renderer })
+                  : tr('drawn on the CPU ({0})', { 0: toast.renderInfo.renderer })}
+              </small>
+            </span>
+          ) : (
+            <SystemMessage text={toast.text} error={toast.error} />
+          )}
         </Toast>
       )}
     </main>

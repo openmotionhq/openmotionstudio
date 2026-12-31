@@ -10,6 +10,7 @@ import type { FilmInfo } from '../../shared/preview';
 import { STATE_DIR } from '../project';
 import { subtitlesFile } from './capture';
 import { buildDir, FACES } from './film';
+import { narrationCheck } from './narration-check';
 import { soundFile } from './mix';
 import { pngSquares } from './review';
 import type { PhotoStage } from './stage';
@@ -83,7 +84,7 @@ export function projectInputs(dir: string, inputs: string[]): string[] {
  * (the Studio's version, which carries the runtime and the preview core). A file gone is part of it, as gone.
  */
 export async function contentRevision(dir: string, inputs: string[], files: string[], engine: string): Promise<string> {
-  const hash = createHash('sha256').update(`engine\0${engine}\0`);
+  const hash = createHash('sha256').update(`narration-v1\0engine\0${engine}\0`);
   for (const path of [...new Set([...projectInputs(dir, inputs), ...files])].sort()) {
     const digest = await digestOf(join(dir, path)).catch((error: NodeJS.ErrnoException) => {
       if (error.code === 'ENOENT') return 'gone';
@@ -224,8 +225,6 @@ export async function verifyFilm(host: VerifyHost, loop: boolean): Promise<Verif
   if (!start.result.ok) checks.push({ name: 'build', ok: false, text: `The film does not build:\n${start.result.errors.join('\n')}` });
   else {
     const review = await host.review(start.result);
-    const lines = review.film?.voice ? review.film.scenes.flatMap((scene) => scene.lines).filter((line) => line.text.trim()) : [];
-    const waiting = lines.filter((line) => !review.film?.speech[line.id]);
     if (review.film) {
       files = merged(await playedFiles(dir, review.film), host.served());
       changed = (await contentRevision(dir, start.inputs, [], host.engine)) !== imported;
@@ -241,12 +240,15 @@ export async function verifyFilm(host: VerifyHost, loop: boolean): Promise<Verif
       ok: !failing.length,
       text: [
         failing.length ? `${failing.length} problem${failing.length === 1 ? '' : 's'}:` : `${review.checkedFrames} frames drew without errors and drew the same when drawn again out of order.`,
-        ...(waiting.length ? [`Narration incomplete: ${waiting.length} of ${lines.length} lines are waiting in Voice. Do not report narration as complete. Missing: ${waiting.map((line) => line.id).join(', ')}.`] : []),
         ...failing.map((issue) => `- ${issue.text}`),
         ...(warnings.length ? [`${warnings.length} warning${warnings.length === 1 ? '' : 's'} to weigh:`, ...warnings.map((issue) => `- ${issue.text}`)] : []),
         ...(reminded.length ? ['For the person to confirm in the check panel (tell them; only they can):', ...reminded.map((issue) => `- ${issue.text}`)] : []),
       ].join('\n'),
     });
+    if (review.film) {
+      const narration = await narrationCheck(dir, review.film);
+      if (narration) checks.push(narration);
+    }
     if (loop && review.film) {
       const stage = await host.open(start.result.version);
       try {

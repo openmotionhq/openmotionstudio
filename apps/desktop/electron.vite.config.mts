@@ -3,6 +3,7 @@ import { defineConfig } from 'electron-vite';
 
 export default defineConfig({
   main: {
+    build: { rollupOptions: { input: { index: 'src/main/index.ts', observability: 'src/main/observability/worker.ts' } } },
     // A dev build's control server (ADR 0023): bundled in `electron-vite dev`, or in a build asked for it with
     // OMS_DEV_CONTROL=1 (scripts/test-dev-control.mjs); never in the build `pnpm package` ships.
     define: {

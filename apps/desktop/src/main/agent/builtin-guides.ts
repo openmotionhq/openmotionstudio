@@ -1,10 +1,25 @@
+import videoBreakdown from '../../../../../skills/oms-video-breakdown/SKILL.md?raw';
+import videoBreakdownStudio from '../../../../../skills/oms-video-breakdown/references/studio.md?raw';
+import videoRecreate from '../../../../../skills/oms-video-recreate/SKILL.md?raw';
+import videoRecreateStudio from '../../../../../skills/oms-video-recreate/references/studio.md?raw';
+import motionExtract from '../../../../../skills/oms-motion-extract/SKILL.md?raw';
+import motionExtractStudio from '../../../../../skills/oms-motion-extract/references/studio.md?raw';
 import type { BuiltinId } from '../../shared/builtin-commands';
 
 const readOnly = 'Read only. Do not edit files, import assets, synthesize speech, change the playbook or export a film.';
 const linked = 'Use only the linked playbook. If unavailable, explain that this requires a film made from a playbook and stop.';
-const speech = `Run check to identify scenes and line IDs. Confirm the configured voice with list_voices. Do not edit files, change voices or replace personal recordings. Before any billed synthesis, describe the scope and voice and get the person's approval for that scope. Never invent a price. If nothing needs synthesis, stop. After voice_lines, check timing against the speech with check, then verify_film. Report reused, generated and unfinished lines only as supported by the results. Never retry a paid failure automatically.`;
+const speech = `Run check to identify scenes and stable Line IDs. Missing AI takes are expected before synthesis. If the script or <Film voice> is absent, report what needs authoring first. Never substitute a mixed Sound for editable takes. Confirm the configured voice with list_voices. Do not edit files, change voices or replace personal recordings. Before any billed synthesis, describe the scope and voice and get the person's approval for that scope. Never invent a price. If nothing needs synthesis, stop. After voice_lines, check timing against the speech with check, then verify_film. Report reused, generated and unfinished lines only as supported by the results. Never retry a paid failure automatically.`;
+
+function referenceGuide(source: string, studio: string) {
+  const workflow = source.split(/^## Workflow\s*$/m)[1]?.trim();
+  if (!workflow || !studio.trim()) throw new Error('Missing reference workflow');
+  return studio.trim() + '\n\n' + workflow;
+}
 
 const guides: Record<BuiltinId, string> = {
+  'video-breakdown': referenceGuide(videoBreakdown, videoBreakdownStudio),
+  'video-recreate': referenceGuide(videoRecreate, videoRecreateStudio),
+  'motion-extract': referenceGuide(motionExtract, motionExtractStudio),
   storyboard: `${readOnly} Return the storyboard in conversation, not a film or film.md. Use the brief, any supplied references and linked playbook. Ask only about missing essentials. State the intended audience, format and duration. For each shot give a time range, visible action, text, narration, sound and transition; make ranges contiguous and total the target duration. Separate assumptions from supplied facts. Stop at the outline.`,
 
   'playbook-create': `Inspect this film's brief, scenes, parts and assets. If there is no film to learn from, explain what is missing. Use ask_person to settle what every episode keeps and what each supplies. Distinguish reusable composition, timing, voice and motion choices from episode-specific content. Call draft_playbook with a name, one-sentence summary, reusable files (keep), per-film folders (leave) and external needs. Write Brief, Inputs with locations, Structure, Craft, a testable Checklist and only confirmed recurring House rules. Offer a new draft for review, not a saved playbook. Never replace a linked playbook or write PLAYBOOK.md in the project.`,

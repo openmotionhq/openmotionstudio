@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { connect } from '../../observability/signals';
 import type { AgentEvent, Approval, ApprovalAnswer } from '../../../shared/api';
 import { CLAUDE_DENIED, CLAUDE_TOOLS, ClaudeAdapter, ClaudeSession, claudeApproval, claudeArgs, claudeSkillFile, resultNotice, writeClaudeSkill, translateClaude, type ClaudeReading } from '../claude';
 import type { Place } from '../codex';
@@ -387,8 +388,11 @@ describe('Claude Code, replayed from its transcripts', () => {
 
   it('plays its to-do list as the plan, its own compaction as a divider, and how full the context ends', async () => {
     const played = await replay('claude-plan-and-compaction');
+    const details = vi.fn();
+    connect(played.emit, details);
     try {
       const outcome = await played.session.turn(run('Make the title bigger.'), played.emit, new AbortController().signal);
+      expect(details).toHaveBeenCalledWith({ kind: 'compact-metadata', reason: 'auto', before: 152052 });
       expect(outcome).toMatchObject({ ok: true, notice: undefined, spent: { calls: 3, costUsd: 0.1205 } });
       expect(played.events).toEqual([
         {

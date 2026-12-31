@@ -71,11 +71,13 @@ export function PlanCard({ plan, live = false }: { plan: Plan; live?: boolean })
 }
 
 /** A divider in the conversation: what was compacted, recovered, switched or reset, said once. */
-export function Marker({ item }: { item: Extract<ChatItem, { kind: 'marker' }> }) {
+export function Marker({ item, inspect }: { item: Extract<ChatItem, { kind: 'marker' }>; inspect?: () => void }) {
+  const { t: tr } = usePreferences();
   return (
     <p className={`marker ${item.marker}`}>
       <span>
         <SystemMessage text={item.text} />
+        {item.marker === 'compacted' && inspect && <button type="button" className="obs-marker" onClick={inspect}>{tr("Context history")}</button>}
       </span>
     </p>
   );

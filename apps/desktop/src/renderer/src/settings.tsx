@@ -43,7 +43,6 @@ import { MyVoiceClones, MyVoiceList, StarVoice } from './my-voice';
 import { MicrophoneCard } from './voice-view';
 import { ServiceMark } from './provider-logo';
 import { Toast } from './toast';
-import { OfficialSkills } from './official-skills';
 import { pluginText, type VoiceManifest } from '../../../../../plugins/sdk/plugin';
 import { BY_ADDRESS, ServiceFields, ServiceTiles, WayChoice, fromView, fromWay, wayOf } from './model-service';
 
@@ -586,7 +585,7 @@ function WorkspacePane() {
       <div className="fields">
         <label className="wide">
           <Translated text="Default workspace" />
-          <input type="text" className="mono" readOnly aria-label={tr("Default workspace")} value={workspace?.path ?? ''} placeholder={tr("Loading…")} title={workspace?.path} />
+          <input type="text" className="mono" readOnly aria-label={tr("Default workspace")} value={workspace?.path ?? ''} placeholder={tr("Loading…")} data-tip={workspace?.path} />
         </label>
       </div>
       <div className="actions">
@@ -1251,7 +1250,7 @@ function McpPane({ onSaved }: { onSaved(): void }) {
                   checked={s.enabled}
                   disabled={busy}
                   aria-label={tr('Give its tools to every agent')}
-                  title={tr('Give its tools to every agent')}
+                  data-tip={tr('Give its tools to every agent')}
                   onChange={(e) => void act(() => window.studio.saveMcpServer(turn(s, e.target.checked)))}
                 />
                 <button type="button" className="button" disabled={busy || s.needs !== null} onClick={() => void test(s.id)}><RefreshCw size={14} /> <Translated text="Test" /></button>
@@ -1484,7 +1483,6 @@ export const settingsSections = (chinese: boolean) => [
   ['assistants', 'Assistants', Bot],
   ['voices', chinese ? 'Voice services' : 'Voice', Mic],
   ['tools', 'MCP Tools', Wrench],
-  ['skills', 'Skills', Puzzle],
 ] as const;
 export type SettingsSection = ReturnType<typeof settingsSections>[number][0];
 
@@ -1660,7 +1658,6 @@ export function Settings({
   const [cameFrom, setCameFrom] = useState<false | 'elsewhere'>(() => (back && opened ? 'elsewhere' : false));
   /**
    * The Studio's plugins (ADR 0029): an Add dialog offers those of its kind not added yet, a page removes its own, and
-   * Skills lists the Studio's own.
    */
   const [plugins, setPlugins] = useState<PluginListing[] | null>(null);
   const models = useContext(ModelCatalogue);
@@ -1872,7 +1869,7 @@ export function Settings({
       className="studio-settings"
       ref={page}
       onInputCapture={() => {
-        if (section === 'general' || section === 'tools' || section === 'skills') return;
+        if (section === 'general' || section === 'tools') return;
         continuation.current = null;
         setDirty(true);
         setNotice(null);
@@ -1969,8 +1966,6 @@ export function Settings({
           </>
         ) : section === 'tools' ? (
           <McpPane onSaved={markSaved} />
-        ) : section === 'skills' ? (
-          <OfficialSkills />
         ) : <>
         {!opened ? (
         <div className="settings-services">

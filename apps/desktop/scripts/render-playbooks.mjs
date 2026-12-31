@@ -14,6 +14,7 @@ import ffmpeg from 'ffmpeg-static';
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 /** The moment a playbook's cover is taken: its first scene, settled. */
 const POSTER_AT = 1.5;
+const only = process.argv[2];
 /** A playbook folder's hash: each file's path and bytes, in path order (examples.test.ts takes it the same way). */
 async function folderHash(dir) {
   const hash = createHash('sha256');
@@ -55,7 +56,8 @@ require(${JSON.stringify(join(desktop, 'out', 'main', 'index.js'))});
   const win = await until(() => BrowserWindow.getAllWindows()[0], 'main window');
   const home = win.webContents;
   await until(async () => !home.isLoading() && await js(home, '!!window.studio'), 'home');
-  const examples = (await js(home, 'window.studio.playbooks()')).filter((t) => t.place === 'builtin');
+  const examples = (await js(home, 'window.studio.playbooks()')).filter((t) => t.place === 'builtin' && (!${JSON.stringify(only)} || t.id === ${JSON.stringify(only)}));
+  if (!examples.length) throw new Error('No matching built-in playbook');
   const manifest = {};
   for (const example of examples) {
     const known = new Set(webContents.getAllWebContents().map((w) => w.id));
@@ -68,6 +70,7 @@ require(${JSON.stringify(join(desktop, 'out', 'main', 'index.js'))});
     target = null;
     manifest[example.id] = { seconds: example.seconds };
     console.log('Exported ' + example.id);
+    if (only) break; // The isolated app exits after writing this export's manifest.
     editorWindow(editor).close();
     await until(() => editor.isDestroyed(), example.id + ' editor released');
   }
@@ -76,7 +79,7 @@ require(${JSON.stringify(join(desktop, 'out', 'main', 'index.js'))});
 })().catch((error) => { console.error(error); app.exit(1); });
 `);
 
-const env = { ...process.env };
+const env = { ...process.env, OMS_PLAYBOOKS_DIR: join(temp, 'playbooks') };
 delete env.ELECTRON_RUN_AS_NODE;
 const code = await new Promise((done) => {
   const child = spawn(electron, [join(temp, 'runner.cjs')], { env, stdio: 'inherit', windowsHide: true });
@@ -101,6 +104,6 @@ for (const id of Object.keys(manifest)) {
   run(['-ss', String(POSTER_AT), '-i', full, '-frames:v', '1', '-vf', 'scale=1280:-2', '-q:v', '3', join(desktop, 'resources', 'playbooks', id, 'cover.jpg')]);
   console.log(`Took ${id}'s cover.jpg`);
 }
-await writeFile(join(desktop, 'scripts', 'playbook-covers.json'), JSON.stringify(manifest, null, 2) + '\n');
+await writeFile(join(desktop, 'scripts', 'playbook-covers.json'), JSON.stringify(only ? { ...JSON.parse(await readFile(join(desktop, 'scripts', 'playbook-covers.json'), 'utf8')), ...manifest } : manifest, null, 2) + '\n');
 await rm(temp, { recursive: true, force: true });
 console.log('Covers taken.');

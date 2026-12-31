@@ -127,7 +127,7 @@ describe('headlessShellDigest', () => {
 
   it('refuses a folder holding a link, which could point anywhere', async () => {
     const at = await folder(join(scratch, 'shell'), { 'a.txt': 'alpha' });
-    await symlink(join(at, 'a.txt'), join(at, 'b.txt'));
+    await symlink(process.platform === 'win32' ? at : join(at, 'a.txt'), join(at, 'b.txt'), process.platform === 'win32' ? 'junction' : undefined);
     expect(headlessShellDigest(at)).toBeUndefined();
   });
 });

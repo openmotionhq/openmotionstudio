@@ -5,11 +5,6 @@ import { App } from '../../src/renderer/src/app';
 import { PreferencesProvider } from '../../src/renderer/src/preferences';
 import '../../src/renderer/src/styles.css';
 // The voice plugins' own manifests, as the main process reads them (docs/tech/plugins.md).
-import samples from '../../../../scripts/skill-site/catalogue.json';
-import breakdown from '../../../../skills/oms-video-breakdown/oms.json';
-import remake from '../../../../skills/oms-video-recreate/oms.json';
-import shorts from '../../../../skills/oms-story-shorts/oms.json';
-import extract from '../../../../skills/oms-motion-extract/oms.json';
 import azure from '../../../../plugins/voice/azure/oms.json';
 import elevenlabs from '../../../../plugins/voice/elevenlabs/oms.json';
 import minimax from '../../../../plugins/voice/minimax/oms.json';
@@ -47,12 +42,8 @@ function publishUpdate(change: Partial<StudioUpdate>) {
 }
 const agentListeners = new Set<(event: unknown) => void>();
 const agentEvent = (event: unknown) => agentListeners.forEach(listen => listen(event));
-const installed = new Map<string, string>();
-let personal = false;
 let offline = false;
-let attempts = 0;
-const sentPersonal: string[][] = [];
-const sentSkills: (string | undefined)[] = [];
+const sentCommands: (string | undefined)[] = [];
 const settingsListeners = new Set<() => void>();
 let finishTurn: () => void;
 let queue: MessageQueueState = { items: [], canSteer: true };
@@ -63,41 +54,17 @@ function publishQueue(change: Partial<MessageQueueState>) {
   queue = { ...queue, ...change };
   queueListener(queue);
 }
-let homeBrief: { text: string; task?: { key: string; version?: string }; skills: string[]; references: [] } | null = null;
+let homeBrief: { text: string; task?: { key: string; version?: string }; references: [] } | null = null;
 let testingBrief = false;
 const api = {
-  createProject: async (text: string, _agent: unknown, _files: unknown, task?: { key: string; version?: string }, skills: string[] = []) => {
-    homeBrief = { text, task, skills, references: [] };
+  createProject: async (text: string, _agent: unknown, _files: unknown, task?: { key: string; version?: string }) => {
+    homeBrief = { text, task, references: [] };
   },
   references: async () => ({ references: [] }), takeBrief: async () => {
     const taken = homeBrief;
     homeBrief = null;
     return taken;
   },
-  skills: async () => testingBrief ? ['alpha', 'beta', 'gamma', 'delta'].map(name => ({ name, description: name, bytes: 1, origin: null })) : editor ? [{ name: 'export', description: 'My old export skill', bytes: 1, origin: null }] : !personal ? [] : [
-    { name: 'brand-intro', description: '按品牌配色制作片头，保留标志和标题动画。', bytes: 180, origin: { kind: 'made' } },
-    { name: 'caption-style', description: '为访谈视频统一字幕样式与重点词标注。', bytes: 200, origin: { kind: 'installed', from: 'studio/captions' } },
-  ],
-  skillText: async (name: string) => ({ name, description: 'Example', body: 'Example' }),
-  agentSkills: async () => [],
-  previewSkill: async () => ({ id: 'local', fields: { name: 'my-intro', description: 'My intro', body: 'Example' }, from: 'local', text: 'Example', left: [] }),
-  installSkill: async () => {},
-  uninstallSkill: async () => {},
-  saveSkill: async () => {},
-  previewOfficialSkill: async (_id: string, digest?: string) => digest ? 'New guide' : 'Current guide',
-  officialSkills: async () => ({ offline, items: [breakdown, remake, extract, shorts].flatMap(p => {
-    const current = installed.get(p.id);
-    const latest = p === breakdown ? '1.2.0' : p.version;
-    if (offline && !current) return [];
-    return [{ ...p, current, listed: !offline, sample: p === breakdown ? samples['oms-video-breakdown'] : p === shorts ? samples['oms-story-shorts'] : undefined,
-      ...(!offline && latest !== current && { latest, digest: latest }) }];
-  }) }),
-  changeOfficialSkill: async (id: string, digest: string | null) => {
-    if (!digest) { installed.delete(id); return; }
-    if (id === remake.id && ++attempts === 1) throw new Error('Download interrupted');
-    installed.set(id, digest);
-  },
-  skillCommands: async () => [breakdown, remake, extract, shorts].filter(p => installed.has(p.id)).map(p => ({ ...p, current: installed.get(p.id) })),
   onSettingsChanged: (listener: () => void) => { settingsListeners.add(listener); return () => settingsListeners.delete(listener); },
   onAgentEvent: (listen: typeof agentEvent) => { agentListeners.add(listen); return () => agentListeners.delete(listen); },
   browserState: async () => ({ driver: 'person' }),
@@ -115,18 +82,17 @@ const api = {
     if (action.type === 'edit') publishQueue({ items: queue.items.map(item => item.id === action.id ? { ...item, text: action.text } : item) });
   },
   stopAgent: async () => { finishTurn(); },
-  sendMessage: async (_text: string, _marks: unknown, _refs: unknown, _version: number, _chips: string[], skill?: string) => {
-    sentPersonal.push(_chips);
-    sentSkills.push(skill);
+  sendMessage: async (_text: string, _marks: unknown, _refs: unknown, _version: number, skill?: string) => {
+    sentCommands.push(skill);
     if (_text === 'Stop this turn') {
       await new Promise<void>(resolve => { finishTurn = resolve; });
       agentEvent({ type: 'end' });
       return { ok: false };
     }
     if (_text === '/review first pass') await new Promise<void>(resolve => { finishTurn = resolve; });
-    if (sentSkills.length === 1 || _text === 'Plan my film') {
+    if (sentCommands.length === 1 || _text === 'Plan my film') {
       if (_text === 'Plan my film') agentEvent({ type: 'builtin-task', id: 'storyboard' });
-      const id = 'shot-plan-' + sentSkills.length;
+      const id = 'shot-plan-' + sentCommands.length;
       agentEvent({ type: 'tool', id, name: 'ask_person', summary: 'Confirm', ask: { question: '确认分镜？', options: ['按此制作'] } });
       agentEvent({ type: 'tool-result', id, ok: true, text: 'Waiting' });
     } else agentEvent({ type: 'text', text: 'Done' });
@@ -167,9 +133,11 @@ const api = {
   openTask: async (path: string) => { openedTasks.push(path); },
   showHome: async (target?: SettingsTarget) => { homeRequests.push(target); },
   onShowSettings: (listener: typeof showSettings) => { showSettings = listener; return () => {}; },
+  playbookStatus: async () => null,
   playbooks: async () => [{place:'builtin', folder:'data', id:'data', name:'A story in numbers', name_zh:'用数字讲故事', summary:'Turn a change into a clear visual.', summary_zh:'把变化讲成清楚的画面。', version:1, needs:[], seconds:7, origin:{from:'builtin', id:'data', version:1}, updated:'', history:[], leave:[], missing:[], tooNew:false}],
+  readComposer: async () => null, saveComposer: async () => {},
   lastBuild: async () => testingBrief ? { ok: false, version: 1, errors: ['fixture'] } : null, projectUsage: async () => null,
-  conversation: async () => ({ items: [], running: false, skills: [] }), projectAssets: async () => [], projectMotions: async () => [], history: async () => [],
+  conversation: async () => ({ items: [], running: false }), projectAssets: async () => [], projectMotions: async () => [], history: async () => [],
 };
 window.studio = new Proxy(api, {get(target, key: string) {
   if (key in target) return (target as any)[key];
@@ -220,7 +188,7 @@ const nav = async (label: string) => action(() => { const found = Array.from(doc
   const rows = () => Array.from(document.querySelectorAll<HTMLButtonElement>('.open-projects-list button'));
   const film = (path: string) => ({ name: 'Long title '.repeat(20), path, display: path, film: true });
   await action(() => updateTasks([{ project: film('/a'), status: 'waiting' }, { project: film('/b'), status: 'running', progress: 0.42 }]));
-  assert(rows().length === 2 && rows()[0].querySelector('[aria-label="等待确认"]') && rows()[1].querySelector('[title="进行中 42%"]'), 'Open projects need live status');
+  assert(rows().length === 2 && rows()[0].querySelector('[aria-label="等待确认"]') && rows()[1].querySelector('[data-tip="进行中 42%"]'), 'Open projects need live status');
   assert(rows()[1].querySelector('circle[stroke-dasharray="42 100"]') && !rows()[1].querySelector('.turning'), 'Known progress must fill the ring without spinning');
   assert(rows().every(row => row.scrollWidth <= row.clientWidth), 'Long names must leave room for status');
   assert(document.querySelectorAll('.project-more > button').length === 1, 'A project card should have no secondary opening mode');
@@ -237,15 +205,18 @@ const nav = async (label: string) => action(() => { const found = Array.from(doc
     await action(() => updateTasks([task]));
     const ring = rows()[0].querySelector<HTMLElement>('.task-ring');
     const card = document.querySelector('.project-art .task-ring');
-    assert(ring?.title && ring.querySelector('svg circle') && !ring.innerText && ring.classList.contains(status) && ring.isEqualNode(card), 'Sidebar and card need the same accessible ring: ' + status);
-    assert(!!ring!.querySelector('.turning') === (status === 'running'), 'Only indeterminate work should spin');
-    const rect = ring!.getBoundingClientRect();
-    for (const marker of [ring!, card!]) {
-      const { width, height, borderRadius } = getComputedStyle(marker);
-      assert(parseFloat(width) >= 12 && parseFloat(width) <= 14 && height === width && borderRadius === '50%', `Use a small circular marker without a badge: ${status} ${width} × ${height}, radius ${borderRadius}`);
+    assert(card?.getAttribute('aria-label') && card.classList.contains(status), 'Accessible card status: ' + status);
+    const mark = rows()[0].querySelector('.project-mark');
+    assert(mark?.querySelector('svg'), 'Project icon missing');
+    if (status === 'idle') {
+      assert(!ring, 'Idle projects use the plain film icon');
+      continue;
     }
-    const rail = rows()[0].getBoundingClientRect().left + parseFloat(getComputedStyle(rows()[0], '::before').left) + 0.5;
-    assert(Math.abs(rect.left + rect.width / 2 - rail) < 1, 'Status must sit on the sidebar line');
+    assert(ring?.getAttribute("data-tip") && ring.isEqualNode(card), 'Card and sidebar should describe the same status');
+    assert(!!ring!.querySelector('.turning') === (status === 'running'), 'Only indeterminate work should spin');
+    const size = status === 'running' ? '8px' : '6px';
+    assert(getComputedStyle(ring!).width === size && getComputedStyle(ring!).height === size, 'Status marker size');
+    assert(getComputedStyle(card!).width === '13px', 'Card status size');
   }
   await action(() => updateTasks([]));
   assert(!document.querySelector('.open-projects'), 'Empty list should leave the original navigation');
@@ -313,46 +284,7 @@ const nav = async (label: string) => action(() => { const found = Array.from(doc
   assert(text().includes('在 Azure 门户创建语音资源') && text().includes('获取音色列表'), 'Voice help not localized');
   // Its page ends with taking it out of the Studio, which says where it comes back from.
   assert(text().includes('从 Studio 移除') && text().includes('添加配音服务'), 'A voice service cannot be removed');
-  assert(document.querySelector('nav[aria-label="设置"] [aria-label="MCP 工具"] + [aria-label="技能"]'), 'Skills belongs below Tools in Settings');
-  await nav('技能');
-  assert(!document.querySelector('[data-skill-id]') && text().includes('还没有安装技能'), 'A fresh library must not preinstall commands');
-  await action(() => button('发现技能').click());
-  assert(document.querySelectorAll('[data-skill-id] .primary').length === 4, 'Discover must offer each command for installation');
-  await action(() => document.querySelector<HTMLButtonElement>('[data-skill-id="story-shorts"] .skill-open')!.click());
-  const cartoon = document.querySelector('.skill-story')!;
-  assert(cartoon.textContent?.includes('最后一格') && cartoon.querySelector('img') && text().includes('夜班职员'), 'Missing ink cartoon and story prompt');
-  await action(() => cartoon.closest('dialog')!.dispatchEvent(new Event('cancel', { cancelable: true })));
-  await nav('通用');
-  offline = true;
-  personal = true;
-  installed.set(breakdown.id, breakdown.version);
-  await nav('技能');
-  assert(text().includes('我的技能') && text().includes('/video-breakdown'), 'Skills page not localized');
-  const tabs = document.querySelectorAll<HTMLButtonElement>('.skill-browser [role=tab]');
-  assert(tabs.length === 2 && tabs[0]!.textContent?.startsWith('我的技能') && tabs[0]!.ariaSelected === 'true' &&
-    tabs[1]!.textContent?.startsWith('发现') && !text().includes('内置命令'), 'Only My skills and Discover belong in Skills');
-  const skillTab = (i: number) => action(() => tabs[i]!.click());
-  assert(document.querySelector('.skill-grid [data-skill="brand-intro"] .skill-open'), 'Missing personal card');
-  const checkSkillToolbar = () => assert(document.querySelector('.page-search + [data-action="install-skill"] + [role="tablist"]') &&
-    !document.querySelector('[data-action="create-skill"]'), 'Only Install belongs between search and the skill tabs');
-  checkSkillToolbar();
-  const command = document.querySelector<HTMLElement>('[data-skill-id="video-breakdown"]')!;
-  assert(!command.querySelector('.skill-card-actions .quiet'), 'Open details from the card, not a Preview button');
-  const opener = command.querySelector<HTMLButtonElement>('.skill-open')!;
-  for (const card of [command, document.querySelector<HTMLElement>('[data-skill="brand-intro"]')!]) {
-    const trigger = card.querySelector<HTMLButtonElement>('.skill-open')!;
-    trigger.focus();
-    assert(document.activeElement === trigger && getComputedStyle(trigger).outlineStyle === 'none' &&
-      getComputedStyle(card).outlineStyle === 'solid', 'Focus must outline the entire skill card, not its title');
-  }
-  command.scrollIntoView({ block: 'center' });
-  const bounds = command.getBoundingClientRect();
-  assert(document.elementFromPoint(bounds.right - 6, bounds.bottom - 6) === opener,
-    'Keep the card padding clickable without a Preview button');
-  const hasFilm = () => document.querySelector('[data-skill-id="film"]');
-  assert(!hasFilm(), 'Always-on context must not appear in My skills');
-  await action(() => tabs[0]!.dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true})));
-  assert(tabs[1]!.ariaSelected === 'true' && document.activeElement === tabs[1], 'Keyboard navigation failed');
+  assert(!document.querySelector('nav [aria-label="技能"]'), 'No Skills page');
   const feedback = (part: string) => {
     const messages = document.querySelectorAll<HTMLElement>('.toast[role="status"]');
     const toast = messages[0]!;
@@ -360,62 +292,6 @@ const nav = async (label: string) => action(() => { const found = Array.from(doc
       'Expected one floating success message: ' + part);
     return toast;
   };
-  checkSkillToolbar();
-  assert(!hasFilm(), 'Always-on context must not appear in Discover');
-  assert(!document.querySelector('.skill-grid [data-skill]'), 'Personal cards belong in My skills');
-  assert(!document.querySelector('[data-skill-id]') && !tabs[1]!.querySelector('.count') && text().includes('仍可离线使用'), 'Offline Discover must not invent available skills');
-  offline = false;
-  await action(() => window.dispatchEvent(new Event('online')));
-  assert(document.querySelectorAll('[data-skill-id]').length === 4 && tabs[1]!.querySelector('.count')?.textContent === '4', 'Reconnecting must refresh the index');
-  const install = () => action(() => document.querySelector<HTMLButtonElement>('[data-skill-id="video-recreate"] .primary')!.click());
-  await install();
-  assert(document.querySelector('.skill-browser [role=alert]'), 'Failed download must be visible');
-  await install();
-  assert(document.body === feedback('/video-recreate').parentElement, 'An installation must not push the grid down');
-  const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-skill-id]'));
-  assert(cards.length === 4 && new Set(cards.map(card => card.offsetHeight)).size === 1, 'Installed, available and updatable cards must stay equally tall');
-  const status = document.querySelector<HTMLElement>('[data-skill-id="video-recreate"] .skill-installed')!;
-  assert(status.textContent?.includes('已安装') && Math.abs(status.getBoundingClientRect().right - status.parentElement!.getBoundingClientRect().right) < 1,
-    'Keep the installed status at the right edge of the action row');
-  await skillTab(0);
-  assert(document.querySelector('[data-skill-id="video-recreate"]'), 'Retry did not install');
-  await action(() => document.querySelector<HTMLButtonElement>('[data-skill-id="video-breakdown"] .skill-open')!.click());
-  const story = document.querySelector('.skill-story')!;
-  assert(story.textContent?.includes('跟着一条弧线逛香港') &&
-    story.querySelector('img')?.getAttribute('src')?.endsWith('/skills/demos/city.gif?v=1'), 'Missing illustrated breakdown');
-  await action(() => story.querySelector<HTMLButtonElement>('.story-frames button')!.click());
-  const enlarged = story.querySelector('dialog[open]')!;
-  await action(() => enlarged.dispatchEvent(new Event('cancel', { cancelable: true })));
-  assert(!story.querySelector('dialog[open]') && story.closest('dialog[open]'), 'Escape must only close the enlarged frame');
-  assert(text().includes('输出示例') && text().includes('reference.mp4'), 'Missing sample');
-  await action(() => document.querySelectorAll('dialog summary')[1]!.click());
-  assert(text().includes('New guide') && installed.get(breakdown.id) === breakdown.version, 'Preview must not install');
-  assert(text().includes('另存为个人技能') && text().includes('选中 /video-breakdown'), 'Installed command should explain customization');
-  offline = true;
-  await action(() => document.querySelector<HTMLButtonElement>('dialog footer .primary')!.click());
-  assert(installed.get(breakdown.id) === '1.2.0' && text().includes('已安装 · v1.2.0'), 'Catalog update failed');
-  assert(feedback('/video-breakdown v1.2.0').closest('dialog[open]'), 'Update feedback must remain visible above the preview');
-  await action(() => document.querySelector<HTMLElement>('dialog summary')!.click());
-  assert(text().includes('Current guide'), 'Installed instructions unavailable offline');
-  const uninstall = () => action(() => document.querySelector<HTMLButtonElement>('dialog footer button')!.click());
-  await uninstall();
-  assert(installed.has(breakdown.id) && text().includes('从所有作品中移除此命令'), 'Confirmation missing');
-  await uninstall();
-  assert(!installed.has(breakdown.id) && !document.querySelector('[data-skill-id="video-breakdown"]') &&
-    feedback('已卸载 /video-breakdown').parentElement === document.body, 'Offline uninstall failed');
-  const skillAction = (id: string) => action(() => document.querySelector<HTMLButtonElement>(`[data-action="${id}"]`)!.click());
-  await skillAction('install-skill');
-  await action(() => document.querySelector<HTMLButtonElement>('[data-install-tab="files"]')!.click());
-  await skillAction('install-skill-file');
-  await skillAction('confirm-install-skill');
-  feedback('已安装 /my-intro');
-  await skillAction('edit-skill');
-  await skillAction('save-skill');
-  feedback('已保存 /brand-intro');
-  await skillAction('uninstall-skill');
-  await skillAction('confirm-uninstall-skill');
-  feedback('已卸载 /brand-intro');
-  offline = false;
   await nav('创作助手');
   await action(() => document.querySelector<HTMLButtonElement>('.settings-services [data-agent]')!.click());
   assert(text().includes('浏览器会打开它的登录页面'), 'Agent help not localized');
@@ -444,7 +320,7 @@ const nav = async (label: string) => action(() => { const found = Array.from(doc
   assert(!document.querySelector('.home-nav button[aria-label="诊断"]'), 'Diagnostics still has a sidebar entry');
   offline = true;
   await nav('帮助');
-  assert(document.querySelectorAll('[data-builtin]').length === 7 && !document.querySelector('[data-action="install-skill"], [data-skill], [data-skill-id]') &&
+  assert(document.querySelectorAll('[data-builtin]').length === 8 && !document.querySelector('[data-action="install-skill"], [data-skill], [data-skill-id]') &&
     !text().includes('仍可离线使用'), 'Built-in groups should work offline without installation controls');
   const filterCommands = (value: string) => action(() => {
     const field = document.querySelector<HTMLInputElement>('.command-help input[type="search"]')!;
@@ -452,7 +328,7 @@ const nav = async (label: string) => action(() => { const found = Array.from(doc
     field.dispatchEvent(new Event('input', { bubbles: true }));
   });
   await filterCommands('/playbook-query');
-  const showPlaybook = document.querySelector<HTMLButtonElement>('[data-builtin="Playbook"] .skill-open')!;
+  const showPlaybook = document.querySelector<HTMLButtonElement>('[data-builtin="Playbook"] .command-open')!;
   assert(showPlaybook && document.querySelectorAll('[data-builtin]').length === 1, 'Slash search should find a group by a member command');
   await action(() => {showPlaybook.focus(); showPlaybook.click();});
   const dialog = document.querySelector<HTMLDialogElement>('dialog[open]')!;
@@ -462,11 +338,11 @@ const nav = async (label: string) => action(() => { const found = Array.from(doc
   const write = navigator.clipboard.writeText;
   try {
     navigator.clipboard.writeText = async value => {example = value;};
-    await action(() => dialog.querySelector<HTMLButtonElement>('.skill-example button')!.click());
-    assert(example && !example.startsWith('/') && example === dialog.querySelector('.skill-example span')!.textContent, 'Copy the natural-language example only');
+    await action(() => dialog.querySelector<HTMLButtonElement>('.command-example button')!.click());
+    assert(example && !example.startsWith('/') && example === dialog.querySelector('.command-example span')!.textContent, 'Copy the natural-language example only');
     const first = feedback('复制');
     assert(dialog.contains(first), 'Feedback must be accessible above the modal backdrop');
-    await action(() => dialog.querySelector<HTMLButtonElement>('.skill-example button')!.click());
+    await action(() => dialog.querySelector<HTMLButtonElement>('.command-example button')!.click());
     assert(first !== feedback('复制'), 'Repeated feedback must restart the toast timer');
   } finally {navigator.clipboard.writeText = write;}
   await switchLanguage('en');
@@ -509,6 +385,7 @@ const nav = async (label: string) => action(() => { const found = Array.from(doc
   await action(() => updateTasks([exported]));
   assert(!text().includes('在文件夹中显示'), 'A foreground export must not get a second result toast');
   await action(() => updateTasks([{ ...exported, restored: true }]));
+  assert(text().includes('在文件夹中显示'), 'Restored task did not show: ' + text().slice(-400));
   await action(() => button('在文件夹中显示').click());
   assert(shownExports === 1 && !hasDraft(), 'Restored export must reveal the trusted output without blocking close');
   await action(() => document.querySelector<HTMLButtonElement>('.toast .toast-close')!.click());
@@ -524,7 +401,7 @@ const nav = async (label: string) => action(() => { const found = Array.from(doc
   assert(text().includes('Encoder <failed-output> refused') && !document.querySelector('failed-output'), 'Failure details must be available as text');
   await action(() => updateTasks([{ project, status: 'waiting' }]));
   assert(!text().includes('Encoder'), 'A new task must replace the previous result');
-  assert(document.querySelector('.assistant .task-ring.waiting') && !hasDraft(), 'Waiting is not a draft and needs an editor status ring');
+  assert(document.querySelector('.project-switcher-button .task-ring.waiting') && !hasDraft(), 'Waiting is not a draft and needs an editor status ring');
   const transfer = new DataTransfer();
   transfer.items.add(new File(['example'], 'intro.mp4', { type: 'video/mp4' }));
   const drag = (selector: string, event: string, dataTransfer = transfer) => action(() => {
@@ -537,9 +414,9 @@ const nav = async (label: string) => action(() => { const found = Array.from(doc
     await drag('.topbar', 'dragenter');
     const overlay = document.querySelector<HTMLElement>('.project-drop')!;
     const box = overlay.getBoundingClientRect();
-    assert(Math.round(box.width) === innerWidth && Math.round(box.height) === innerHeight && document.elementFromPoint(24, 24) === overlay &&
-      document.elementFromPoint(innerWidth / 2, innerHeight / 2) === overlay, `Expected a window-sized drop surface; got ${JSON.stringify(box)} in ${innerWidth}x${innerHeight}, hit ${document.elementFromPoint(24, 24)?.className} / ${document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.className}`);
-    await drag('.project-drop', 'dragleave');
+    assert(Math.round(box.width) === innerWidth && Math.round(box.height) === innerHeight && getComputedStyle(overlay).pointerEvents === 'none' &&
+      document.elementFromPoint(innerWidth / 2, innerHeight / 2) !== overlay, `Expected a window-sized drop surface; got ${JSON.stringify(box)} in ${innerWidth}x${innerHeight}, hit ${document.elementFromPoint(24, 24)?.className} / ${document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.className}`);
+    await drag('.workspace', 'dragleave');
     assert(!document.querySelector('.project-drop'), 'Leaving must clear the drop overlay');
   }
   const clip = { id: '123456789abcdef0', kind: 'clip', name: 'intro.mp4', file: '123456789abcdef0.mp4', bytes: 1536, seconds: 5, width: 320, height: 180 };
@@ -547,7 +424,7 @@ const nav = async (label: string) => action(() => { const found = Array.from(doc
   let finishDrop!: () => void;
   Object.assign(api, { addDroppedReferences: () => new Promise(resolve => { finishDrop = () => resolve(added); }), showReference: async () => added });
   await drag('.workspace', 'dragover');
-  await drag('.project-drop', 'drop');
+  await drag('.workspace', 'drop');
   assert(!document.querySelector('.project-drop') && document.querySelector('.attachment-progress')?.textContent?.includes(clip.name), 'Show the file being prepared without blocking the window');
   await action(finishDrop);
   assert(!document.querySelector('.attachment-progress') && document.activeElement === document.querySelector('.attachment-card input') &&
@@ -588,24 +465,23 @@ const nav = async (label: string) => action(() => { const found = Array.from(doc
     const description = command?.nextElementSibling;
     assert(command && description?.textContent && !description.textContent.startsWith('/') && command.getBoundingClientRect().right <= description.getBoundingClientRect().left, 'Expected command on left and description on right: ' + id);
   };
-  checkCommand('video-recreate');
-  checkCommand('export');
-  assert(document.querySelectorAll('.reference-picker [data-domain]').length === 7 && document.querySelectorAll('.reference-picker [id^="skill-"]').length === 1 && document.querySelector('#skill-video-recreate'), 'Group built-ins separately from installed commands');
   await action(() => document.querySelector<HTMLButtonElement>('.reference-picker [data-domain="Playbook"]')!.click());
   checkCommand('playbook-create');
   assert(document.querySelector('#builtin-playbook-create') && !document.querySelector('#builtin-playbook-update, #builtin-playbook-query'), 'Unlinked project must only offer playbook creation');
   await action(() => document.querySelector<HTMLButtonElement>('.reference-picker .picker-back')!.click());
   assert(document.querySelector('.reference-picker [data-domain="Playbook"].active'), 'Back must restore the highlighted domain');
-  await action(() => document.querySelector<HTMLButtonElement>('#skill-video-recreate')!.click());
-  assert(document.querySelector('.command-chip')?.textContent?.includes('/video-recreate'), 'Skill chip missing');
+  await action(() => document.querySelector<HTMLButtonElement>('.reference-picker [data-domain="Reference"]')!.click());
+  checkCommand('video-recreate');
+  await action(() => document.querySelector<HTMLButtonElement>('#builtin-video-recreate')!.click());
+  assert(document.querySelector('.command-chip')?.textContent?.includes('/video-recreate'), 'Command chip missing');
   await action(() => button('移除命令 video-recreate').click());
-  assert(!document.querySelector('.command-chip'), 'Removing a skill failed');
+  assert(!document.querySelector('.command-chip'), 'Removing a command failed');
   await action(() => button('键盘快捷键').click());
   assert(text().includes('显示或隐藏助手') && text().includes('播放或暂停'), 'Shortcut help not localized');
   await action(() => button('关闭').click());
   if (document.querySelector('.rail-side')) await action(() => button('显示创作工具').click());
   await action(() => button('素材').click());
-  assert(text().includes('导入文件') && text().includes('原始文件保持不变'), 'Assets help not localized');
+  assert(document.querySelector('.assets-panel [aria-label="导入素材"]') && text().includes('拖入文件即可导入'), 'Assets help not localized');
   await action(() => button('工具').click());
   await action(() => button('动效库').click());
   assert(text().includes('动效来自 motionhub'), 'Motions intro not localized');
@@ -613,10 +489,7 @@ const nav = async (label: string) => action(() => { const found = Array.from(doc
   assert(text().includes('What should this film do?') && text().includes('English project name'), 'Editor did not switch back live');
   const enter = () => action(() => field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
   await type('/export retain my words');
-  await enter();
-  assert(!document.querySelector('.command-chip') && !sentSkills.length && text().includes('Choose the source'), 'Typing a colliding name must not choose a source');
-  await action(() => document.querySelector<HTMLButtonElement>('#builtin-export')!.click());
-  assert(field.value === 'retain my words', 'Resolving a command collision must keep the rest of the request');
+  assert(field.value === 'retain my words', 'Choosing a command must keep the rest of the request');
   await action(() => button('Remove command export').click());
   await type('/复刻');
   await enter();
@@ -627,25 +500,25 @@ const nav = async (label: string) => action(() => { const found = Array.from(doc
   await action(() => document.querySelector<HTMLButtonElement>('.question-options button')!.click());
   await type('One more ordinary change');
   await enter();
-  assert(sentSkills.length === 3 && sentSkills[0] === 'video-recreate' && sentSkills[1] === 'video-recreate' && sentSkills[2] === undefined, 'Command lifetime was not one task');
+  assert(sentCommands.length === 3 && sentCommands[0] === 'builtin:video-recreate' && sentCommands[1] === 'builtin:video-recreate' && sentCommands[2] === undefined, 'Command lifetime was not one task');
   await type('/动效');
   assert(document.querySelector('#builtin-motion-search') && document.querySelector('#builtin-motion-use'), 'Localized domain search failed');
   await action(() => field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true })));
   assert(!document.querySelector('.command-chip'), 'Composition Enter must not select');
   await action(() => field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })));
-  assert(document.querySelector('.command-chip')?.textContent?.includes('/motion-search') && sentSkills.length === 3, 'Choosing a built-in must not send');
+  assert(document.querySelector('.command-chip')?.textContent?.includes('/motion-search') && sentCommands.length === 3, 'Choosing a built-in must not send');
   await enter();
-  assert(sentSkills[3] === 'builtin:motion-search', 'Send a built-in with its source even without further text');
+  assert(sentCommands[3] === 'builtin:motion-search', 'Send a built-in with its source even without further text');
   await type('Plan my film');
   await enter();
   assert(document.querySelector('.command-status')?.textContent?.includes('/storyboard'), 'Natural-language task lost its public name');
   await action(() => document.querySelector<HTMLButtonElement>('.question-options button')!.click());
-  assert(sentSkills[5] === 'builtin:storyboard', 'Natural-language clarification lost its command');
+  assert(sentCommands[5] === 'builtin:storyboard', 'Natural-language clarification lost its command');
   await type('/review ');
   assert(!field.value && document.querySelector('.command-chip')?.textContent?.includes('/review'), 'An exact name followed by space selects without sending');
   await type('first pass');
   await enter();
-  assert(sentSkills[6] === 'builtin:review' && finishTurn, 'The selected command should send on Enter');
+  assert(sentCommands[6] === 'builtin:review' && finishTurn, 'The selected command should send on Enter');
   const queueClick = (key: string) => action(() => document.querySelector<HTMLButtonElement>('[data-action="' + key + '"]')!.click());
   const split = () => document.querySelector('.composer .send-picker .send + [data-action="send-mode"]');
   assert(document.querySelector('.composer .stop') && !document.querySelector('.composer .send, .send-picker'), 'Empty running composer should only offer Stop');
@@ -691,7 +564,6 @@ const nav = async (label: string) => action(() => { const found = Array.from(doc
   await type('/video-recreate make an intro');
   await enter();
   assert(document.querySelector('.message-queue')?.textContent?.includes('make an intro'), 'Task should wait instead of steering');
-  await action(() => { installed.set(remake.id, '2.0.0'); settingsListeners.forEach(listener => listener()); });
   await action(() => finishTurn());
   await action(() => publishQueue({ paused: 'agent' }));
   await type('Wait for my confirmation');
@@ -699,7 +571,8 @@ const nav = async (label: string) => action(() => { const found = Array.from(doc
   await enter();
   assert(queue.paused === 'agent' && queue.items.length === 2 && updates.at(-1)?.type === 'add', 'Adding after a switch cannot implicitly resume the queue');
   await action(() => document.querySelectorAll<HTMLButtonElement>('[data-action="remove-queued"]')[1]!.click());
-  assert(sentSkills.length === 7 && document.querySelector('.message-queue')?.textContent?.includes('unavailable'), 'A changed command must not run automatically');
+  assert(sentCommands.length === 7 && document.querySelector('.message-queue')?.textContent?.includes('make an intro'), 'A queued command must wait for confirmation');
+  await action(() => publishQueue({ items: queue.items.map(item => ({ ...item, staleFrame: true })) }));
   await action(() => button('Take the waiting message back').click());
   assert(field.value === 'make an intro' && document.querySelector('.command-chip')?.textContent?.includes('/video-recreate'), 'A stale queue must retain the draft and the selected command');
   await action(() => document.querySelector<HTMLButtonElement>('.command-chip')!.click());
@@ -750,51 +623,29 @@ const nav = async (label: string) => action(() => { const found = Array.from(doc
 
 (window as any).runHomeBrief = async () => {
   testingBrief = true;
-  installed.set(shorts.id, shorts.version);
   await action(() => root.render(<PreferencesProvider><App /></PreferencesProvider>));
   const homeField = document.querySelector<HTMLTextAreaElement>('.home-prompt textarea')!;
-  const request = '/story-shorts 做一部 20 秒的竖屏墨线冷面卡通。先让我看动态分镜。';
+  const request = '/video-recreate 先给我镜头方案。';
   const homeInput = (value: string, inputType = 'insertText') => action(() => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(homeField, value);
     homeField.dispatchEvent(new InputEvent('input', { bubbles: true, inputType }));
   });
   await homeInput(request);
-  assert(document.querySelector('.home-prompt .command-chip')?.textContent?.includes('/story-shorts'), 'Typed Home command missing');
+  assert(document.querySelector('.home-prompt .command-chip')?.textContent?.includes('/video-recreate'), 'Typed Home command missing');
   await action(() => document.querySelector<HTMLButtonElement>('.home-prompt .command-chip')!.click());
   await homeInput('/missing example');
   assert(document.querySelector<HTMLButtonElement>('.home-prompt .send-button')?.disabled, 'Unknown command must not silently send');
   await homeInput(request, 'insertFromPaste');
   assert(document.querySelector<HTMLButtonElement>('.home-prompt .send-button')?.disabled, 'Pasted command requires a choice');
-  await action(() => document.querySelector<HTMLButtonElement>('#skill-story-shorts')!.click());
-  const words = request.slice('/story-shorts '.length);
-  const addSkill = async (name: string) => {
-    await homeInput(words + ' /' + name);
-    await action(() => homeField.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
-  };
-  for (const name of ['alpha', 'beta', 'gamma']) await addSkill(name);
-  await homeInput(words + ' /delta');
-  assert(!document.querySelector('#skill-delta'), 'Fourth skill must be unavailable');
-  await action(() => document.querySelector<HTMLButtonElement>('.home-prompt [data-skill="beta"] button')!.click());
-  await homeInput(words);
-  await addSkill('delta');
+  await action(() => document.querySelector<HTMLButtonElement>('#builtin-video-recreate')!.click());
   await action(() => document.querySelector<HTMLButtonElement>('.home-prompt .send-button')!.click());
-  assert(homeBrief?.task?.key === shorts.id && homeBrief.task.version === shorts.version && homeBrief.text === request, 'Home lost the selected command');
-  assert(homeBrief?.skills.join() === 'alpha,gamma,delta', 'Home lost personal skills');
+  assert(homeBrief?.task?.key === 'builtin:video-recreate' && homeBrief.text === request, 'Home lost the selected command');
   await action(() => root.render(<></>));
   editor = true;
-  const beforeBrief = sentSkills.length;
+  const beforeBrief = sentCommands.length;
   await action(() => root.render(<PreferencesProvider><App /></PreferencesProvider>));
-  assert(sentSkills.length === beforeBrief + 1 && sentSkills.at(-1) === shorts.id, 'First editor turn must send the command once');
-  assert(sentPersonal.at(-1)?.join() === 'alpha,gamma,delta', 'Editor lost personal skills');
-  assert(document.querySelector('.sent-skills')?.textContent?.includes('/story-shorts'), 'Missing command receipt');
-  await action(() => document.querySelector<HTMLButtonElement>('.skill-chips [data-skill="delta"] button')!.click());
-  const editorField = document.querySelector<HTMLTextAreaElement>('.composer textarea')!;
-  await action(() => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(editorField, '/beta');
-    editorField.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
-  });
-  await action(() => editorField.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })));
-  assert(document.querySelector('.skill-chips [data-skill="beta"]') && !document.querySelector('.skill-chips [data-skill="delta"]'), 'Editor must support replacing Home skills');
+  assert(sentCommands.length === beforeBrief + 1 && sentCommands.at(-1) === 'builtin:video-recreate', 'First editor turn must send the command once');
+  assert(document.querySelector('.sent-command')?.textContent?.includes('/video-recreate'), 'Missing command receipt');
   await act(async () => root.unmount());
   return 'Home command reached the first editor turn exactly once';
 };

@@ -158,6 +158,8 @@ export function summary(name: string, input: unknown): string {
       return 'Suggesting what to do next';
     case 'update_plan':
       return 'Updating the plan';
+    case 'read_guide':
+      return 'Reading creative guidance';
     case 'read_command':
       return 'Reading command instructions';
     case 'read_playbook':
@@ -174,8 +176,6 @@ export function summary(name: string, input: unknown): string {
       return 'Going through the checklist';
     case 'draft_playbook':
       return 'Drafting a playbook';
-    case 'draft_skill':
-      return 'Drafting a skill';
     case 'blender_example':
       return 'Reading a Blender example';
     case 'render_start':

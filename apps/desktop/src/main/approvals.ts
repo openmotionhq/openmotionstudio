@@ -1,7 +1,4 @@
-// What "for this session" allows on each kind of card an agent puts to the person (ADR 0062): one scope a kind, kept by
-// the Studio's asker in workspace.ts, and the words its arrow's item says. Every card that asks leave for the agent to
-// act offers once, its scope for the session, or deny; only a click that may send, pay or delete and a site on this
-// computer or its network are asked each time.
+// Session grants are held by the workspace asker. Cards without a scope always require a decision.
 
 import { isIP } from 'node:net';
 import type { Approval, ApprovalAnswer } from '../shared/api';
@@ -27,9 +24,27 @@ export const DOWNLOAD_LABEL = 'Allow downloads from this site for this session';
 export const browseScope = (site: string) => `browse:${site}`;
 export const BROWSE_LABEL = 'Allow this site for this session';
 
+export const GROK_IMPORT = 'grok-import';
+export const GROK_IMPORT_LABEL = 'Allow all Grok media imports for this session';
+
+// Only common loopback addresses. Never include these in the public-site grant.
+export function previewScope(url: URL) {
+  if (!['http:', 'https:'].includes(url.protocol)) return;
+  if (['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) return 'preview:' + url.origin;
+}
+export const PREVIEW_LABEL = 'Allow this local origin for this session';
+
+export const NARRATION = 'narration';
+export const NARRATION_LABEL = 'Allow all narration for this session (charges may apply)';
+
 /** Repositories cloned for the agent to read. */
 export const CLONE = 'clone';
 export const CLONE_LABEL = 'Allow cloning repositories for this session';
+
+export function siteGroup(scope?: string) {
+  if (scope?.startsWith('download:')) return 'all-downloads';
+  if (scope?.startsWith('browse:')) return 'all-public-sites';
+}
 
 type Ask = (asked: Omit<Approval, 'id'>) => Promise<ApprovalAnswer>;
 
@@ -39,9 +54,19 @@ type Ask = (asked: Omit<Approval, 'id'>) => Promise<ApprovalAnswer>;
  */
 export function keeping(allowed: Set<string>, ask: Ask): Ask {
   return async (asked) => {
-    if (asked.scope && allowed.has(asked.scope)) return 'once';
+    const group = siteGroup(asked.scope);
+    if ((asked.scope && allowed.has(asked.scope)) || (group && allowed.has(group))) return 'once';
+    if (group) {
+      const all = group === 'all-downloads' ? 'Allow all downloads for this session' : 'Allow browsing all public sites for this session';
+      asked = { ...asked, labels: { ...asked.labels, all } };
+    }
     const answer = await ask(asked);
     if (answer === 'session' && asked.scope) allowed.add(asked.scope);
+    if (answer === 'all') {
+      if (!group) return 'deny';
+      allowed.add(group);
+      return 'session';
+    }
     return answer;
   };
 }

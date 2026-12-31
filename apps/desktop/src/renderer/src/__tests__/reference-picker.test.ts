@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Asset, ProjectMotion } from '../../../shared/api';
 import type { FilmInfo } from '../../../shared/preview';
-import { insertReference, matchPicks, mentionAt, pickables, skillPicks, slashPicks } from '../reference-picker';
+import { insertReference, matchPicks, mentionAt, pickables, slashPicks } from '../reference-picker';
 import { BUILTIN_COMMANDS, BUILTIN_GROUPS } from '../../../shared/builtin-commands';
-import { commandAvailable, leadingCommand, matchCommands, officialTask, resolveCommand } from '../../../shared/skill-commands';
+import { commandAvailable, leadingCommand, matchCommands } from '../../../shared/commands';
 import { readReferences } from '../../../main/agent/references';
 
 const box = { x: 0, y: 0, w: 10, h: 10, z: 0 };
@@ -29,51 +29,15 @@ const motions: ProjectMotion[] = [
 ];
 
 describe('the slash picker', () => {
-  const installed = { id: 'motion-extract', name: 'Extract motion', nameZh: '提取动效', description: 'Use a video', descriptionZh: '使用影片', keywords: [], current: '1.0' };
-  const personal = skillPicks([{ name: 'review', description: 'Personal review', bytes: 1, origin: null }], []);
-  it('carries a Home command with its installed version and keeps prose and paths literal', () => {
-    const shorts = { ...installed, id: 'story-shorts' };
-    const parse = (s: string) => leadingCommand(s, BUILTIN_COMMANDS.filter(c => !c.requiresPlaybook), [shorts], []);
-    expect(parse('/story-shorts 做一部 20 秒的短片')).toMatchObject({ task: officialTask(shorts), body: '做一部 20 秒的短片' });
-    expect(parse('/storyboard\nSketch this')?.task).toEqual({ key: 'builtin:storyboard' });
-    expect(parse('Explain /story-shorts')).toBeUndefined();
-    expect(parse('/tmp/my-film')).toBeUndefined();
-    expect(parse('/story-short')?.task).toBeUndefined();
-    expect(parse('/playbook-update now')?.task).toBeUndefined();
-  });
-
-  it('requires a pick for pasted or ambiguous commands and refuses a stale pick', () => {
-    const input = '/motion-extract a clip';
-    const task = officialTask(installed);
-    expect(leadingCommand(input, [], [installed], [], true)?.task).toBeUndefined();
-    expect(leadingCommand(input, [], [installed], [installed.id])?.task).toBeUndefined();
-    expect(commandAvailable(task, [], [installed])).toBe(true);
-    expect(commandAvailable(task, [], [{ ...installed, current: '2' }])).toBe(false);
-  });
-  const browse = (query: string, domain?: string) => slashPicks(BUILTIN_COMMANDS, [installed], personal, query, true, domain);
-
-  it('browses groups first, then shows only actions of the selected group', () => {
-    expect(browse('').map(p => p.label)).toEqual([...BUILTIN_GROUPS.map(g => g.nameZh), '提取动效', 'review']);
-    expect(browse('', 'Playbook').map(p => p.where)).toEqual(['/playbook-create', '/playbook-update', '/playbook-query']);
-  });
-
-  it('matches both languages and keeps sources distinct, ranking exact names above descriptions', () => {
-    for (const query of ['MOTION', '动效']) {
-      expect(browse(query).map(p => p.where)).toEqual(['/motion-search', '/motion-use', '/motion-extract']);
-    }
-    expect(matchCommands([{ ...installed, id: 'alias', description: 'motion-extract' }, installed], installed.id)[0]).toBe(installed);
-    expect(browse('review').filter(p => 'skill' in p && p.skill === 'review').map(p => p.group)).toEqual(['Built-in commands', 'Skills']);
-  });
-
-  it('never chooses the first matching name for a collision and never rebinds a stale queue item', () => {
-    expect(resolveCommand('review', BUILTIN_COMMANDS, [], ['review'])).toBe('ambiguous');
-    expect(resolveCommand('review', BUILTIN_COMMANDS, [{ ...installed, id: 'review' }], [])).toBe('ambiguous');
-    expect(resolveCommand('review', BUILTIN_COMMANDS, [], [])).toEqual({ key: 'builtin:review' });
-    const chosen = officialTask(installed);
-    expect(commandAvailable(chosen, BUILTIN_COMMANDS, [installed])).toBe(true);
-    expect(commandAvailable(chosen, BUILTIN_COMMANDS, [{ ...installed, current: '2.0' }])).toBe(false);
-    expect(commandAvailable(chosen, BUILTIN_COMMANDS, [])).toBe(false);
-    expect(commandAvailable({ key: 'builtin:playbook-query' }, BUILTIN_COMMANDS.filter(c => !c.requiresPlaybook), [])).toBe(false);
+  it('shows all domains and includes the local reference commands', () => {
+    const browse = (query: string, domain?: string) => slashPicks(BUILTIN_COMMANDS, query, true, domain);
+    expect(browse('')).toHaveLength(BUILTIN_GROUPS.length);
+    expect(browse('', 'Reference')).toHaveLength(3);
+    expect(matchCommands(BUILTIN_COMMANDS, '复刻')[0]?.id).toBe('video-recreate');
+    expect(leadingCommand('/video-recreate clip', BUILTIN_COMMANDS)?.task?.key).toBe('builtin:video-recreate');
+    expect(leadingCommand('/video-recreate clip', BUILTIN_COMMANDS, true)?.task).toBeUndefined();
+    expect(leadingCommand('about /review', BUILTIN_COMMANDS)).toBeUndefined();
+    expect(commandAvailable({ key: 'builtin:playbook-query' }, BUILTIN_COMMANDS.filter(c => !c.requiresPlaybook))).toBe(false);
   });
 });
 
@@ -152,17 +116,6 @@ describe('the @ picker', () => {
     expect(mentionAt('see /tmp/a', 10)).toBeNull();
   });
 
-  it('offers the skills that can be named, by name and description, after the rest', () => {
-    const skills = [
-      { name: 'brand-acme', description: 'Acme rules', bytes: 1, origin: null },
-      { name: 'explainer', description: 'Films that explain', bytes: 1, origin: null },
-      { name: 'broken', description: '', bytes: 0, origin: null, broken: 'It holds no SKILL.md.' },
-    ];
-    const picks = skillPicks(skills, ['explainer']);
-    expect(picks).toEqual([{ group: 'Skills', skill: 'brand-acme', label: 'brand-acme', where: 'Acme rules' }]);
-    expect(matchPicks(skillPicks(skills, []), 'explain').map((p) => p.label)).toEqual(['explainer']);
-    expect(matchPicks(skillPicks(skills, []), 'acme rules').map((p) => p.label)).toEqual(['brand-acme']);
-  });
 });
 
 describe('insertReference', () => {

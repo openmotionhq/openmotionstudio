@@ -119,7 +119,7 @@ it('rejects unsafe stored paths before previewing or restoring', async () => {
 });
 it('refuses symbolic links and protected paths', async () => {
   const history = new ProjectHistory(dir, 'Bad');
-  await symlink(join(dir, 'target'), join(dir, 'link'));
+  await symlink(process.platform === 'win32' ? dir : join(dir, 'target'), join(dir, 'link'), process.platform === 'win32' ? 'junction' : undefined);
   await expect(history.write('link', 'bad')).rejects.toThrow('symbolic link');
   await expect(history.write('../escape', 'bad')).rejects.toThrow();
   await expect(history.write('.oms/session.json', 'bad')).rejects.toThrow();

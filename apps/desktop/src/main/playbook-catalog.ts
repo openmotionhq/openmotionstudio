@@ -18,6 +18,7 @@ export const PLAYBOOKS_INDEX = 'https://openmotion.studio/playbooks/index.json';
 
 /** A playbook the catalog lists, its addresses made absolute on the site. */
 export interface CatalogEntry {
+  slug: string;
   id: string;
   version: number;
   name: string;
@@ -51,10 +52,12 @@ export function catalogEntry(value: unknown, index = PLAYBOOKS_INDEX): CatalogEn
   const bytes = Number(raw.bytes);
   const sha256 = typeof raw.sha256 === 'string' && /^[0-9a-f]{64}$/.test(raw.sha256) ? raw.sha256 : undefined;
   if (!id || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) || !name || !url || !sha256) return undefined;
+  if (raw.slug !== undefined && raw.slug !== id) return undefined;
   if (!Number.isInteger(version) || version < 1 || !Number.isInteger(bytes) || bytes < 1 || bytes > OMP_MOST) return undefined;
   const poster = sitePath(raw.poster, index);
   return {
     id,
+    slug: id,
     version,
     name,
     ...(text(raw.name_zh) ? { name_zh: text(raw.name_zh) } : {}),
@@ -118,6 +121,7 @@ export function catalogListing(entry: CatalogEntry): Omit<PlaybookEntry, 'missin
   return {
     place: 'catalog',
     folder: entry.id,
+    slug: entry.slug,
     id: entry.id,
     name: entry.name,
     ...(entry.name_zh ? { name_zh: entry.name_zh } : {}),

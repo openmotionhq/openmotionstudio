@@ -13,9 +13,9 @@ it('restores the project suggestion, takes live updates and never replaces a dra
   const { Assistant } = await import('../assistant');
   page.HTMLElement.prototype.scrollTo = vi.fn();
   let emit!: (event: AgentEvent) => void;
-  const conversation = vi.fn(async () => ({ items: [], running: false, skills: [], suggestion: 'Design keyframes' }));
+  const conversation = vi.fn(async () => ({ items: [], running: false, suggestion: 'Design keyframes' }));
   page.studio = {
-    conversation, projectUsage: async () => null, skillCommands: async () => [], skills: async () => [],
+    conversation, projectUsage: async () => null,
     messageQueue: async () => ({ items: [], canSteer: false }), onMessageQueue: () => vi.fn(), onSettingsChanged: () => vi.fn(),
     onAgentEvent: (listener: typeof emit) => { emit = listener; return vi.fn(); },
   };

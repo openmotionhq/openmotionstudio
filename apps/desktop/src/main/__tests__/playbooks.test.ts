@@ -47,6 +47,9 @@ const learn = async (dir: string, heading: string, text: string) => {
 
 it('names a playbook by a slug of its name', () => {
   expect(playbookSlug('AwesomeBuilders Weekly')).toBe('awesomebuilders-weekly');
+  expect(playbookFrom({ name: 'Changed title', id: 'legacy' }, '每周-精选', 'mine').slug).toBe('每周-精选');
+  expect(playbookFrom({ slug: '../oops' }, 'my-folder', 'mine').slug).toBe('my-folder');
+  expect(playbookFrom({ slug: 'weekly' }, 'renamed', 'mine').slug).toBe('weekly');
   expect(playbookSlug('每周 精选')).toBe('每周-精选');
   expect(() => playbookSlug(' !! ')).toThrow('a letter or a digit');
 });
@@ -55,7 +58,7 @@ it("saves an episode as a playbook of what every episode shares, and starts the 
   const { playbook, left } = await savePlaybook(episode, { name: 'AwesomeBuilders Weekly', summary: 'Builders of the week' }, library);
   // Its id is its own, not its name's: a UUID, in the playbook and in the project made from it.
   expect(playbook.id).toMatch(UUID);
-  expect(playbook).toMatchObject({ folder: 'awesomebuilders-weekly', version: 1, summary: 'Builders of the week', origin: { from: 'mine', id: playbook.id, version: 1 } });
+  expect(playbook).toMatchObject({ folder: 'awesomebuilders-weekly', slug: 'awesomebuilders-weekly', version: 1, summary: 'Builders of the week', origin: { from: 'mine', id: playbook.id, version: 1 } });
   expect(left).toEqual(['media/clip.mp4']);
   // The Studio's state, voices, renders, the brief and footage stay with the episode.
   const kept = join(library, 'awesomebuilders-weekly', 'files');
@@ -297,7 +300,7 @@ describe('a playbook file (.omp)', () => {
     const whole = await unpackedFiles(await packPlaybook(join(library, 'weekly'), { rules: true, lessons: true }), PLAYBOOK_FILE);
     expect(whole.get('PLAYBOOK.md')!.toString()).toBe('# Weekly\n\n## Craft\n\nThe method.\n\n## House rules\n\n<!-- What holds for every film. -->\n\n- Mine.\n\n1. Numbered, mine too.\n\n## Lessons\n\n### 2026-12-10 — Private\n\nmine\n');
     const json = JSON.parse(files.get('playbook.json')!.toString());
-    expect(json).toMatchObject({ id: saved.id, name: 'Weekly', summary: 'A weekly show', version: 1 });
+    expect(json).toMatchObject({ id: saved.id, slug: 'weekly', name: 'Weekly', summary: 'A weekly show', version: 1 });
     for (const kept of ['origin', 'history', 'updated', 'example']) expect(json).not.toHaveProperty(kept);
 
     const other = join(root, 'other-library');
@@ -312,6 +315,7 @@ describe('a playbook file (.omp)', () => {
     expect(await peekPlaybook(packed, other)).toMatchObject({ name: 'Weekly', id: saved.id, version: 1, here: { folder: 'weekly' } });
     const both = await installPlaybook(packed, 'mine', other, undefined, 'both');
     expect(both.folder).toBe('weekly-2');
+    expect(both.slug).toBe('weekly-2');
     expect(both.id).toMatch(UUID);
     expect(both.id).not.toBe(saved.id);
   });

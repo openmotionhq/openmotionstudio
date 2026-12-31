@@ -368,11 +368,11 @@ describe("the agents' scratch folder, .oms/scratch/", () => {
     const target = await mkdtemp(join(tmpdir(), 'oms-scratch-target-'));
     try {
       await rm(join(dir, '.oms', 'scratch'), { recursive: true });
-      await symlink(target, join(dir, '.oms', 'scratch'));
+      await symlink(target, join(dir, '.oms', 'scratch'), process.platform === 'win32' ? 'junction' : undefined);
       expect(await scratchFolder(dir)).toBeUndefined();
       await rm(join(dir, '.oms'), { recursive: true });
       await mkdir(join(target, 'scratch'));
-      await symlink(target, join(dir, '.oms'));
+      await symlink(target, join(dir, '.oms'), process.platform === 'win32' ? 'junction' : undefined);
       expect(await scratchFolder(dir)).toBeUndefined();
     } finally {
       await rm(target, { recursive: true, force: true });
@@ -412,7 +412,7 @@ describe("the agents' scratch folder, .oms/scratch/", () => {
     expect(keep).not.toContain(join(dir, '.oms'));
     expect(keep).not.toContain(join(dir, '.oms', 'scratch'));
     await rm(join(dir, '.oms', 'scratch'), { recursive: true });
-    await symlink(tmpdir(), join(dir, '.oms', 'scratch'));
+    await symlink(tmpdir(), join(dir, '.oms', 'scratch'), process.platform === 'win32' ? 'junction' : undefined);
     expect(await protectedBesideScratch(dir)).toContain(join(dir, '.oms'));
   });
 });

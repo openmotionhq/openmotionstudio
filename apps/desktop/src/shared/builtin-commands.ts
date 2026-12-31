@@ -1,6 +1,7 @@
-import type { SkillCommand } from './api';
+import type { CommandInfo } from './api';
 
 export const BUILTIN_GROUPS = [
+  { name: 'Reference', nameZh: '参考视频', description: 'Analyze a clip, recreate a film or extract a motion.', descriptionZh: '拆解参考视频、复刻影片或提取动效。' },
   { name: 'Film', nameZh: '影片制作', description: 'Plan the shots and timing before making the film.', descriptionZh: '制作前，先规划每个镜头的画面和时长。' },
   { name: 'Playbook', nameZh: '制作手册', description: 'Save what works in one film and reuse it across a series.', descriptionZh: '从影片中提炼制作方法，让整个系列保持一致。' },
   { name: 'Motion', nameZh: '动效', description: 'Find motions on MotionHub and apply them to a scene.', descriptionZh: '从 MotionHub 挑选动效，应用到指定场景。' },
@@ -18,6 +19,9 @@ function action<T extends string>(group: Group, id: T, name: string, nameZh: str
 }
 
 export const BUILTIN_COMMANDS = [
+  action("Reference", "video-breakdown", "Video Breakdown", "视频拆解", "Map shots, movement and sound with time evidence", "逐镜拆解画面、动作与声音节奏", "Break down the shots and timing in this clip.", "分析这段视频的镜头和节奏。", ["拉片", "分镜", "节奏", "analysis", "shots", "storyboard", "audio", "music", "声音", "配乐"]),
+  action("Reference", "video-recreate", "Video Recreate", "视频复刻", "Rebuild editable visuals and sound with new assets", "用新素材重建可编辑画面与声音", "Plan an editable remake of this clip.", "为这段视频制定可编辑的复刻方案。", ["复刻", "重建", "remake", "replicate", "audio", "music", "声音", "配乐"]),
+  action("Reference", "motion-extract", "Motion Extract", "动效提取", "Extract reusable visual, movement and sound rules", "提取可复用的视觉、动效与声音规则", "Extract the title animation from this video.", "提取这段视频的标题动效。", ["动效", "风格", "提取", "设计", "tokens", "style", "moves", "audio", "music", "声音", "配乐"]),
   action('Film', 'storyboard', 'Plan a storyboard', '生成分镜',
     'Outline each shot, line and transition without editing the film.', '列出每个镜头的画面、台词和转场，不修改影片。',
     'Plan a 30-second product launch in five shots.', '用五个镜头规划一条 30 秒的新品发布短片。', ['shots', '脚本', '镜头']),
@@ -54,7 +58,7 @@ export const BUILTIN_COMMANDS = [
   action('Export', 'export', 'Export the film', '导出视频',
     'Verify the current film and export an MP4 into the project folder.', '验证当前视频，将 MP4 导出到作品文件夹。',
     'Export the latest cut as an MP4.', '把最新版本导出为 MP4 视频。', ['delivery', '视频', '交付']),
-] satisfies SkillCommand[];
+] satisfies CommandInfo[];
 
 export type BuiltinCommand = typeof BUILTIN_COMMANDS[number];
 export type BuiltinId = BuiltinCommand['id'];

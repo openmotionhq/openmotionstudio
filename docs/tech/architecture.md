@@ -44,11 +44,9 @@ apps/desktop/
                        lessons back, and a .omp packed and installed
     playbook-md.ts     a playbook's PLAYBOOK.md (ADR 0050, 0053): its chapters and lessons read, merged, packed and shared
     playbook-catalog.ts openmotion.studio's playbook catalog: read, cached, and a playbook downloaded and checked
-    skill-catalog.ts   official slash commands, verified against openmotion.studio/skills/index.json and stored
-                       in ~/.oms/commands/ independently of personal skills
-    skills.ts          the person's skills (ADR 0065): ~/.oms/skills/, SKILL.md read and written, installed from what
-                       `npx skills add` is given (downloaded here), another agent's skills, a folder or a file, and the
-                       blocks a message carries for the skills its conversation names
+    agent/commands.ts  local task selection
+    agent/creative.ts  on-demand Film Creative and native replay filtering
+    agent/builtin-guides.ts  action guides, including the three bundled reference workflows
     browser.ts         the built-in browser (ADR 0051): a project's view in persist:oms-browser, driven over its debugger,
                        its site and click cards, the snapshot, input, shots and takes
     browser-edits.ts   a page's declared edits and the one script that applies them in an isolated world
@@ -135,7 +133,7 @@ apps/cli/
   font.ts              a face from Google Fonts cut to the project's characters, with its licence (oms font)
   web.ts, player.ts    a film as a folder a browser plays without a render: the player's page, the frame's document,
                        its clips, the soundtrack, the preview server; the player's clock and controls (ADR 0018, 0024)
-skills/                public packages for the Film plugin, online command catalog and CLI dist/skills
+skills/                public packages for the Film plugin, built-in reference commands and CLI dist/skills
 ```
 
 | Component | Owns | Never does |
@@ -508,11 +506,8 @@ conversation and the tools, tool calls are executed in `main`, their results app
   again at the start of each turn, its first 8 KB (the prompt says when it is cut), never through a symbolic link, and
   labelled as the person's instructions, which the skill's rules on what a film may claim, what must be readable and
   flashing come before (ADR 0026). Only the project's file: never one in the home directory. The agent finds the
-  project's files and motions with its tools. A skill the person names with `/` ([ADR 0065](../adr/0065-a-skill-is-used-only-when-the-person-names-it.md))
-  is not in the system prompt: its SKILL.md goes in the person's message, once and again only when the session may no
-  longer hold it, for every agent alike ([skills](skills.md)). A [task command](slash-skills.md) uses a separate
-  selection key for a built-in action or an installed official guide, without adding a conversation skill. Only built-in
-  actions can also be loaded through `read_command` for a standalone request. An active built-in narrows Studio tool
+  project's files and motions with its tools. A [task command](slash-skills.md) uses a separate
+  selection key for a built-in action. Commands can also be loaded through `read_command` for a standalone request. An active built-in narrows Studio tool
   dispatch for this turn, including the relay to third-party tools, not a coding agent's independent permissions.
 - **Marks** (built): the person picks an element on the picture, drags out a region, or drags along the timeline's
   Marks lane for a stretch of time, at most five for a message (`MAX_MARKS`). A pick or a region opens a box beside it

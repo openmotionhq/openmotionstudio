@@ -1,7 +1,8 @@
+import { readReferences } from './agent/references';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type { MessageDraft, QueueAction, QueuedMessage, QueuePause } from '../shared/api';
+import type { SavedComposer, MessageDraft, QueueAction, QueuedMessage, QueuePause } from '../shared/api';
 
 // A project (including one supplied by somebody else) must never be able to enqueue instructions.
 function queueFile(userData: string, path: string): string {
@@ -23,7 +24,7 @@ async function read(file: string): Promise<unknown[]> {
   return items;
 }
 
-async function save(file: string, items: QueuedMessage[]): Promise<void> {
+async function save(file: string, items: unknown[]): Promise<void> {
   await mkdir(dirname(file), { recursive: true, mode: 0o700 });
   const temp = `${file}.${randomUUID()}.tmp`;
   try {
@@ -33,6 +34,30 @@ async function save(file: string, items: QueuedMessage[]): Promise<void> {
     await rm(temp, { force: true });
     throw error;
   }
+}
+
+// Separate from queued work. Restoring this file must never schedule a turn.
+function checkComposer(value: SavedComposer) {
+  const { entry, refs } = value;
+  if (typeof entry?.text !== 'string' || !Array.isArray(refs)
+    || (entry.task !== undefined && typeof entry.task?.key !== 'string')
+    || (entry.quotes !== undefined && (!Array.isArray(entry.quotes)
+      || entry.quotes.some(q => typeof q?.heading !== 'string' || typeof q?.text !== 'string'))))
+    throw new Error('Invalid composer draft.');
+  readReferences(refs);
+  return { entry, refs };
+}
+
+export async function readComposer(data: string, path: string): Promise<SavedComposer | null> {
+  const [value] = await read(queueFile(data, path) + '.draft');
+  if (!value) return null;
+  return checkComposer(value as SavedComposer);
+}
+
+export async function saveComposer(data: string, path: string, value: SavedComposer | null) {
+  const file = queueFile(data, path) + '.draft';
+  if (!value) return rm(file, { force: true });
+  await save(file, [checkComposer(value)]);
 }
 
 /** One owner per open project. Persist the drafts, never permission to run them after reopening. */
@@ -65,7 +90,8 @@ export class MessageQueue {
     const to = queueFile(userData, next);
     if (from === to) return;
     if ((await read(to)).length) throw new Error('The destination already has queued messages.');
-    if ((await read(from)).length) return { from, to };
+    if ((await read(to + '.draft')).length) throw new Error('The destination already has a message draft.');
+    return { from, to, queue: (await read(from)).length > 0, draft: (await read(from + '.draft')).length > 0 };
   }
 
   static async assertDestination(userData: string, path: string, next: string): Promise<void> {
@@ -75,7 +101,14 @@ export class MessageQueue {
   /** Called after the editor has released its writer. */
   static async rename(userData: string, path: string, next: string): Promise<void> {
     const move = await MessageQueue.moveFiles(userData, path, next);
-    if (move) await rename(move.from, move.to);
+    if (!move) return;
+    if (move.draft) await rename(move.from + '.draft', move.to + '.draft');
+    try {
+      if (move.queue) await rename(move.from, move.to);
+    } catch (error) {
+      if (move.draft) await rename(move.to + '.draft', move.from + '.draft');
+      throw error;
+    }
   }
 
   get head(): QueuedMessage | undefined { return this.messages[0]; }

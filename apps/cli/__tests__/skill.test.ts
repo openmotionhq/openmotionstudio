@@ -1,7 +1,6 @@
-import { execFileSync } from 'node:child_process';
 import { readFile, readdir } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
+import { builtinGuide } from '../../desktop/src/main/agent/builtin-guides';
 import { skill } from '../../desktop/src/main/plugins/registry';
 
 const root = new URL('../../../skills/', import.meta.url);
@@ -23,8 +22,6 @@ it('keeps provisional labels out of confirmed film headings in both workflows', 
 });
 
 it('ships independent skill packages with working relative links and shared workflows', async () => {
-  const exporter = fileURLToPath(new URL('../scripts/skill-site/studio.mjs', root));
-  const guides = JSON.parse(execFileSync(process.execPath, [exporter], { encoding: 'utf8' }));
   const folders = (await readdir(root, { withFileTypes: true })).filter((d) => d.isDirectory());
   expect(folders.map((d) => d.name).sort()).toEqual(['oms', 'oms-motion-extract', 'oms-story-shorts', 'oms-video-breakdown', 'oms-video-recreate']);
   for (const { name } of folders) {
@@ -36,7 +33,9 @@ it('ships independent skill packages with working relative links and shared work
       expect((await at(name + '/' + path)).trim()).toBeTruthy();
     }
     if (name === 'oms') continue;
-    const guide = guides[name.slice(4)];
+    const guide = name === 'oms-story-shorts'
+      ? [md.split('## Workflow')[1], ...await Promise.all(['studio', 'deadpan-ink', 'production'].map(f => at(name + '/references/' + f + '.md')))].join('\n')
+      : builtinGuide(name.slice(4) as 'video-breakdown' | 'video-recreate' | 'motion-extract');
     expect(guide).toContain(md.split('\n## Workflow\n')[1]!.trim());
     if (name === 'oms-story-shorts') {
       for (const chapter of ['deadpan-ink', 'production']) {

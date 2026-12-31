@@ -8,6 +8,7 @@
 // commands run in its own sandbox where the platform has one. It has no web tool. Stop interrupts the turn and the process goes on;
 // one that does not answer is ended, and the next message resumes the session. Nothing of the person's sign-in passes through here.
 
+import { signalDetail } from '../observability/signals';
 import { type ChildProcess, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdir, rename, writeFile } from 'node:fs/promises';
@@ -216,8 +217,32 @@ export class ClaudeSession {
     let failed: Notice | undefined;
     // What the turn took, from each of its results (more than one when a message sent mid-turn ran after one).
     let spent: Spent = { tokens: NO_TOKENS, calls: 0 };
+    let lastSample: string | undefined;
     this.listener = (event) => {
       if (event.type === 'user' && event.isReplay === true) this.takenIn++;
+      if (event.type === 'system' && event.subtype === 'status' && event.status === 'compacting') {
+        signalDetail(emit, { kind: 'compact-start' });
+      }
+      if (event.type === 'system' && event.subtype === 'compact_boundary') {
+        const meta = event.compact_metadata as { pre_tokens?: unknown; trigger?: unknown } | undefined;
+        signalDetail(emit, {
+          kind: 'compact-metadata', before: typeof meta?.pre_tokens === 'number' ? meta.pre_tokens : undefined,
+          reason: meta?.trigger === 'auto' || meta?.trigger === 'manual' ? meta.trigger : undefined,
+        });
+      }
+      if (event.type === 'assistant') {
+        const msg = event.message as { id?: string; usage?: Record<string, number> } | undefined;
+        if (msg?.id && msg.usage && msg.id !== lastSample) {
+          lastSample = msg.id;
+          const used = count(msg.usage.input_tokens) + count(msg.usage.cache_read_input_tokens) + count(msg.usage.cache_creation_input_tokens);
+          if (used) signalDetail(emit, { kind: 'context', used, window: this.window });
+        }
+      }
+      if (event.type === 'result') {
+        for (const c of reading.calls.values()) {
+          signalDetail(emit, { kind: 'model', usage: { ...messageTokens(c.usage), model: c.model, calls: 1, seconds: 0 } });
+        }
+      }
       for (const out of translateClaude(event, reading)) {
         if (out.type === 'context' && out.window) this.window = out.window;
         emit(out);

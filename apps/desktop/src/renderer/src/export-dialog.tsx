@@ -238,7 +238,7 @@ export function ExportProgressDialog({
         {progress.file && (
           <>
             <dt>{tr('Save to')}</dt>
-            <dd className="verbatim" title={progress.file}>
+            <dd className="verbatim" data-tip={progress.file}>
               {progress.file}
             </dd>
           </>

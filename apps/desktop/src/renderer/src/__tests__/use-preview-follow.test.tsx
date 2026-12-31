@@ -3,7 +3,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { Player } from '../preview';
-import { changedPreview, usePreviewFollow } from '../use-preview-follow';
+import { changedPreview, usePreviewFollow, usePreviewUrl } from '../use-preview-follow';
 
 const film = {
   seconds: 8, width: 100, height: 50, fps: 30, layers: [], sounds: [], captions: false,
@@ -41,5 +41,23 @@ it('coalesces stills and resumes automatic following after manual control', () =
   expect(player.seek).toHaveBeenCalledTimes(2);
   cue(6, 10); tick(0);
   expect(player.playRange).toHaveBeenCalledWith(6, 8);
+  act(() => root.unmount());
+});
+
+it('keeps the iframe URL stable across stills and reopens a changed film at the playhead', () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  function Probe({ version, t }: { version: number; t: number }) {
+    return <iframe key={version} src={usePreviewUrl(version, t)} />;
+  }
+  const draw = (version: number, t: number) => {
+    act(() => root.render(<Probe version={version} t={t} />));
+    return host.querySelector('iframe')!.getAttribute('src');
+  };
+  for (const t of [139.4, 140.3, 144.3, 145, 145.3, 146.1]) {
+    expect(draw(158, t)).toBe('oms-preview://film/?v=158&start=139.4');
+  }
+  expect(draw(159, 146.1)).toBe('oms-preview://film/?v=159&start=146.1');
   act(() => root.unmount());
 });

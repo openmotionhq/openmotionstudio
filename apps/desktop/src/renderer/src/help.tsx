@@ -1,13 +1,24 @@
-import { useState } from 'react';
+import { Copy, Clapperboard } from 'lucide-react';
+import { createContext, useContext, useState } from 'react';
 import { BUILTIN_COMMANDS, BUILTIN_GROUPS } from '../../shared/builtin-commands';
-import { matchCommands } from '../../shared/skill-commands';
-import { Example, SkillNotice } from './skill-panel';
+import { matchCommands } from '../../shared/commands';
 import { useToast } from './toast';
 import { Dialog } from './dialog';
 import { Folder, Search, X, Film, ClipboardCheck, FileOutput, Images, Mic } from 'lucide-react';
 import { OmsMotion, OmsPlaybook } from './oms-icons';
 import { SystemMessage, usePreferences } from './preferences';
 import { reason } from './reason';
+
+export const CommandNotice = createContext<(text: string, tone?: 'info' | 'error') => void>(() => {});
+
+export function Example({ text, disabled }: { text: string; disabled?: boolean }) {
+  const { t } = usePreferences();
+  const notify = useContext(CommandNotice);
+  return <div className="command-example"><span>{text}</span>
+    <button className="button" disabled={disabled} onClick={() => void navigator.clipboard.writeText(text.trim()).then(
+      () => notify(t('Copied')), () => notify(t('Copy failed. Select the example and copy it manually.'), 'error'))}>
+      <Copy size={14}/>{t('Copy')}</button></div>;
+}
 
 const mod = navigator.platform.startsWith('Mac') ? '⌘' : 'Ctrl';
 const shortcuts = [
@@ -19,7 +30,7 @@ const shortcuts = [
   ['Show editor shortcuts', ['?']],
 ] as const;
 
-const groupIcons = { Film, Playbook: OmsPlaybook, Motion: OmsMotion, Voice: Mic, Media: Images, Review: ClipboardCheck, Export: FileOutput };
+const groupIcons = { Reference: Clapperboard, Film, Playbook: OmsPlaybook, Motion: OmsMotion, Voice: Mic, Media: Images, Review: ClipboardCheck, Export: FileOutput };
 const groups = BUILTIN_GROUPS.map(group => ({ ...group, Icon: groupIcons[group.name],
   commands: BUILTIN_COMMANDS.filter(c => c.group === group.name) }));
 
@@ -31,16 +42,16 @@ function BuiltinDirectory() {
   const needle = query.trim().toLowerCase().replace(/^\//, '');
   const shown = groups.filter(group => [group.name, group.nameZh, group.description, group.descriptionZh]
     .some(text => text.toLowerCase().includes(needle)) || matchCommands(group.commands, needle).length);
-  return <SkillNotice.Provider value={notify}>
+  return <CommandNotice.Provider value={notify}>
     <section className="command-help" aria-labelledby="help-commands">
     {toast}
     <header className="command-help-head">
       <h2 id="help-commands">{t('Built-in commands')}</h2>
       <label className="page-search"><Search size={15}/><input type="search" aria-label={t('Search commands')} placeholder={t('Search commands')} value={query} onChange={e => setQuery(e.target.value)} /></label>
     </header>
-    <div className="home-playbooks skill-grid">
+    <div className="home-playbooks command-grid">
       {shown.map(group => <article className="home-playbook" key={group.name} data-builtin={group.name}>
-        <button type="button" className="skill-open" onClick={() => select(group)}>
+        <button type="button" className="command-open" onClick={() => select(group)}>
           <span className="playbook-art"><group.Icon size={40} strokeWidth={1.5} aria-hidden /></span>
           <strong>{chinese ? group.nameZh : group.name}</strong>
           <span>{chinese ? group.descriptionZh : group.description}</span>
@@ -50,13 +61,13 @@ function BuiltinDirectory() {
     </div>
     {!shown.length && <p className="note">{t('No matches')}</p>}
     {selected && <Dialog label={chinese ? selected.nameZh : selected.name} onClose={() => select(undefined)}>
-      <div className="skill-preview">
+      <div className="command-preview">
         <header>
           <div><h2>{chinese ? selected.nameZh : selected.name}</h2>
             <p>{t('In project chat, choose a command or ask in your own words.')}</p></div>
           <button className="icon-button" aria-label={t('Close')} onClick={() => select(undefined)}><X size={17} /></button>
         </header>
-        <div className="skill-preview-body">
+        <div className="command-preview-body">
           {selected.commands.map(c => <article key={c.id} className="builtin-action">
             <h3>{chinese ? c.nameZh : c.name}<code>{'/' + c.id}</code></h3>
             <p>{chinese ? c.descriptionZh : c.description}</p>
@@ -66,7 +77,7 @@ function BuiltinDirectory() {
       </div>
     </Dialog>}
     </section>
-  </SkillNotice.Provider>;
+  </CommandNotice.Provider>;
 }
 
 export function HelpPage() {

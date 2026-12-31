@@ -16,6 +16,7 @@ import type { FilmSound } from '../../shared/sound';
 import { BUILTIN_COMMANDS, type BuiltinId, isBuiltinId } from '../../shared/builtin-commands';
 import { builtinGuide } from './builtin-guides';
 import type { Stage } from '../film/capture';
+import { narrationCheck } from '../film/narration-check';
 import type { VerifiedRecord } from '../film/verify';
 import { mixSounds, soundInputs, soundFile } from '../film/mix';
 import { mixEvidence, scanAudioReference, scanReference, SCAN_SECONDS } from '../reference-scan';
@@ -39,21 +40,21 @@ type Block = Anthropic.Beta.BetaToolResultBlockParam['content'];
 export const BROWSE_TOOLS = ['browse_open', 'browse_snapshot', 'browse_act', 'browse_edit', 'browse_shot', 'browse_take', 'browse_tab', 'browse_record'];
 
 export function studyOnlyCommand(id?: string): boolean {
-  // New catalog entries keep the restrictive default until explicitly reviewed.
-  return !!id && id !== 'story-shorts';
+  return id === 'video-breakdown' || id === 'video-recreate' || id === 'motion-extract';
 }
 
 export interface ToolContext {
   /** Read per call: an outside agent's Studio server can outlive a task. */
+  readCreative?(): string;
+  resetCreative?(): void;
   builtinId?(): BuiltinId | undefined;
-  officialSkill?(): string | undefined;
   requestText?(): string | undefined;
   selectBuiltin?(id: BuiltinId): void;
   importGrokMedia?(filename: unknown): Promise<object>;
   dir: string;
   write?(path: string, content: string | Buffer, expected?: string): Promise<void>;
   /** Builds the film now and returns the result. */
-  build(): Promise<BuildResult>;
+  build(purpose?: 'still'): Promise<BuildResult>;
   /** Opens build `version` of the film for photographing. */
   stage(version: number): Promise<Stage>;
   /** Verifies the film as it is now and keeps the result in `.oms/verified.json` (film/verify.ts); `loop` compares its ends. */
@@ -105,11 +106,6 @@ export interface ToolContext {
    * change and save; refused, for the agent to put right, where the draft is not one the film can save.
    */
   draftPlaybook?(draft: Record<string, unknown>): Promise<string>;
-  /**
-   * Shows the person a skill drafted for them (`draft_skill`, ADR 0065) on a card they open to change and save; refused,
-   * for the agent to put right, where the draft is not a SKILL.md the Studio would keep.
-   */
-  draftSkill?(draft: Record<string, unknown>): Promise<string>;
   /** Keeps the agent's check of the film against its playbook's Checklist for the playbook panel (playbooks.ts writeChecklist). */
   checklist?(items: unknown): Promise<string>;
   /** One file of the film's playbook, or of an earlier film made from it, read-only (playbooks.ts readPlaybookFile). */
@@ -153,7 +149,7 @@ export function suggestionReminder(name: string, result: ToolOutcome): string | 
   const value = result.content;
   // Keep the complete suffix within the shortest outside adapter's 2,000-character result window.
   if (value.length + reminder.length + 2 > 2000 || !/^\p{L}/u.test(value) || /^(true|false|null)\s*$/.test(value)) return;
-  if (name === 'verify_film' || name === 'draft_skill' || name === 'draft_playbook' ||
+  if (name === 'verify_film' || name === 'draft_playbook' ||
       (name === 'reference_notes' && value === 'Saved reference observations.') ||
       (name === 'save_media' && value.startsWith('Saved ')) ||
       (name === 'export_film' && value.startsWith('Exported '))) return reminder;
@@ -174,7 +170,11 @@ export const PLAYBOOK_TOOLS = ['read_playbook', 'start_from_film', 'add_rule', '
 // A command narrows the tools already available in a project; it never grants one.
 const sharedTools = ['read_command', 'list_files', 'read_file', 'read_playbook', 'ask_person', 'suggest_next', 'show_workspace', 'update_plan'];
 const narrationTools = ['list_voices', 'voice_lines', 'check', 'verify_film'];
+const referenceTools = ['study_reference', 'reference_notes', 'save_media', 'browse_open', 'browse_snapshot', 'browse_act', 'browse_shot', 'browse_tab', 'compare_reference'];
 const commandTools: Record<BuiltinId, readonly string[]> = {
+  'video-breakdown': referenceTools,
+  'video-recreate': [...referenceTools, 'check', 'still', 'verify_film', 'edit_file', 'write_file', 'use_font', 'search_media', 'use_media', 'search_motions', 'use_motion', 'list_voices', 'voice_lines', 'propose_title', 'check_motion'],
+  'motion-extract': [...referenceTools, 'check_motion', 'edit_file', 'write_file', 'check', 'still', 'verify_film'],
   storyboard: ['study_reference', 'still', 'check'],
   'playbook-create': ['draft_playbook', 'check', 'still'],
   'playbook-update': ['add_rule', 'propose_change', 'check', 'still'],
@@ -195,8 +195,13 @@ export function allowsBuiltinTool(id: BuiltinId | undefined, name: string): bool
 
 export const TOOLS: Tool[] = [
   {
+    name: 'read_guide',
+    description: 'Read Film Creative before original story, visual direction or scene planning. Skip for commands, routine edits and settled plans.',
+    input_schema: { type: 'object', properties: { id: { type: 'string', enum: ['creative'] } }, required: ['id'], additionalProperties: false },
+  },
+  {
     name: 'read_command',
-    description: 'Start the single built-in task the person clearly requested, loading its instructions and limiting tools to that task. Never select an installed skill or switch tasks with this tool.',
+    description: 'Start the single built-in task the person clearly requested, loading its instructions and limiting tools to that task. Never switch tasks with this tool.',
     input_schema: { type: 'object', properties: { id: { type: 'string', enum: BUILTIN_COMMANDS.map(c => c.id) } }, required: ['id'] },
   },
   {
@@ -233,13 +238,13 @@ export const TOOLS: Tool[] = [
   {
     name: 'check',
     description:
-      "Builds the film and plays it at its start, the middle of each scene and its end. Reports build errors and errors thrown while drawing, or, when it is sound, its length and size, each scene (its span, its layers' boxes and its lines) and each <Sound> (its file, when it plays, how loud); a sound whose file is not in the project fails the check.",
+      "Builds the film and plays it at its start, the middle of each scene and its end. Reports build errors and errors thrown while drawing, or, when it is sound, its length and size, each scene (its span, its layers' boxes and its lines) and each <Sound> (its file, when it plays, how loud); missing sounds and incomplete AI narration fail the check. Before synthesis use the reported Line IDs to plan the work.",
     input_schema: { type: 'object', properties: {} },
   },
   {
     name: 'verify_film',
     description:
-      "The final gate, slower than check: run it once after your last edit, before you say the film is done. Builds the film, runs the export's review (errors, WebGL and shader errors, an asset loaded with useAsset that did not arrive, frames drawn again out of order must match), with loop compares the film's first frame (0 s) with the frame at its full length (the frame after the last one an export draws, which a loop wraps back to), and for a film with three.js or a .glb model exports its first second to an MP4. Keeps the result against a digest of every file the film is made of: an edit afterwards, or during it, leaves the film unverified until you run it again. Say in your reply what passed and whether an export was performed.",
+      "The final gate, slower than check: run it once after your last edit, before you say the film is done. Checks individually playable narration and rejects missing or truncated AI lines. Builds the film, runs the export's review (errors, WebGL and shader errors, an asset loaded with useAsset that did not arrive, frames drawn again out of order must match), with loop compares the film's first frame (0 s) with the frame at its full length (the frame after the last one an export draws, which a loop wraps back to), and for a film with three.js or a .glb model exports its first second to an MP4. Keeps the result against a digest of every file the film is made of: an edit afterwards, or during it, leaves the film unverified until you run it again. Say in your reply what passed and whether an export was performed.",
     input_schema: {
       type: 'object',
       properties: { loop: { type: 'boolean', description: 'The film is meant to loop seamlessly: the frame at its full length must match the frame at 0 s.' } },
@@ -477,7 +482,7 @@ export const TOOLS: Tool[] = [
   {
     name: 'voice_lines',
     description:
-      "Speaks the film's <Line>s in its <Film voice> into the project's voice/ (only lines whose words changed; each one is paid for), then builds the film again, timing each voiced line by its speech. In a film the person narrates (voice=\"recording:…\") it never replaces their recording: only the lines with no take of their words are filled, by the clone of their voice they chose. Run check after it.",
+      "Speaks the film's <Line>s in its <Film voice> into the project's voice/ (only lines whose words changed; each one is paid for), then builds the film again, timing each voiced line by its speech. In a film the person narrates (voice=\"recording:…\") it never replaces their recording: only the lines with no take of their words are filled, by the clone of their voice they chose. Keep stable Line IDs and <Film voice>. Never replace them with an audition mix. For revisions pass only the changed IDs. Run check after it and verify_film before delivery.",
     input_schema: {
       type: 'object',
       properties: {
@@ -572,21 +577,6 @@ export const TOOLS: Tool[] = [
         },
       },
       required: ['items'],
-    },
-  },
-  {
-    name: 'draft_skill',
-    description:
-      "Draft a personal skill only when asked to save or change a reusable workflow. To customize an official skill, use its guide from the current turn (if missing, ask the person to select the installed /command), choose a new unused name and omit replaces. Use replaces only to revise an existing personal skill. The person reviews, edits and saves the card; nothing is written until they save it. A saved skill acts only when they select it with / in a later message.",
-    input_schema: {
-      type: 'object',
-      properties: {
-        name: { type: 'string', description: 'lowercase-words-with-hyphens, at most 64 characters, as brand-acme.' },
-        description: { type: 'string', description: 'One or two sentences: what it holds and for which films, at most 1024 characters.' },
-        markdown: { type: 'string', description: 'Its instructions, in Markdown, under 32 KiB: what to do in any film it is named for, not what was done in this one.' },
-        replaces: { type: 'string', description: "The name of the person's skill this draft changes, when it changes one." },
-      },
-      required: ['name', 'description', 'markdown'],
     },
   },
   {
@@ -972,6 +962,13 @@ export async function runTool(name: string, raw: unknown, ctx: ToolContext): Pro
   if (!allowsBuiltinTool(command, name)) return text(`${name} is not available during /${command}. Stay within the selected task.`, false);
   try {
     switch (name) {
+      case 'read_guide': {
+        if (Array.isArray(raw) || input.id !== 'creative' || Object.keys(input).length !== 1 || !Object.hasOwn(input, 'id'))
+          return text('Expected only {"id":"creative"}.', false);
+        if (!ctx.readCreative) return text('No active creative turn.', false);
+        const content = ctx.readCreative();
+        return { ok: true, content, text: 'Film Creative' };
+      }
       case 'read_command': {
         const id = input.id;
         if (!isBuiltinId(id)) return text('Choose a built-in command ID without the leading slash.', false);
@@ -1040,7 +1037,7 @@ export async function runTool(name: string, raw: unknown, ctx: ToolContext): Pro
       case 'study_reference':
         return await studyReference(ctx, input);
       case 'use_reference': {
-        if (studyOnlyCommand(ctx.officialSkill?.())) return text('Official reference workflows are for study only. Use separate film assets.', false);
+        if (studyOnlyCommand(command)) return text('Official reference workflows are for study only. Use separate film assets.', false);
         const intent = field(input, 'intent').trim();
         if (!intent || !ctx.requestText?.()?.includes(intent))
           return text('Quote the current request for direct use of the original. If unclear, ask the person first.', false);
@@ -1081,7 +1078,7 @@ export async function runTool(name: string, raw: unknown, ctx: ToolContext): Pro
       }
       case 'save_media': {
         if (!ctx.saveMedia) return text('The Studio cannot keep files in this project now.', false);
-        if (studyOnlyCommand(ctx.officialSkill?.()) && (!/^https:\/\//i.test(field(input, 'url')) || input.from != null || input.seconds != null))
+        if (studyOnlyCommand(command) && (!/^https:\/\//i.test(field(input, 'url')) || input.from != null || input.seconds != null))
           return text('Use a direct HTTPS link to the whole reference, without from or seconds.', false);
         const optional = (key: string) => (typeof input[key] === 'string' && input[key] ? (input[key] as string) : undefined);
         const number = (key: string) => (input[key] === undefined || input[key] === null ? undefined : Number(input[key]));
@@ -1182,10 +1179,6 @@ export async function runTool(name: string, raw: unknown, ctx: ToolContext): Pro
         if (!ctx.checklist) return text('This film was made from no playbook in My playbooks.', false);
         return text(await ctx.checklist(input.items));
       }
-      case 'draft_skill': {
-        if (!ctx.draftSkill) return text('No turn is running to show the person the draft.', false);
-        return text(await ctx.draftSkill(input));
-      }
       case 'draft_playbook': {
         if (!ctx.draftPlaybook) return text('No turn is running to show the person the draft.', false);
         return text(await ctx.draftPlaybook(input));
@@ -1245,8 +1238,8 @@ export async function runTool(name: string, raw: unknown, ctx: ToolContext): Pro
   }
 }
 
-async function built(ctx: ToolContext): Promise<BuildResult | ToolOutcome> {
-  const result = await ctx.build();
+async function built(ctx: ToolContext, purpose?: 'still'): Promise<BuildResult | ToolOutcome> {
+  const result = await ctx.build(purpose);
   if (!result.ok) return text(`The film does not build:\n${result.errors.join('\n')}`, false);
   return result;
 }
@@ -1266,10 +1259,12 @@ async function check(ctx: ToolContext): Promise<ToolOutcome> {
     for (const sound of sounds) await soundFile(ctx.dir, sound.src).catch((error: Error) => missing.push(error.message));
     const heard = sounds.length ? ['Sounds:', ...sounds.map(soundLine)] : [];
     const said = await narrationNotes(ctx.dir, stage.film);
+    const narration = await narrationCheck(ctx.dir, stage.film);
+    if (narration) said.push(narration.text);
     const webgl = await ctx.webgl?.();
     if (webgl) said.push(webgl);
     if (missing.length) return text([summary, ...scenes.map(outlineLine), ...heard, ...said, 'But:', ...missing].join('\n'), false);
-    return text([summary, ...scenes.map(outlineLine), ...heard, ...said].join('\n'));
+    return text([summary, ...scenes.map(outlineLine), ...heard, ...said].join('\n'), narration?.ok !== false);
   } finally {
     stage.close();
   }
@@ -1574,7 +1569,7 @@ async function picture(file: string, path: string, mime: string): Promise<ToolOu
 
 async function still(ctx: ToolContext, time: unknown): Promise<ToolOutcome> {
   if (typeof time !== 'number' || !Number.isFinite(time) || time < 0) return text('time must be a number of seconds.', false);
-  const result = await built(ctx);
+  const result = await built(ctx, 'still');
   if ('content' in result) return result;
   const stage = await ctx.stage(result.version);
   try {

@@ -1,4 +1,5 @@
 import { type ComponentProps, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { TooltipPanel } from './tooltip';
 import { createPortal } from 'react-dom';
 import { Plus, X } from 'lucide-react';
 import { MARK_NOTE, isReferenceVideo, type Mark, type Reference, type ReferenceVideo, type SceneStills } from '../../shared/api';
@@ -32,12 +33,7 @@ export function TrayRow({ card, children, ...props }: ComponentProps<'li'> & { c
   const close = () => { setHover(false); setAnchor(null); };
   return <li {...props} ref={row} onMouseEnter={() => setHover(true)} onMouseLeave={close} onPointerDown={close}>
     {children}
-    {anchor && createPortal(<div role="tooltip" className="tray-preview" style={{
-      left: Math.max(8, Math.min(anchor.left, innerWidth - 164)),
-      ...(anchor.top >= 240 || anchor.top >= innerHeight - anchor.bottom
-        ? { bottom: innerHeight - anchor.top + 8, maxHeight: Math.min(300, anchor.top - 16) }
-        : { top: anchor.bottom + 8, maxHeight: Math.min(300, innerHeight - anchor.bottom - 16) }),
-    }}>{card}</div>, document.body)}
+    {anchor && <TooltipPanel anchor={anchor} preview>{card}</TooltipPanel>}
   </li>;
 }
 

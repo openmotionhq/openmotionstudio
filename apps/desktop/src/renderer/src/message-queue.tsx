@@ -1,7 +1,7 @@
 import { ArrowUp, ArrowUpToLine, Check, ChevronDown, ChevronRight, GripVertical, ListEnd, Plus, Pause, Pencil, Play, RotateCcw, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { canAppendMessage, type MessageQueueState, type QueueAction, type QueuedMessage } from '../../shared/api';
-import { commandId } from '../../shared/skill-commands';
+import { commandId } from '../../shared/commands';
 import { SystemMessage, usePreferences } from './preferences';
 import { reason } from './reason';
 
@@ -55,7 +55,6 @@ interface Props {
   agent: string;
   canResume: boolean;
   working: boolean;
-  heldSkills: string[];
   onSteered(text: string): void;
   onInterrupt(value: boolean): void;
   stale(item: QueuedMessage): boolean;
@@ -63,7 +62,7 @@ interface Props {
   onEditing(editing: boolean): void;
 }
 
-export function MessageQueue({ queue, agent, canResume, working, heldSkills, onSteered, onInterrupt, stale, takeBack, onEditing }: Props) {
+export function MessageQueue({ queue, agent, canResume, working, onSteered, onInterrupt, stale, takeBack, onEditing }: Props) {
   const { t } = usePreferences();
   const { items, paused } = queue;
   const [folded, setFolded] = useState(false);
@@ -143,7 +142,7 @@ export function MessageQueue({ queue, agent, canResume, working, heldSkills, onS
           const { id, text, marks, refs } = item;
           const unavailable = stale(item);
           const blocked = unavailable || item.staleFrame;
-          const mode = !working ? 'send' : queue.canSteer && canAppendMessage(item, heldSkills) ? 'steer' : 'interrupt';
+          const mode = !working ? 'send' : queue.canSteer && canAppendMessage(item) ? 'steer' : 'interrupt';
           const label = t(mode === 'send' ? 'Send now' : sendModes[mode]);
           const attachments = [...refs.map(ref => ref.note ? ref.label + ' — ' + ref.note : ref.label), ...marks.map((mark, i) => `${i + 1}. ${mark.note || mark.t + 's'}`)].join(' · ');
           if (edit?.id === id) return (
@@ -183,7 +182,7 @@ export function MessageQueue({ queue, agent, canResume, working, heldSkills, onS
                   const to = index + (e.key === 'ArrowUp' ? -1 : 1);
                   if (to >= 0 && to < items.length) void change({ type: 'move', id, index: to });
                 }}><GripVertical size={14} /></button>
-              <span className="queue-text" title={[text, attachments].filter(Boolean).join('\n')}>
+              <span className="queue-text" data-tip={[text, attachments].filter(Boolean).join('\n')}>
                 <span>{text}</span>
                 {attachments && <small aria-label={t('Message attachments')}>{attachments}</small>}
                 {unavailable && <small>{t('This command changed or is unavailable. Select a command again.')}</small>}

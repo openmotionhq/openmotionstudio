@@ -1,43 +1,40 @@
 // The composer's @ picker: what the next message can point at, the film's scenes, layers and lines and the project's
-// assets and motions, in groups, narrowed by what is typed after the @. A pick joins the message's tray. Typed after a
-// /, the same picker offers the person's skills (ADR 0065); a pick names one for the conversation.
+// assets and motions, in groups, narrowed by what is typed after the @. A pick joins the message's tray.
 
 import { SystemMessage, usePreferences } from './preferences';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { BuiltinCommand } from '../../shared/builtin-commands';
-import { builtinTask, matchCommands, officialTask, type TaskCommand } from '../../shared/skill-commands';
-import type { SkillCommand } from '../../shared/api';
-import { type Asset, type ProjectMotion, type Reference, type ReferenceVideo, type SkillView, referenceVideo } from '../../shared/api';
+import { builtinTask, matchCommands, type TaskCommand } from '../../shared/commands';
+import type { CommandInfo } from '../../shared/api';
+import { type Asset, type ProjectMotion, type Reference, type ReferenceVideo, referenceVideo } from '../../shared/api';
 import type { FilmInfo } from '../../shared/preview';
 import { sceneTitle } from './outline';
 import { timecode } from './preview';
 import { reason } from './reason';
 import { referenceInfo } from './reference-view';
 
-export type PickGroup = 'Scenes' | 'Layers' | 'Lines' | 'Assets' | 'Motions' | 'References' | 'Skills';
+export type PickGroup = 'Scenes' | 'Layers' | 'Lines' | 'Assets' | 'Motions' | 'References';
 
 /** What the picker matches and shows a pick by. */
 interface PickWords {
   /** Its words for matching and showing: a scene's title, a layer's or motion's name, a line's text, a file's name. */
   label: string;
-  /** Where it is, shown beside it: a scene's name, a file's path; a skill's description. */
+  /** Where it is, shown beside it: a scene's name, a file's path; a command's description. */
   where?: string;
 }
 /** A pick after an @: the reference it adds to the tray. */
-export type ReferencePick = PickWords & { group: Exclude<PickGroup, 'Skills'>; ref: Reference };
-/** A pick after a /: the skill it names for the conversation (ADR 0065). */
-export type SkillPick = PickWords & { group: 'Skills'; skill: string };
+export type ReferencePick = PickWords & { group: PickGroup; ref: Reference };
 type DomainPick = PickWords & { group: 'Built-in commands'; domain: string };
-type CommandPick = PickWords & { group: 'Built-in commands' | 'Installed official skills'; skill: string; task: TaskCommand };
+type CommandPick = PickWords & { group: 'Built-in commands'; command: string; task: TaskCommand };
 /** One thing the picker offers. */
-export type Pickable = ReferencePick | SkillPick | DomainPick | CommandPick;
+export type Pickable = ReferencePick | DomainPick | CommandPick;
 
 /** Browse by domain or search across both languages without losing the source of a choice. */
-export function slashPicks(builtins: BuiltinCommand[], installed: SkillCommand[], personal: SkillPick[], query: string, chinese: boolean, domain?: string): Pickable[] {
+export function slashPicks(builtins: BuiltinCommand[], query: string, chinese: boolean, domain?: string): Pickable[] {
   const result: Pickable[] = [];
-  const add = (c: SkillCommand, task: TaskCommand, group: CommandPick['group']) => {
-    result.push({ group, skill: c.id, task, label: chinese ? c.nameZh : c.name, where: '/' + c.id });
+  const add = (c: CommandInfo, task: TaskCommand, group: CommandPick['group']) => {
+    result.push({ group, command: c.id, task, label: chinese ? c.nameZh : c.name, where: '/' + c.id });
   };
   if (!domain && !query) {
     const groups = new Set<string>();
@@ -51,17 +48,9 @@ export function slashPicks(builtins: BuiltinCommand[], installed: SkillCommand[]
       if (!domain || domain === c.group) add(c, builtinTask(c.id), 'Built-in commands');
     }
   }
-  if (!domain) {
-    for (const c of matchCommands(installed, query)) add(c, officialTask(c), 'Installed official skills');
-    result.push(...(query ? matchPicks(personal, query) : personal));
-  }
   return result;
 }
 
-/** The person's skills a / can name: those that can be read and are not named already. */
-export function skillPicks(skills: SkillView[], named: string[]): SkillPick[] {
-  return skills.filter((s) => !s.broken && !named.includes(s.name)).map((s) => ({ group: 'Skills', skill: s.name, label: s.name, where: s.description }));
-}
 
 /** Everything the next message can point at, in the picker's order. */
 export function pickables(film: FilmInfo | null, assets: Asset[], motions: ProjectMotion[], references: ReferenceVideo[] = []): ReferencePick[] {
@@ -111,7 +100,7 @@ const PER_GROUP = 5;
  * The picks that match what was typed after the @: every word of it found in a pick's words or where it is, those
  * whose words start with it first, in their groups' order. With nothing typed, the first few of each group.
  */
-export function matchPicks<T extends ReferencePick | SkillPick>(picks: T[], query: string): T[] {
+export function matchPicks<T extends ReferencePick>(picks: T[], query: string): T[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) {
     const seen = new Map<PickGroup, number>();
@@ -121,7 +110,7 @@ export function matchPicks<T extends ReferencePick | SkillPick>(picks: T[], quer
       return n < PER_GROUP;
     });
   }
-  const order: PickGroup[] = ['Scenes', 'Layers', 'Lines', 'Assets', 'Motions', 'References', 'Skills'];
+  const order: PickGroup[] = ['Scenes', 'Layers', 'Lines', 'Assets', 'Motions', 'References'];
   return picks
     .map((pick, at) => {
       const text = `${pick.label} ${pick.where ?? ''}`.toLowerCase();
@@ -148,7 +137,7 @@ export function insertReference(body: string, mention: { start: number; query: s
 }
 
 /**
- * What the person is typing after an @ (a reference) or a / (a skill) just before the caret, or null when the caret is
+ * What the person is typing after an @ (a reference) or a / (a command) just before the caret, or null when the caret is
  * not in one. A second / closes it, so a path typed is text.
  */
 export function mentionAt(text: string, caret: number): { start: number; query: string; sign: '@' | '/' } | null {
@@ -194,10 +183,10 @@ export function ReferencePicker({
       {back && <button type="button" className="picker-back" aria-label={tr('Back')} onPointerDown={e => e.preventDefault()} onClick={back.click}><ChevronLeft size={14}/>{back.label}</button>}
       {matches.map((pick, i) => (
         <div key={`${pick.group}:${i}`} role="presentation">
-          {!back && (i === 0 || matches[i - 1]!.group !== pick.group) && <div className="label picker-group">{pick.group === 'Skills' ? tr('Personal skills') : tr(pick.group)}</div>}
+          {!back && (i === 0 || matches[i - 1]!.group !== pick.group) && <div className="label picker-group">{tr(pick.group)}</div>}
           <button
             type="button"
-            id={'task' in pick ? (pick.group === 'Built-in commands' ? 'builtin-' : 'skill-') + pick.skill : undefined}
+            id={'task' in pick ? 'builtin-' + pick.command : undefined}
             data-domain={'domain' in pick ? pick.domain : undefined}
             role="option"
             aria-selected={i === active}
@@ -207,9 +196,9 @@ export function ReferencePicker({
             onPointerEnter={() => onHover(i)}
             onClick={() => onPick(pick)}
           >
-            {'skill' in pick ? <>
-              <span className="picker-label mono" title={'/' + pick.skill}>/{pick.skill}</span>
-              <small title={'task' in pick ? pick.label : pick.where}>{'task' in pick ? pick.label : pick.where}</small>
+            {'command' in pick ? <>
+              <span className="picker-label mono" data-tip={'/' + pick.command}>/{pick.command}</span>
+              <small data-tip={pick.label}>{pick.label}</small>
             </> : <>
               <span className="picker-label">{pick.label}</span>
               {'domain' in pick && <ChevronRight size={14} aria-hidden="true" />}

@@ -1,5 +1,7 @@
 # Film Creative
 
+Use only the parts needed for unresolved decisions. Keep the linked playbook’s method and confirmed choices. Do not impose a second brief or structure.
+
 Understand what the film is for and who watches it. Ask only when two readings would make two different films; otherwise decide, and say what you assumed.
 When the person gave no look and two looks would make two different films, offer three directions that differ in kind, not only in colour, with `ask_person`, a line each.
 

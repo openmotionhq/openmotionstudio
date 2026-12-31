@@ -49,7 +49,8 @@ function site(index: unknown, files: Record<string, Buffer> = {}, calls: string[
 
 it('keeps only entries on the site under /playbooks/, within the size, with a digest', () => {
   const bytes = omp(1);
-  expect(catalogEntry(entry(bytes))).toMatchObject({ id: 'data-story', url: 'https://openmotion.studio/playbooks/data-story-1.omp', poster: 'https://openmotion.studio/playbooks/data-story.webp?v=1', needs: [{ kind: 'voice', why: 'It is narrated.' }] });
+  expect(catalogEntry(entry(bytes, { slug: '../invalid' }))).toBeUndefined();
+  expect(catalogEntry(entry(bytes))).toMatchObject({ id: 'data-story', slug: 'data-story', url: 'https://openmotion.studio/playbooks/data-story-1.omp', poster: 'https://openmotion.studio/playbooks/data-story.webp?v=1', needs: [{ kind: 'voice', why: 'It is narrated.' }] });
   for (const bad of [
     { url: 'https://elsewhere.example/x.omp' },
     { url: '/playbooks/../secret.omp' },
@@ -103,7 +104,7 @@ it('downloads a playbook checked against its size and digest, and updates it in 
   const first = omp(1);
   const calls: string[] = [];
   const installed = await downloadPlaybook('data-story', '0.3.0', library, site({ playbooks: [entry(first)] }, { '/playbooks/data-story-1.omp': first }, calls));
-  expect(installed).toMatchObject({ folder: 'data-story', origin: { from: 'catalog', id: 'data-story', version: 1 } });
+  expect(installed).toMatchObject({ folder: 'data-story', slug: 'data-story', origin: { from: 'catalog', id: 'data-story', version: 1 } });
   expect(calls).toEqual(['/playbooks/index.json', '/playbooks/data-story-1.omp']);
   // A file of an earlier Studio beside it is kept through the update, never read.
   await writeFile(join(library, 'data-story', 'LESSONS.md'), '## 2026-12-10 — Kept\n\nkept\n');

@@ -59,9 +59,9 @@
 
 :root[data-theme="dark"] {
     --bg: #0f0d0b;
-    --sheet: #1a1714;
-    --s2: #2a2520;
-    --line: #2f2a24;
+    --sheet: #242220;
+    --s2: #32302d;
+    --line: #3c3935;
     --text: #f1ebe0;
     --text2: #d3cabc;
     --muted: #a89e90;
@@ -77,7 +77,10 @@
     --changed: #f0c43c;
     --bad-ground: #2b161b;
     --bad-line: #5e2633;
-    --raised: #2a2520;
+    --raised: #413e3a;
+    --surface-control: var(--s2);
+    --surface-popup: var(--raised);
+    --surface-hover: #393632;
     --hilite: rgb(255 255 255 / 0.07);
     --lift: 0 1px 1px rgb(0 0 0 / 0.5), 0 2px 6px -2px rgb(0 0 0 / 0.7);
     --float-shadow: 0 30px 80px rgb(0 0 0 / 0.5);
@@ -179,7 +182,7 @@ label:has(input:is([type='checkbox'], [type='radio']):disabled) {
   outline: none;
 }
 :is(.asset-card, .project-open, button.home-playbook, .book-film-poster):focus-visible::after,
-.skill-grid .home-playbook:has(> .skill-open:focus-visible)::after {
+.command-grid .home-playbook:has(> .command-open:focus-visible)::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -198,14 +201,14 @@ label:has(input:is([type='checkbox'], [type='radio']):disabled) {
   padding: 0 14px;
   border-radius: var(--r-button);
   border: 1px solid var(--line);
-  background: var(--raised);
+  background: var(--surface-control, var(--raised));
   box-shadow: inset 0 1px 0 var(--hilite), var(--lift);
   color: var(--text);
   white-space: nowrap;
 }
 
 .button:hover:not(:disabled) {
-  background: var(--s2);
+  background: var(--surface-hover, var(--s2));
 }
 
 .button:active:not(:disabled) {
@@ -254,7 +257,7 @@ button.quiet {
 
 .button.ghost:hover:not(:disabled),
 button.quiet:hover:not(:disabled) {
-  background: var(--s2);
+  background: var(--surface-hover, var(--s2));
   color: var(--text);
 }
 
@@ -279,7 +282,7 @@ button.link {
 }
 
 .icon-button:hover:not(:disabled, [aria-pressed='true']) {
-  background: var(--s2);
+  background: var(--surface-hover, var(--s2));
   color: var(--text);
 }
 
@@ -296,7 +299,7 @@ input[type='number'],
 textarea {
   font: inherit;
   color: var(--text);
-  background: var(--bg);
+  background: var(--surface-control, var(--bg));
   border: 1px solid var(--line);
   border-radius: var(--r-button);
   padding: 7px 10px;
@@ -310,7 +313,6 @@ textarea {
 }
 
 :where(input:is([type='search'], [type='text'], [type='password'], [type='url'], [type='number']), textarea, .select-trigger):focus-visible,
-.skill-address-field:focus-within,
 .page-search:focus-within,
 .home-prompt:focus-within,
 .browser-address:focus-within {
@@ -339,7 +341,7 @@ input[readonly] {
 
 .chip:hover:not(:disabled, [aria-pressed='true']) {
   border-color: var(--muted);
-  background: var(--s2);
+  background: var(--surface-hover, var(--s2));
   color: var(--text);
 }
 
@@ -494,19 +496,17 @@ input[type='radio'] {
   white-space: nowrap;
 }
 
-/* A group's heading in Settings (Assistants' two groups, an Add dialog's sections, Skills' two lists): its name, then
+/* A group's heading in Settings (Assistants' two groups, an Add dialog's sections): its name, then
    a note beside it that says what the group is. */
 .assistant-group h3,
-.add-plugins h3,
-.skills-pane h3 {
+.add-plugins h3 {
   margin: 0 0 8px;
   font-size: 13px;
   font-weight: 600;
 }
 
 .assistant-group h3 .note,
-.add-plugins h3 .note,
-.skills-pane h3 .note {
+.add-plugins h3 .note {
   margin-left: 6px;
   font-weight: 400;
 }
@@ -518,60 +518,6 @@ input[type='radio'] {
 
 .assistant-group h3 + ul {
   margin-top: 0;
-}
-
-.skills-pane ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--r-panel);
-  background: var(--sheet);
-  overflow: hidden;
-}
-
-.skill-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 48px;
-  padding: 6px 8px 6px 16px;
-}
-
-.skill-row + .skill-row {
-  border-top: 1px solid var(--line);
-}
-
-.skill-row .skill-name {
-  flex: none;
-  width: 150px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font: 13px var(--font-mono);
-}
-
-.my-skills .skill-name {
-  color: var(--cobalt);
-}
-
-.skill-row .skill-text {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text2);
-}
-
-.skill-row .skill-origin {
-  flex: none;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.skill-row .status-tag {
-  margin-right: 8px;
 }
 
 /* Add an assistant, Add a voice service: what the Studio offers that is not in the list yet, closed from its corner. */
@@ -648,418 +594,6 @@ input[type='radio'] {
 
 .remove-from-studio .quiet.danger {
   color: var(--bad);
-}
-
-/* A skill's SKILL.md shown whole before it is installed, and its instructions while it is edited. */
-.skill-preview .skill-text {
-  max-height: 320px;
-  overflow: auto;
-  margin: 12px 0;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-control);
-  background: var(--s2);
-  font-size: 12px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.skill-preview .actions,
-.skill-panel .actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 16px;
-}
-
-.skill-panel .actions .spacer {
-  flex: 1;
-}
-
-.skill-panel .skill-body {
-  font-size: 12px;
-  resize: vertical;
-}
-
-/* Installing a skill (skill-panel.tsx): a wider dialog of two steps. First a segmented switch of where it comes from:
-   the web, after the command drawn as the field's fixed start, with what the field takes listed until something is
-   found; the skills other agents keep, under each folder; a folder or a file, as two cards. Then the skill whole. */
-.modal-shell > .dialog:has(.install-skill),
-.studio-settings .modal-shell > .dialog:has(.install-skill) {
-  width: min(780px, calc(100vw - 48px));
-}
-
-.install-skill {
-  display: grid;
-  gap: 16px;
-  padding-top: 14px;
-}
-
-.install-skill h2 {
-  margin: 0;
-}
-
-.install-skill-head {
-  display: grid;
-  gap: 4px;
-}
-
-.install-skill-head .note {
-  margin: 0;
-}
-
-.install-skill-tabs {
-  justify-self: start;
-}
-
-.install-skill-tabs .count {
-  min-width: 18px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--s2);
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 18px;
-  text-align: center;
-}
-
-.install-skill-tabs [aria-selected='true'] .count {
-  background: var(--text);
-  color: var(--bg);
-}
-
-.install-skill-panel {
-  display: grid;
-  gap: 12px;
-  min-height: 236px;
-  align-content: start;
-}
-
-.install-skill-panel .error {
-  margin: 0;
-}
-
-.skill-address-field {
-  display: flex;
-  align-items: stretch;
-  height: 40px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--r-button);
-  background: var(--bg);
-}
-
-/* A field of parts is still one field: its edge answers the pointer and its focus as every field's does. */
-.skill-address-field:hover {
-  border-color: var(--muted);
-}
-
-/* The command is the field's fixed start, a segment of its own: what is typed goes after it, on the sheet. */
-.skill-address-field .command {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 12px;
-  border-right: 1px solid var(--line);
-  background: var(--s2);
-  color: var(--muted);
-  font-size: 13px;
-  user-select: none;
-}
-
-.skill-address-field input {
-  flex: 1;
-  min-width: 0;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  font-size: 13px;
-  outline: none;
-}
-
-.skill-address-field .button {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 30px;
-  margin: 4px;
-  padding: 0 14px;
-}
-
-.skill-address-help {
-  container-type: inline-size;
-  display: grid;
-  gap: 8px;
-}
-
-.skill-address-help ul {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  column-gap: 24px;
-}
-
-.skill-address-help li {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  align-items: baseline;
-  padding: 10px 14px;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--text2);
-}
-
-.skill-address-help li + li {
-  border-top: 1px solid var(--line);
-}
-
-.skill-address-help code {
-  font: 12px/1.5 var(--font-mono);
-  color: var(--text);
-  overflow-wrap: anywhere;
-}
-
-@container (width < 560px) {
-  .skill-address-help ul { grid-template-columns: minmax(0, 1fr); }
-  .skill-address-help li { row-gap: 3px; }
-}
-
-.install-skill-status {
-  margin: 0;
-}
-
-.skill-results {
-  display: grid;
-  gap: 8px;
-}
-
-.skill-results-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.skill-results-head span {
-  flex: 1;
-  min-width: 0;
-}
-
-.skill-results-head .skill-results-filter {
-  width: 160px;
-  padding: 4px 8px;
-  font-size: 12px;
-}
-
-.skill-place {
-  display: grid;
-  gap: 6px;
-}
-
-.skill-place h3 {
-  margin: 0;
-  text-transform: none;
-  letter-spacing: 0;
-}
-
-.skill-rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  max-height: 300px;
-  overflow: auto;
-  border: 1px solid var(--line);
-  border-radius: var(--r-button);
-}
-
-.skill-place .skill-rows {
-  max-height: none;
-}
-
-.skill-results:has(.skill-place) {
-  max-height: 340px;
-  overflow: auto;
-}
-
-.skill-rows li + li {
-  border-top: 1px solid var(--line);
-}
-
-.skill-rows-empty {
-  padding: 10px 12px;
-  margin: 0;
-}
-
-.skill-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 10px 12px;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  text-align: left;
-  font: inherit;
-  cursor: pointer;
-}
-
-.skill-row:hover:not(:disabled),
-.skill-row:focus-visible {
-  background: var(--s2);
-  color: var(--text);
-}
-
-.skill-row-text {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  gap: 2px;
-}
-
-.skill-row-text strong {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text);
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-
-.skill-row-text > span {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.skill-row .badge {
-  height: 18px;
-  font-family: inherit;
-}
-
-.install-skill-empty {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  padding: 32px 24px;
-  border: 1px dashed var(--line);
-  border-radius: var(--r-button);
-  color: var(--muted);
-  text-align: center;
-}
-
-.install-skill-empty p {
-  margin: 0;
-  max-width: 44ch;
-}
-
-.install-skill-empty p:first-of-type {
-  color: var(--text);
-}
-
-.skill-sources {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.skill-source {
-  display: grid;
-  justify-items: start;
-  align-content: start;
-  gap: 6px;
-  min-height: 120px;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-button);
-  background: var(--bg);
-  color: var(--muted);
-  text-align: left;
-  font: inherit;
-  cursor: pointer;
-}
-
-.skill-source:hover:not(:disabled) {
-  border-color: var(--text);
-  color: var(--text);
-}
-
-.skill-source strong {
-  margin-top: 6px;
-  color: var(--text);
-}
-
-.skill-source span {
-  font-size: 12px;
-}
-
-.install-skill > .actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.install-skill .actions .spacer {
-  flex: 1;
-}
-
-/* The second step: the skill whole, Back above its name, where it came from as facts. */
-.skill-preview {
-  display: grid;
-  gap: 8px;
-}
-
-.skill-preview .back {
-  justify-self: start;
-  margin-left: -8px;
-}
-
-.skill-preview .lead {
-  margin: 0;
-  color: var(--muted);
-}
-
-.skill-facts {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 4px 12px;
-  margin: 4px 0 0;
-  font-size: 12px;
-}
-
-.skill-facts dt {
-  color: var(--muted);
-}
-
-.skill-facts dd {
-  margin: 0;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.skill-preview .warning {
-  margin: 0;
-  padding: 8px 12px;
-  border: 1px solid var(--bad-line);
-  border-radius: var(--r-control);
-  background: var(--bad-ground);
-  color: var(--bad);
-  font-size: 12px;
-}
-
-.skill-preview .hint {
-  margin: 4px 0 0;
-}
-
-.skill-preview .skill-text {
-  margin: 0;
 }
 
 /* The workspace: panels on the ground, the film on ink. */
@@ -1141,7 +675,7 @@ input[type='radio'] {
   border-radius: var(--r-control);
   cursor: pointer;
 }
-.project-switcher-button:hover { background: var(--s2); }
+.project-switcher-button:hover { background: var(--surface-hover, var(--s2)); }
 /* Older projects without working titles go by their folder names. */
 .project-switcher-button .untitled { color: var(--muted); }
 .untitled-badge {
@@ -1437,7 +971,7 @@ input[type='radio'] {
   padding: 4px;
   border: 1px solid var(--line);
   border-radius: var(--r-button);
-  background: var(--sheet);
+  background: var(--surface-popup, var(--sheet));
   box-shadow: var(--float-shadow);
 }
 
@@ -1457,7 +991,7 @@ input[type='radio'] {
 
 .menu [role='menuitem']:hover,
 .menu [role='menuitemradio']:hover:not(:disabled) {
-  background: var(--s2);
+  background: var(--surface-hover, var(--s2));
 }
 
 .menu [role='menuitemradio'][aria-checked='true'] {
@@ -1609,6 +1143,54 @@ input[type='radio'] {
   box-shadow: var(--float-shadow);
   transform: translateX(-50%);
   animation: toast-in 180ms ease-out both;
+}
+
+.toast:has(.export-result) {
+  width: min(480px, calc(100vw - 32px));
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  gap: 12px 8px;
+}
+
+.toast:has(.export-result) > span {
+  flex: 0 0 100%;
+  min-width: 0;
+  padding-right: 28px;
+}
+
+.toast:has(.export-result) .toast-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+
+.toast:has(.export-result) .button {
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  min-height: 28px;
+}
+
+.export-result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  line-height: 1.4;
+}
+
+.export-filename {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.export-result small {
+  font-size: 12px;
+  opacity: 0.75;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .toast.leaving {
@@ -2065,7 +1647,7 @@ input[type='radio'] {
 }
 
 .rail:hover {
-  background: var(--s2);
+  background: var(--surface-hover, var(--s2));
   color: var(--text);
 }
 
@@ -2599,7 +2181,7 @@ input[type='radio'] {
   padding: 10px;
   border-radius: var(--r-panel);
   border: 1px solid var(--line);
-  background: var(--sheet);
+  background: var(--surface-popup, var(--sheet));
   box-shadow: var(--float-shadow);
 }
 
@@ -2698,7 +2280,7 @@ input[type='radio'] {
   height: 28px;
   border: 1px solid var(--line);
   border-radius: var(--r-control);
-  background: var(--bg);
+  background: var(--surface-control, var(--bg));
   color: var(--text);
   padding: 0 6px;
   font: 12px var(--font-ui);
@@ -3288,7 +2870,7 @@ input[type='radio'] {
 }
 
 .provider-row:hover {
-  background: var(--s2);
+  background: var(--surface-hover, var(--s2));
 }
 
 .provider-row.add {
@@ -3750,13 +3332,20 @@ input[type='radio'] {
 
 .reply-media {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border: 1px solid var(--line);
   gap: 6px;
   margin-block: 6px;
   padding: 8px;
   border-radius: 8px;
   background: var(--s2);
 }
-.reply-media :is(video, audio) {
+.reply-media-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.reply-media :is(video, img) {
+  object-fit: contain;
   width: 100%;
   min-width: 0;
   max-height: 320px;
@@ -3794,6 +3383,31 @@ input[type='radio'] {
   border: 0;
   border-top: 1px solid var(--line);
 }
+
+.markdown .reply-document {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 5px;
+  vertical-align: middle;
+  border: 0;
+  background: transparent;
+  padding: 2px 0;
+  font: inherit;
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--muted);
+  text-underline-offset: 3px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.reply-document svg { flex: none; color: var(--muted); }
+.markdown .reply-document:hover, .reply-document:hover svg { color: var(--accent); }
+
+.reply-asset { height: min(60vh, 540px); }
+.modal-shell > .dialog:has(> .markdown, > .reply-asset) { width: min(860px, 100%); }
 
 .markdown a {
   color: var(--text);
@@ -3834,6 +3448,163 @@ input[type='radio'] {
 .markdown td {
   border-top: 1px solid var(--line);
 }
+
+.markdown table:has(.audio-player) td {
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+}
+
+.markdown table:has(.audio-player) :is(td, th) {
+  padding: 7px 6px;
+}
+
+.markdown table:has(.audio-player) td[data-align="right"] {
+  white-space: nowrap;
+}
+
+.audio-player {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  column-gap: 7px;
+  align-items: center;
+  min-width: 98px;
+  text-align: left;
+  white-space: normal;
+  color: var(--text);
+}
+
+.audio-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.audio-player > button {
+  grid-row: 1 / 3;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--s2);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.audio-player > button:hover,
+.audio-player[data-playing="true"] > button {
+  color: var(--accent);
+  border-color: currentColor;
+}
+
+.audio-player > input[type="range"] {
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 13px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+  background: linear-gradient(var(--accent) 0 0) left center no-repeat,
+              linear-gradient(var(--line) 0 0) left center no-repeat;
+  cursor: pointer;
+}
+
+.audio-player > input::-webkit-slider-thumb {
+  appearance: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.audio-player > input:is(:hover, :focus-visible)::-webkit-slider-thumb {
+  background: var(--accent);
+}
+
+.audio-player > small { color: var(--accent); }
+
+.audio-player.standard {
+  grid-template-columns: 34px minmax(0, 1fr);
+  column-gap: 10px;
+  padding: 10px 12px 6px;
+  margin-block: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+  background: var(--s2);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.audio-player.standard > .audio-toggle {
+  width: 34px;
+  height: 34px;
+  background: var(--sheet);
+}
+
+.audio-tools {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  anchor-scope: --audio-more;
+  font-weight: 400;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+}
+
+.audio-time {
+  margin-right: auto;
+  white-space: nowrap;
+}
+
+.audio-tools > input {
+  width: min(60px, 22%);
+  min-width: 0;
+  margin: 0;
+  accent-color: var(--muted);
+  cursor: pointer;
+}
+
+.audio-more { anchor-name: --audio-more; }
+
+.audio-options:popover-open {
+  position: fixed;
+  position-anchor: --audio-more;
+  inset: auto;
+  top: calc(anchor(bottom) + 6px);
+  left: clamp(8px, anchor(right) - 212px, 100vw - 220px);
+  position-try-fallbacks: flip-block;
+  width: 212px;
+  margin: 0;
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+  color: var(--text);
+  background: var(--surface-popup, var(--sheet));
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+  box-shadow: var(--float-shadow);
+  font-size: 12px;
+}
+
+.audio-options > label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.audio-options > span {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.audio-options .button { padding: 0; height: 26px; }
+.audio-options [aria-pressed="true"] { color: var(--accent); border-color: currentColor; }
 
 .message.assistant {
   white-space: normal;
@@ -4138,11 +3909,13 @@ kbd {
 .tooltip {
   position: fixed;
   z-index: 50;
-  transform: translateX(-50%);
+  width: max-content;
   display: flex;
   align-items: center;
   gap: 8px;
-  max-width: 280px;
+  max-width: min(280px, calc(100vw - 16px));
+  line-height: 1.45;
+  overflow-wrap: anywhere;
   padding: 5px 8px;
   border-radius: var(--r-control);
   background: var(--text);
@@ -4152,11 +3925,121 @@ kbd {
   box-shadow: var(--float-shadow);
 }
 
-.tooltip.above {
-  transform: translate(-50%, -100%);
+.hover-popover {
+  display: flex;
+  anchor-scope: --hover-trigger;
+}
+
+.hover-popover > button {
+  anchor-name: --hover-trigger;
+}
+
+.hover-panel:popover-open,
+.tray-preview {
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+  background: var(--surface-popup, var(--sheet));
+  color: var(--text);
+  box-shadow: var(--float-shadow);
+  padding: 12px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.hover-panel:popover-open {
+  position: fixed;
+  position-anchor: --hover-trigger;
+  inset: auto;
+  top: calc(anchor(bottom) + 6px);
+  left: clamp(8px, anchor(center) - 110px, 100vw - 228px);
+  position-try-fallbacks: flip-block;
+  box-sizing: border-box;
+  margin: 0;
+  width: min(220px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.hover-panel > .button {
+  width: 100%;
+  font-size: inherit;
+}
+
+.usage-card {
+  display: grid;
+  gap: 5px;
+}
+
+button.usage-total {
+  cursor: pointer;
+  padding: 4px;
+  background: transparent;
+  border: 0;
+}
+
+button.usage-total:hover {
+  color: var(--text);
+}
+
+.usage-card > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.usage-card > div > :first-child {
+  flex: none;
+}
+
+.usage-card > div > :last-child {
+  overflow-wrap: anywhere;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-card > div:first-child,
+.usage-card > .detail {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.usage-card > div:nth-child(2) {
+  font-size: 13px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 9px;
+  margin-bottom: 4px;
+}
+
+.usage-card > .detail {
+  padding-left: 12px;
+  margin-top: -2px;
+}
+
+.tray-preview[popover],
+.tooltip[popover] {
+  inset: auto;
+  margin: 0;
+}
+
+.tooltip[popover] {
+  border: 0;
+  overflow: hidden;
+}
+
+.tooltip > span {
+  white-space: pre-line;
+  max-height: min(40vh, 18em);
+  overflow: hidden;
 }
 
 .tooltip kbd {
+  flex: none;
+  white-space: nowrap;
   background: transparent;
   border-color: color-mix(in srgb, var(--sheet) 35%, transparent);
   color: var(--sheet);
@@ -4568,7 +4451,7 @@ kbd {
 }
 .outline-row:hover,
 .outline-row.hovered {
-  background: var(--s2);
+  background: var(--surface-hover, var(--s2));
 }
 .outline-row.hovered {
   box-shadow: inset 2px 0 var(--cobalt);
@@ -4747,7 +4630,7 @@ kbd {
   background: var(--bg);
   border-radius: var(--r-control);
 }
-:is(.reference-cards, .mark-tray) > li:is(:hover, :focus-within) { background: var(--s2); }
+:is(.reference-cards, .mark-tray) > li:is(:hover, :focus-within) { background: var(--surface-hover, var(--s2)); }
 .reference-cards > li > .icon-button,
 .mark-tray .mark-remove {
   width: 24px;
@@ -4796,7 +4679,7 @@ kbd {
 }
 
 .timeline-options.folded:hover {
-  background: var(--s2);
+  background: var(--surface-hover, var(--s2));
 }
 
 .timeline-options {
@@ -5333,7 +5216,7 @@ kbd {
   width: 100%;
   min-width: 0;
   font-size: 12px;
-  background: var(--sheet);
+  background: var(--surface-control, var(--sheet));
 }
 .brief textarea {
   resize: vertical;
@@ -5378,7 +5261,7 @@ kbd {
   padding: 0 8px;
   border: 1px solid var(--line);
   border-radius: var(--r-control);
-  background: var(--bg);
+  background: var(--surface-control, var(--bg));
   color: var(--text);
   font: 13px var(--font-ui);
 }
@@ -5481,16 +5364,6 @@ kbd {
 .reference-mark section strong { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .tray-preview {
-  position: static;
-  width: auto;
-  padding: 0;
-  border: 0;
-  box-shadow: none;
-  pointer-events: auto;
-}
-.reference-mark .tray-preview strong { font-size: 13px; }
-.reference-mark .tray-preview > :is(img, video) { max-height: 108px; }
-.tray-preview {
   position: fixed;
   z-index: 10000;
   pointer-events: none;
@@ -5499,13 +5372,6 @@ kbd {
   width: min(156px, calc(100vw - 16px));
   max-height: min(300px, 48vh);
   overflow: hidden;
-  padding: 6px;
-  background: var(--sheet);
-  border: 1px solid var(--line);
-  border-radius: var(--r-button);
-  box-shadow: var(--float-shadow);
-  color: var(--text);
-  font: 12px/1.4 var(--font-ui);
   overflow-wrap: anywhere;
 }
 .tray-preview :is(strong, p, small) {
@@ -5695,7 +5561,7 @@ kbd {
 }
 .code-file:hover,
 .code-folder:hover {
-  background: var(--s2);
+  background: var(--surface-hover, var(--s2));
   color: var(--text);
 }
 .code-file[aria-current='page'] {
@@ -6132,7 +5998,10 @@ kbd {
   align-self: center;
 }
 
-.turn-took {
+button.turn-took {
+  padding: 0;
+  border: 0;
+  background: transparent;
   font-size: 11px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -6424,6 +6293,60 @@ kbd {
   font-size: 11px;
 }
 
+.agent-activity {
+  flex: none;
+}
+
+.agent-focus {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .agent-activity > * {
+    transform-origin: center;
+    animation: agent-unfold 3.6s cubic-bezier(.45, 0, .2, 1) infinite;
+  }
+  .agent-edges { animation-name: agent-depth; }
+  .agent-focus { animation-name: agent-pulse; }
+}
+
+/* Keep six vertices throughout so the outline interpolates into the cube. */
+@keyframes agent-unfold {
+  94% {
+    d: path("M10 1.5 L17.5 6 L17.5 14 L10 18.5 L2.5 14 L2.5 6 Z");
+    transform: scale(0);
+    opacity: 0;
+  }
+  0%, 8%, 100% {
+    d: path("M10 2 L14 9 L18 16 L10 16 L2 16 L6 9 Z");
+    transform: scale(0);
+    opacity: 0;
+  }
+  23%, 32% {
+    d: path("M10 2 L14 9 L18 16 L10 16 L2 16 L6 9 Z");
+    transform: scale(1);
+    opacity: 1;
+  }
+  45%, 54% {
+    d: path("M10 3 L17 3 L17 17 L10 17 L3 17 L3 3 Z");
+  }
+  69%, 80% {
+    d: path("M10 1.5 L17.5 6 L17.5 14 L10 18.5 L2.5 14 L2.5 6 Z");
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes agent-depth {
+  0%, 54%, 94%, 100% { transform: scale(0); opacity: 0; }
+  69%, 80% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes agent-pulse {
+  0%, 8%, 94%, 100% { transform: scale(1); opacity: 1; }
+  20%, 82% { transform: scale(0); opacity: 0; }
+}
+
 .stage-working span {
   overflow: hidden;
   white-space: nowrap;
@@ -6562,7 +6485,7 @@ kbd {
   font-weight: 500;
 }
 .agent-chip:hover:not(:disabled) {
-  background: var(--s2);
+  background: var(--surface-hover, var(--s2));
 }
 .agent-chip .state-dot {
   margin-left: 0;
@@ -7330,7 +7253,7 @@ kbd {
   gap: 12px;
 }
 
-/* Tools' own actions sit at the heading's far end, as Skills' do. */
+/* Tools' own actions sit at the heading's far end. */
 .mcp-pane .local-agent-heading {
   align-items: center;
 }
@@ -7706,50 +7629,7 @@ kbd {
 }
 
 /* What the next message carries, in one tray over the box: its references, then its marks, with their count. */
-/* The skills a conversation names (ADR 0065): chips above the tray, each removable; one that cannot be sent in the bad colour. */
-.skill-chips {
-  flex-shrink: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 8px 10px 0;
-  list-style: none;
-}
-.skill-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  padding: 2px 4px 2px 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-control);
-  background: var(--s2);
-  font-size: 12px;
-}
-.skill-chip.broken {
-  border-color: var(--bad-line);
-  background: var(--bad-ground);
-  color: var(--bad);
-}
-.skill-chip small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.skill-chip button {
-  display: grid;
-  place-items: center;
-  padding: 2px;
-  border: none;
-  border-radius: var(--r-control);
-  background: none;
-  color: var(--muted);
-}
-.skill-chip button:hover {
-  color: var(--text);
-}
-.user-message .sent-skills {
+.user-message .sent-command {
   margin: 2px 0 0;
   font-size: 11px;
   text-align: right;
@@ -7838,7 +7718,7 @@ kbd {
   padding: 4px;
   border: 1px solid var(--line);
   border-radius: var(--r-button);
-  background: var(--sheet);
+  background: var(--surface-popup, var(--sheet));
   box-shadow: var(--float-shadow);
 }
 .reference-picker .picker-group {
@@ -7990,11 +7870,11 @@ kbd {
   border: 1px solid var(--line);
   border-left: 2px solid var(--text);
   border-radius: 10px;
-  background: var(--sheet);
+  background: var(--surface-popup, var(--sheet));
   box-shadow: var(--float-shadow);
 }
 .question-sheet.interview { max-height: 55%; overflow-y: auto; overflow-wrap: anywhere; }
-.interview input { padding: 8px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-button); }
+.interview input { padding: 8px; color: var(--text); background: var(--surface-control, var(--bg)); border: 1px solid var(--line); border-radius: var(--r-button); }
 .interview button[aria-pressed=true] { border-color: var(--text); }
 .question-sheet p {
   margin: 0;
@@ -8476,7 +8356,7 @@ input.switch:disabled {
   padding: 7px 10px;
   border: 1px solid var(--line);
   border-radius: var(--r-button);
-  background: var(--bg);
+  background: var(--surface-control, var(--bg));
   color: var(--text);
   font: inherit;
   text-align: left;
@@ -8511,7 +8391,7 @@ input.select-trigger:disabled {
   padding: 4px;
   border: 1px solid var(--line);
   border-radius: var(--r-button);
-  background: var(--sheet);
+  background: var(--surface-popup, var(--sheet));
   color: var(--text);
   box-shadow: var(--float-shadow);
 }
@@ -8537,7 +8417,7 @@ input.select-trigger:disabled {
 }
 
 .select-option.highlighted {
-  background: var(--s2);
+  background: var(--surface-hover, var(--s2));
 }
 
 .select-option[aria-selected='true'] {
@@ -8727,7 +8607,7 @@ input.select-trigger:disabled {
 }
 
 .home-nav :is(nav, .home-nav-foot) button:hover {
-  background: color-mix(in srgb, var(--s2) 55%, var(--bg));
+  background: var(--surface-hover, color-mix(in srgb, var(--s2) 55%, var(--bg)));
 }
 
 .home-nav :is(nav, .home-nav-foot) button[aria-current] {
@@ -8956,7 +8836,7 @@ input.select-trigger:disabled {
   text-align: left;
 }
 .playbook-chapters button:hover {
-  background: var(--s2);
+  background: var(--surface-hover, var(--s2));
   color: var(--text);
 }
 .playbook-chapters button[aria-current='true'] {
@@ -9270,7 +9150,7 @@ input.select-trigger:disabled {
   right: 0;
   top: 30px;
   min-width: 210px;
-  background: var(--sheet);
+  background: var(--surface-popup, var(--sheet));
   border: 1px solid var(--line);
   border-radius: var(--r-button);
   padding: 6px;
@@ -9298,7 +9178,7 @@ input.select-trigger:disabled {
 }
 
 .home-menu button:hover {
-  background: var(--s2);
+  background: var(--surface-hover, var(--s2));
 }
 
 .home-menu small {
@@ -9697,8 +9577,8 @@ input.select-trigger:disabled {
 
 .command-help-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .command-help-head h2 { margin: 0; }
-.command-help .skill-grid { grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr)); gap: 12px; }
-.command-help .skill-grid .home-playbook { --cover: 64px; }
+.command-help .command-grid { grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr)); gap: 12px; }
+.command-help .command-grid .home-playbook { --cover: 64px; }
 .command-help .builtin-action p { margin: 8px 0; }
 
 .home-help dl > div {
@@ -10106,7 +9986,7 @@ input.select-trigger:disabled {
 }
 
 .home-file button:hover {
-  background: var(--s2);
+  background: var(--surface-hover, var(--s2));
   color: var(--text);
 }
 
@@ -10546,7 +10426,7 @@ span.skeleton { width: 80%; }
   border-radius: var(--r-control);
 }
 .voice-line:hover {
-  background: var(--s2);
+  background: var(--surface-hover, var(--s2));
 }
 /* The line being said, while the film plays it. */
 .voice-line.now {
@@ -10947,7 +10827,7 @@ span.skeleton { width: 80%; }
   border-radius: var(--r-control);
 }
 .voice-choices li:hover {
-  background: var(--s2);
+  background: var(--surface-hover, var(--s2));
 }
 .voice-choices li.chosen {
   background: color-mix(in srgb, var(--cobalt) 12%, transparent);
@@ -11226,33 +11106,20 @@ label[data-invalid]::after {
   font-weight: 400;
 }
 
-/* Skills use the library toolbar and a full-height cover on the left. */
-.settings-content > .skill-browser { max-width: none; }
-.home-page .skill-browser .page-head { padding-bottom: var(--page-gap); }
-.home-page .skill-browser .page-title { margin: 0; line-height: inherit; }
-.skill-browser .page-tools { margin-left: auto; flex: 1 1 auto; min-width: 0; }
-.skill-browser .page-search { width: clamp(148px, 16vw, 200px); }
-.skill-browser .page-search:focus-within { width: clamp(168px, 19vw, 280px); }
-.command-help [data-builtin] .skill-open { grid-template-columns: minmax(0, 1fr); gap: 6px; grid-template-rows: auto 1fr auto; align-content: stretch; }
+.command-help [data-builtin] .command-open { grid-template-columns: minmax(0, 1fr); gap: 6px; grid-template-rows: auto 1fr auto; align-content: stretch; }
 .command-help [data-builtin] .playbook-art { background: color-mix(in srgb, var(--cobalt) 8%, var(--sheet)); }
 .command-help [data-builtin] small { font-size: 12px; color: var(--cobalt); line-height: 1.5; }
 .command-help .builtin-action + .builtin-action { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 16px; }
 .command-help .builtin-action h3 { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin: 0; }
 .command-help .builtin-action code { font: 12px var(--font-mono); color: var(--cobalt); }
-.skill-empty { display: grid; justify-items: center; gap: 12px; padding: 48px 0; }
-.skill-empty .note { margin: 0; }
-.skill-browser .segmented { max-width: 100%; flex-wrap: wrap; }
-.skill-browser .page-search input::-webkit-search-cancel-button { display: block; }
-.skill-browser .segmented [role='tab'] { padding-inline: 10px; }
-.skill-browser .skill-grid { grid-template-columns: repeat(auto-fill, minmax(min(400px, 100%), 1fr)); }
-.skill-grid .home-playbook {
+.command-grid .home-playbook {
   --cover: min(32%, 176px);
   position: relative;
   padding: 10px 12px 8px calc(var(--cover) + 12px);
   gap: 4px;
   min-width: 0;
 }
-.skill-open {
+.command-open {
   flex: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr) fit-content(54%);
@@ -11266,15 +11133,14 @@ label[data-invalid]::after {
   text-align: left;
   overflow-wrap: anywhere;
 }
-.skill-open:enabled::before {
+.command-open:enabled::before {
   content: '';
   position: absolute;
   inset: 0;
   cursor: pointer;
 }
-.skill-card-actions button { position: relative; }
-.skill-open:focus { outline: none; }
-.skill-open .playbook-art {
+.command-open:focus { outline: none; }
+.command-open .playbook-art {
   position: absolute;
   inset: 0 auto 0 0;
   display: grid;
@@ -11285,143 +11151,40 @@ label[data-invalid]::after {
   background: var(--s2);
   color: var(--cobalt);
 }
-.skill-open .playbook-art img { position: absolute; inset: 0; height: 100%; object-fit: cover; }
-.skill-open .personal-cover {
-  background: radial-gradient(#6267a52b 1px, transparent 1px) 0 0 / 10px 10px, #dedff6;
-  color: #544393;
-}
-.skill-open .personal-cover[data-installed='true'] { background-color: #f3dfc7; color: #984129; }
-.skill-grid [data-skill] small { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.skill-open .playbook-tag.newer { top: 6px; left: 6px; max-width: calc(100% - 12px); }
-.skill-open > strong, .skill-open > code {
+.command-open > strong, .command-open > code {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.skill-open > strong { font-size: 15px; }
-.skill-open > span:not(.playbook-art) { grid-column: 1 / -1; }
-.skill-open > code { text-align: right; font: 12px var(--font-mono); color: var(--cobalt); }
-.skill-open > span:not(.playbook-art, .error) { color: var(--text2); font-size: 13px; line-height: 1.55; }
-.skill-card-actions, .skill-preview footer, .skill-preview header, .skill-versions, .skill-example {
+.command-open > strong { font-size: 15px; }
+.command-open > span:not(.playbook-art) { grid-column: 1 / -1; }
+.command-open > code { text-align: right; font: 12px var(--font-mono); color: var(--cobalt); }
+.command-open > span:not(.playbook-art, .error) { color: var(--text2); font-size: 13px; line-height: 1.55; }
+.command-preview header, .command-example {
   display: flex;
   align-items: center;
   gap: 10px;
 }
-.skill-card-actions {
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px;
-}
-.skill-card-actions small { color: var(--muted); font-size: 12px; }
-.skill-card-actions button { font-size: 12px; padding: 5px 9px; min-height: 28px; }
-.skill-grid:has(> [data-skill-id]) { grid-auto-rows: 1fr; }
-[data-skill-id] .skill-card-actions { min-height: 32px; flex-wrap: nowrap; }
-[data-skill-id] .skill-card-actions > small:not(.skill-installed) { overflow: hidden; text-overflow: ellipsis; }
-[data-skill-id] .skill-card-actions button { flex: none; margin-left: auto; }
-[data-skill-id] .skill-card-actions:has(.skill-installed + button) { flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-[data-skill-id] .skill-installed + button { margin-left: 0; }
-.skill-card-actions .skill-installed {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-left: auto;
-  white-space: nowrap;
-  color: var(--text2);
-}
-.studio-settings .modal-shell > .dialog:has(.skill-preview) { width: min(660px, calc(100vw - 56px)); }
-.skill-preview { display: flex; flex-direction: column; gap: 16px; max-height: calc(100vh - 120px); }
-.skill-preview header { align-items: flex-start; gap: 16px; }
-.skill-preview header img { width: 26%; border-radius: var(--r-button); }
-.skill-preview header h2 { font-size: 20px; margin: 0 0 4px; }
-.skill-preview header .icon-button { margin-left: auto; }
-.skill-preview header code { color: var(--cobalt); overflow-wrap: anywhere; }
-.skill-preview p { margin: 6px 0; line-height: 1.55; }
-.skill-preview .skill-preview-body {
+.studio-settings .modal-shell > .dialog:has(.command-preview) { width: min(660px, calc(100vw - 56px)); }
+.command-preview { display: flex; flex-direction: column; gap: 16px; max-height: calc(100vh - 120px); }
+.command-preview header { align-items: flex-start; gap: 16px; }
+.command-preview header img { width: 26%; border-radius: var(--r-button); }
+.command-preview header h2 { font-size: 20px; margin: 0 0 4px; }
+.command-preview header .icon-button { margin-left: auto; }
+.command-preview header code { color: var(--cobalt); overflow-wrap: anywhere; }
+.command-preview p { margin: 6px 0; line-height: 1.55; }
+.command-preview .command-preview-body {
   overflow: auto;
   border-block: 1px solid var(--line);
   padding: 14px 4px 14px 0;
   user-select: text;
   overflow-wrap: anywhere;
 }
-.skill-preview .skill-versions { font: 12px var(--font-mono); color: var(--muted); flex-wrap: wrap; gap: 18px; }
-.skill-preview h3 { margin: 18px 0 6px; font-size: 14px; }
-.skill-example, .skill-preview pre { background: var(--s2); padding: 12px; border-radius: var(--r-control); line-height: 1.6; }
-.skill-example span { flex: 1; white-space: pre-wrap; }
-.skill-example .button { flex: none; }
-.skill-preview ol { margin: 6px 0; padding-left: 20px; line-height: 1.8; }
-.skill-preview summary { margin-top: 14px; color: var(--cobalt); cursor: pointer; }
-.skill-preview pre { font-size: 12px; white-space: pre-wrap; }
-.skill-preview footer .spacer { flex: 1; }
-
-/* Official commands have a reading pane and a separate installation rail. */
-.studio-settings .modal-shell > .dialog:has(> .official-detail) {
-  width: min(1090px, calc(100vw - 64px));
-  padding: 0;
-}
-.official-detail { gap: 0; max-height: min(810px, calc(100vh - 80px)); }
-.official-detail header { padding: 17px 24px; align-items: center; border-bottom: 1px solid var(--line); }
-.official-detail header h2 { margin: 0; }
-.official-detail header code { font: 13px var(--font-mono); }
-.story-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 32%;
-  min-height: 0;
-  overflow-wrap: anywhere;
-  user-select: text;
-}
-.story-reader, .story-layout aside { overflow: auto; padding: 22px 26px 28px; }
-.story-reader { font-size: 14px; line-height: 1.7; }
-.story-layout aside { border-left: 1px solid var(--line); padding: 24px 22px 0; font-size: 13px; }
-.story-layout .skill-versions { align-items: start; flex-direction: column; gap: 7px; }
-.story-layout .skill-example { flex-direction: column; align-items: stretch; margin-top: 12px; }
-.story-layout .skill-example .button { align-self: end; }
-.story-layout footer {
-  margin-top: 22px;
-  padding: 16px 0 22px;
-  background: var(--sheet);
-  border-top: 1px solid var(--line);
-  position: sticky;
-  bottom: 0;
-}
-.story-layout footer .primary:only-of-type { width: 100%; justify-content: center; }
-.skill-story .markdown { color: var(--text2); gap: 12px; }
-.skill-story .markdown p { margin: 0; line-height: 1.75; }
-.skill-story .markdown h4 { font-size: 19px; }
-.skill-story .markdown h5 { font-size: 16px; }
-.skill-story figure, .story-frames, .story-strip { margin: 20px 0 24px; }
-.story-media, .skill-story button:has(img) { position: relative; border-radius: var(--r-button); overflow: hidden; background-size: cover; }
-.skill-story img { display: block; width: 100%; }
-.story-media { aspect-ratio: 16 / 9; }
-.story-media:has(span) { aspect-ratio: 32 / 9; }
-.story-media span, .skill-story time {
-  position: absolute; left: 10px; top: 10px; background: #000a; color: white;
-  padding: 2px 8px; border-radius: 5px; font-size: 12px;
-}
-.story-media span + span { left: calc(50% + 10px); }
-.skill-story figcaption { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
-.skill-story figcaption, .skill-story small { color: var(--muted); font-size: 12px; }
-.skill-story figcaption button { color: var(--muted); }
-.skill-story figcaption a { display: inline-flex; align-items: center; gap: 4px; color: var(--cobalt); text-decoration: none; margin-left: auto; }
-.story-frames > div { display: grid; grid-template-columns: 36% 1fr; gap: 16px; align-items: center; margin: 16px 0; }
-.story-frames p { font-size: 13px; color: var(--text2); }
-.story-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.skill-story button:has(img) { display: block; padding: 0; width: 100%; border: 0; cursor: zoom-in; }
-.skill-story time { font: 11px var(--font-mono); top: auto; bottom: 6px; left: 6px; }
-.studio-settings .modal-shell > .dialog:has(> .story-zoom) { width: min(760px, calc(100vw - 64px)); }
-.story-zoom img { max-height: 65vh; object-fit: contain; }
-.story-zoom button { display: block; margin: 12px 0 0 auto; }
-@media (max-width: 900px) {
-  .story-layout { grid-template-columns: minmax(0,1fr) 260px; }
-  .story-reader, .story-layout aside { padding-inline: 16px; }
-  .story-frames > div { grid-template-columns: 1fr; gap: 6px; }
-}
-@media (max-width: 720px) {
-  .story-layout { display: flex; flex-direction: column; overflow: auto; }
-  .story-reader, .story-layout aside { overflow: visible; }
-  .story-layout aside { border-left: none; border-top: 1px solid var(--line); }
-}
-
+.command-preview h3 { margin: 18px 0 6px; font-size: 14px; }
+.command-example, .command-preview pre { background: var(--s2); padding: 12px; border-radius: var(--r-control); line-height: 1.6; }
+.command-example span { flex: 1; white-space: pre-wrap; }
+.command-example .button { flex: none; }
 .book-start, .book-offer {
   display: grid;
   gap: 12px;

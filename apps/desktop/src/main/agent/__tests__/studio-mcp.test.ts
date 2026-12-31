@@ -27,8 +27,8 @@ const tools: ToolContext = {
 describe('the Studio tools an outside agent gets', () => {
   it('announces the completion tool and keeps a reminder separate from the visible MCP result', async () => {
     expect(await answer({ id: 1, method: 'initialize' }, tools, '1')).toMatchObject({ result: { instructions: expect.stringContaining('suggest_next({"text"') } });
-    const server = { ...tools, suggest: vi.fn(), draftSkill: async () => 'Draft ready.' };
-    const response = await answer({ id: 2, method: 'tools/call', params: { name: 'draft_skill' } }, server, '1') as { result: { content: { text: string }[] } };
+    const server = { ...tools, suggest: vi.fn(), draftPlaybook: async () => 'Draft ready.' };
+    const response = await answer({ id: 2, method: 'tools/call', params: { name: 'draft_playbook' } }, server, '1') as { result: { content: { text: string }[] } };
     expect(response.result.content).toEqual([
       { type: 'text', text: 'Draft ready.' },
       { type: 'text', text: expect.stringContaining('suggest_next'), annotations: { audience: ['assistant'] } },
@@ -41,7 +41,7 @@ describe('the Studio tools an outside agent gets', () => {
     const result = { ok: true, content: 'Verified.', text: 'Verified.' };
     expect(suggestionReminder('verify_film', result)).toContain('suggest_next');
     expect(suggestionReminder('verify_film', { ...result, ok: false })).toBeUndefined();
-    expect(suggestionReminder('draft_skill', { ...result, content: '{"ok":true}' })).toBeUndefined();
+    expect(suggestionReminder('draft_playbook', { ...result, content: '{"ok":true}' })).toBeUndefined();
     expect(suggestionReminder('verify_film', { ...result, image: 'data:image/png;base64,AA' })).toBeUndefined();
     expect(suggestionReminder('verify_film', { ...result, content: 'x'.repeat(1999) })).toBeUndefined();
     expect(suggestionReminder('save_media', { ...result, content: 'The person declined.' })).toBeUndefined();
@@ -90,9 +90,9 @@ describe('the Studio tools an outside agent gets', () => {
   it('refuses an outside request to import a reference during a study-only workflow', async () => {
     const intent = 'Use my footage.';
     const request = { id: 1, method: 'tools/call', params: { name: 'use_reference', arguments: { name: 'clip.mov', intent } } };
-    const scoped = { ...tools, requestText: () => intent, officialSkill: () => 'video-breakdown' };
+    const scoped = { ...tools, requestText: () => intent, builtinId: () => 'video-breakdown' as const };
     expect(await answer(request, scoped, '1.0.0')).toMatchObject({ result: { isError: true,
-      content: [{ text: expect.stringContaining('study only') }] } });
+      content: [{ text: expect.stringContaining('not available') }] } });
   });
 
   it('gives a still’s picture as MCP image content', () => {
@@ -142,12 +142,16 @@ describe('the person’s MCP servers, relayed (ADR 0032)', () => {
     let active: ReturnType<NonNullable<ToolContext['builtinId']>>;
     const importGrokMedia = vi.fn();
     const checklist = vi.fn(async () => 'Recorded');
-    server = await startStudioMcp({ ...tools, builtinId: () => active, selectBuiltin: id => { active = id; }, importGrokMedia, checklist }, '1', relay);
+    server = await startStudioMcp({ ...tools, readCreative: () => 'Creative guidance', builtinId: () => active, selectBuiltin: id => { active = id; }, importGrokMedia, checklist }, '1', relay);
     const url = server.url;
     const call = async (name: string, args = {}, suffix = '') =>
       (await rpc(url + suffix, { id: 2, method: 'tools/call', params: { name, arguments: args } }, { accept: 'application/json' })).json();
     expect(await listed(url)).toContain('read_command');
+    expect(await listed(url)).toContain('read_guide');
+    expect(await call('read_guide', { id: 'creative' })).toMatchObject({ result: { isError: false, content: [{ type: 'text', text: 'Creative guidance' }] } });
+    expect(active).toBeUndefined();
     expect(await call('read_command', { id: 'motion-search' })).toMatchObject({ result: { isError: false } });
+    expect(await call('read_guide', { id: 'creative' })).toMatchObject({ result: { isError: true } });
     expect(await call('search_motions')).toMatchObject({ result: { isError: false } });
     expect(await call('voice_lines', { lines: 'all' })).toMatchObject({ result: { isError: true } });
     expect(await call('read_command', { id: 'export' })).toMatchObject({ result: { isError: true } });

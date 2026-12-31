@@ -138,6 +138,9 @@ async function spoken(): Promise<Spoken | null> {
  */
 function info(module: FilmModule, narration: Spoken | null = null): FilmInfo {
   const film = module.film ?? {};
+  const mode = film.narrationMode;
+  if (mode !== undefined && !['ai', 'captions', 'original', 'external'].includes(mode))
+    throw new Error('film.narrationMode must be ai, captions, original or external.');
   if (typeof module.default !== 'function') throw new Error('film.tsx has no default export: export default the film component.');
   const frame = {
     width: positive(film.width, 'width', 1920),
@@ -175,6 +178,7 @@ function info(module: FilmModule, narration: Spoken | null = null): FilmInfo {
     sounds,
     captions: outline.captions,
     voice: outline.voice,
+    ...(mode && { narrationMode: mode }),
     narration: spokenLines,
     speech,
   };
@@ -233,15 +237,18 @@ function Frame({ Film, film, t, scale, clock, assets }: { Film: ComponentType; f
 }
 
 function Player({ Film, film }: { Film: ComponentType; film: FilmInfo }) {
-  const [t, setT] = useState(0);
+  const [t, setT] = useState(() => {
+    const start = Number(new URLSearchParams(location.search).get('start'));
+    return Number.isFinite(start) ? Math.max(0, Math.min(start, film.seconds)) : 0;
+  });
   const [playing, setPlaying] = useState(false);
   const [scale, setScale] = useState(1);
   const range = useRef<{ start: number; end: number } | null>(null);
-  const tRef = useRef(0);
+  const tRef = useRef(t);
   tRef.current = t;
   // The film's sounds; while they play, the audio clock is the preview's. A seek while playing starts them again there.
   const audio = useMemo(() => new FilmAudio(film.sounds, film.narration), [film]);
-  const [from, setFrom] = useState(0);
+  const [from, setFrom] = useState(t);
   // What the film loads, not waited for while it plays: what still loads is said, for the Studio to mark the frame.
   const [assets] = useState(createAssets);
   useEffect(() => {

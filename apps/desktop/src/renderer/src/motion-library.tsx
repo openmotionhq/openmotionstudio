@@ -216,7 +216,7 @@ export function MotionLibrary({
         type="button"
         className={`library-card${open === m.id ? ' open' : ''}`}
         aria-pressed={open === m.id}
-        title={m.fit ? tr("For: {0}", {0: m.fit}) : m.line}
+        data-tip={m.fit ? tr("For: {0}", {0: m.fit}) : m.line}
         onClick={() => setOpen(open === m.id ? null : m.id)}
         onPointerEnter={() => point(m.id)}
         onPointerLeave={() => point(null)}
@@ -412,7 +412,7 @@ function Detail({
             <span className="label">{tr("Colours")}</span>
             <ul className="swatches">
               {detail.colors.map((color) => (
-                <li key={color.name} title={`${color.name} ${color.value}`}>
+                <li key={color.name} data-tip={`${color.name} ${color.value}`}>
                   <span style={{ background: color.value }} />
                   {color.name}
                 </li>
@@ -427,7 +427,7 @@ function Detail({
             </span>
             <ul className="components">
               {detail.components.map((part) => (
-                <li key={part.file} title={part.line}>
+                <li key={part.file} data-tip={part.line}>
                   <Poster src={part.preview && projectFile(part.preview)} label={part.name} />
                   <span>
                     {part.name}

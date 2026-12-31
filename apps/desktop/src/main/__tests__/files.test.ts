@@ -32,6 +32,14 @@ it('lists the project’s files, code as text and media as not, without dot fold
   ]);
 });
 
+it('looks up an individual reply attachment with the same project boundaries', async () => {
+  await writeFile(join(dir, 'parts', 'voice.srt'), 'subtitles');
+  expect(await projectFiles(dir, 'parts/voice.srt')).toEqual([{ path: 'parts/voice.srt', bytes: 9, text: true }]);
+  expect(await readProjectFile(dir, 'parts/voice.srt')).toBe('subtitles');
+  await expect(projectFiles(dir, '../other.txt')).rejects.toThrow();
+  await expect(projectFiles(dir, '.oms/session.json')).rejects.toThrow();
+});
+
 it('reads a text file of the project, and nothing outside it, in a dot folder or that is not text', async () => {
   expect(await readProjectFile(dir, 'parts/title.tsx')).toBe('export const Title = 1;');
   await expect(readProjectFile(dir, '../outside.tsx')).rejects.toThrow('outside the project');

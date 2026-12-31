@@ -259,12 +259,12 @@ describe('update_plan', () => {
 describe('suggest_next', () => {
   it('nudges only the model once after a milestone, without another call or a panel change', async () => {
     const { events, messages, call, turn } = setup([
-      reply([use('a', 'draft_skill', {})], 'tool_use'),
-      reply([use('b', 'draft_skill', {})], 'tool_use'),
+      reply([use('a', 'draft_playbook', {})], 'tool_use'),
+      reply([use('b', 'draft_playbook', {})], 'tool_use'),
       reply([say('Ready.')]),
     ]);
     turn.tools.suggest = vi.fn();
-    turn.tools.draftSkill = async () => 'Draft ready.';
+    turn.tools.draftPlaybook = async () => 'Draft ready.';
     await runTurn(turn, String);
     expect(call).toHaveBeenCalledTimes(3);
     expect(messages[2]!.content).toMatchObject([{ content: expect.stringContaining('call suggest_next once') }]);

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+import { connect } from '../../observability/signals';
 import type { AgentEvent } from '../../../shared/api';
+import { creativeReader } from '../creative';
 import { BuiltInAdapter, type BuiltInOpening } from '../builtin';
 import type { Message, MessageParam } from '@openmotionhq/harness';
 import type { ToolContext } from '../tools';
@@ -97,7 +99,7 @@ describe('the built-in agent’s steer', () => {
 describe('the built-in agent’s compaction', () => {
   const summary = reply([say('Earlier: a film was made.')]);
   /** An adapter on a conversation of one finished turn, its model's window 1,000 tokens, answering `replies` in order. */
-  function compacting(replies: Message[], window: number | null = 1000) {
+  function compacting(replies: Message[], window: number | null = 1000, extra: Partial<ToolContext> = {}) {
     const messages: MessageParam[] = [
       { role: 'user', content: words('Make a film') },
       { role: 'assistant', content: [say('Made.')] },
@@ -112,11 +114,12 @@ describe('the built-in agent’s compaction', () => {
     });
     const adapter = new BuiltInAdapter();
     const save = vi.fn(async (m: MessageParam[]) => void saved.push(structuredClone(m)));
-    adapter.open({ messages, call, tools: { dir: '/nowhere' } as unknown as ToolContext, save, model: 'm', failure: (e) => `Failed: ${String(e)}`, window: window ?? undefined });
+    adapter.open({ messages, call, tools: { dir: '/nowhere', ...extra } as unknown as ToolContext, save, model: 'm', failure: (e) => `Failed: ${String(e)}`, window: window ?? undefined });
     const turn = async (text: string) => {
       const events: AgentEvent[] = [];
-      const outcome = await adapter.turn(words(text), (e) => events.push(e), new AbortController().signal);
-      return { events, outcome };
+      const details = vi.fn();
+      const outcome = await adapter.turn(words(text), connect((e: AgentEvent) => { events.push(e); }, details), new AbortController().signal);
+      return { events, outcome, details };
     };
     return { adapter, messages, saved, sent, call, save, turn };
   }
@@ -131,7 +134,9 @@ describe('the built-in agent’s compaction', () => {
   it('compacts at the start of the turn after one that filled three quarters of the window, keeping the latest turn and the new message', async () => {
     const { messages, saved, sent, turn } = compacting([reading(750), { ...summary, usage: { input_tokens: 700, output_tokens: 20 } } as unknown as Message, reading(300, 'Faded.')]);
     await turn('Make it blue');
-    const { events, outcome } = await turn('Now fade it in');
+    const { events, outcome, details } = await turn('Now fade it in');
+    expect(details).toHaveBeenCalledWith({ kind: 'compact-start', before: 750, threshold: 750, reason: 'limit' });
+    expect(details).toHaveBeenCalledWith(expect.objectContaining({ kind: 'model', ms: expect.any(Number) }));
     // The summary call read the turn before the latest, and nothing of what is kept.
     expect(sent[1]!.slice(0, 2)).toEqual([
       { role: 'user', content: words('Make a film') },
@@ -213,6 +218,21 @@ describe('the built-in agent’s compaction', () => {
     expect(messages.map((m) => m.role)).toEqual(['user', 'user', 'assistant', 'user', 'assistant', 'user', 'assistant']);
     // The last call read the compacted conversation.
     expect(sent.at(-1)).toHaveLength(6);
+  });
+
+  it('can read Creative again if in-turn compaction removed its result', async () => {
+    const load = vi.fn(() => '# Film Creative\nNew look');
+    const reader = creativeReader(load);
+    const guide = (id: string) => reply([use(id, 'read_guide', { id: 'creative' })], 'tool_use');
+    const steps = Array.from({ length: 7 }, (_, i) => ({
+      ...reply([use('p' + i, 'update_plan', { steps: [{ text: 'Draw', status: 'active' }] })], 'tool_use'),
+      usage: { input_tokens: i === 6 ? 800 : 100 },
+    }) as unknown as Message);
+    const { turn, sent } = compacting([guide('a'), ...steps, summary, guide('b'), reading(200)], 1000,
+      { readCreative: reader.read, resetCreative: reader.reset });
+    expect((await turn('Reimagine this film')).outcome.ok).toBe(true);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(sent.at(-1)).match(/New look/g)).toHaveLength(1);
   });
 
   it('compacts on request between turns, keeping the latest turn, and counts the call', async () => {

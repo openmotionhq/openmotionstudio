@@ -42,14 +42,7 @@ Tray.prototype.setContextMenu = function(menu) { trayMenu = menu; };
 const notifications = [];
 Notification.isSupported = () => true;
 Notification.prototype.show = function() { notifications.push(this); };
-const prompts = [], answers = [];
-dialog.showMessageBox = async (...args) => {
-  const options = args.at(-1);
-  prompts.push(options);
-  const answer = answers.shift();
-  if (!answer) throw Error('Unexpected system prompt: ' + options.message);
-  return answer;
-};
+dialog.showMessageBox = async () => { throw Error('Unexpected system prompt'); };
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function until(fn, label) { for (let i=0;i<160;i++) { const value = await fn(); if(value) return value; await sleep(100); } throw Error('Timed out: '+label); }
 const js = (wc, source) => wc.executeJavaScript(source, true);
@@ -90,7 +83,10 @@ function pass(label) { console.log('PASS '+label); }
 const decisions = [], requests = [];
 async function modelResponse(body, signal) {
   requests.push(JSON.parse(body));
-  const step = await decisions.shift();
+  const last = requests.at(-1).messages.at(-1);
+  // A slow export reports progress. Keep the same task alive until it returns its output path.
+  const waiting = last?.role === 'tool' && String(last.content).startsWith('Exporting:') && decisions[0] === 'Complete.';
+  const step = waiting ? { name: 'export_film' } : await decisions.shift();
   assert(step, 'unexpected model call');
   if (step.waitForStop) {
     signal.throwIfAborted();
@@ -159,15 +155,31 @@ require(${JSON.stringify(join(desktop, 'out/main/index.js'))});
     const host = editorWindow(contents);
     host.close();
     await until(async () => host.isDestroyed() && contents.isDestroyed() && !await taskFor(dir),'idle project released: '+dir).catch(async error => {
-      console.error('Release state', { closed: host.isDestroyed(), released: contents.isDestroyed(), status: (await taskFor(dir))?.status, prompt: prompts.at(-1)?.message });
+      console.error('Release state', { closed: host.isDestroyed(), released: contents.isDestroyed(), status: (await taskFor(dir))?.status });
       throw error;
     });
   }
   async function respond(action, response, checkboxChecked = false) {
-    const index = prompts.length;
-    answers.push({ response, checkboxChecked });
     action();
-    return until(() => prompts[index], 'native confirmation');
+    const view = await until(async () => {
+      for (const wc of [home, ...editors()]) {
+        if (!wc.isDestroyed() && await has(wc,'dialog:modal .studio-decision')) return wc;
+      }
+    }, 'in-app confirmation');
+    const prompt = await js(view, '('+((response, checked) => {
+      const form = document.querySelector('dialog:modal .studio-decision');
+      const options = [...form.querySelectorAll('[data-response]')];
+      const snapshot = {message:form.querySelector('h2').textContent, detail:form.querySelector('p')?.textContent,
+        buttons:options.map(button=>button.textContent)};
+      const checkbox = form.querySelector('input');
+      if (checkbox && checkbox.checked !== checked) checkbox.click();
+      options[response].focus();
+      if (document.activeElement !== options[response]) throw Error('Confirmation is inert');
+      options[response].click();
+      return snapshot;
+    }).toString()+')('+response+','+checkboxChecked+')');
+    await until(()=>view.isDestroyed() || js(view,'!document.querySelector(".studio-decision")'), 'confirmation resolved');
+    return prompt;
   }
   await until(async()=>!home.isLoading() && await js(home,'!!document.querySelector(".onboarding, .home-hero, .home-title")'),'home loaded');
   if(process.argv.includes('--verify-relaunch')) {
@@ -604,11 +616,21 @@ require(${JSON.stringify(join(desktop, 'out/main/index.js'))});
   const runCommand = async (text, id, ...steps) => {
     requests.length = 0;
     decisions.push(...steps, 'Complete.');
-    const result = await js(editor, 'window.studio.sendMessage(' + JSON.stringify(text) + ',[],[],1,[],' + JSON.stringify(id) + ')');
+    const result = await js(editor, 'window.studio.sendMessage(' + JSON.stringify(text) + ',[],[],1,' + JSON.stringify(id) + ')');
     assert(result.ok && !decisions.length, 'Incomplete task: ' + text + ' ' + (await textOfTools()));
     return requests[0].tools.map(t => t.function.name);
   };
   const textOfTools = () => JSON.stringify(requests.at(-1)?.messages.at(-1)).slice(0,400);
+  for (const id of ['video-recreate', 'video-breakdown', 'motion-extract']) {
+    const allowed = await runCommand('/' + id, 'builtin:' + id);
+    assert(!allowed.includes('read_guide') && allowed.includes('study_reference') && !allowed.includes('use_reference') && !allowed.includes('export_film'), id);
+    assert(JSON.stringify(requests[0].messages).includes('Evidence before selection'), 'Missing bundled workflow for ' + id);
+  }
+  pass('all three built-in reference commands load their guides over IPC with study-only media');
+  const creativeTools = await runCommand('Reimagine the story', undefined, { name: 'read_guide', args: { id: 'creative' } });
+  assert(creativeTools.includes('read_guide') && !JSON.stringify(requests[0].messages).includes('# Film Creative'), 'no automatic Creative');
+  assert(textOfTools().includes('# Film Creative'), 'creative guide missing');
+  pass('creative guidance loads only on demand through IPC');
   await runCommand('Show the file', undefined, { name: 'show_workspace', args: { workspace: 'code', target: 'film.tsx', participation: true, message: 'Check the source.' } });
   await until(()=>has(editor,'[data-workspace=code][data-state=pending]'),'agent request on the code tab');
   await workspace('edit');
@@ -763,7 +785,7 @@ require(${JSON.stringify(join(desktop, 'out/main/index.js'))});
   await input(home,'input[type="search"]','no-match'); assert((await text(home)).includes('没有找到匹配的作品'));
   await input(home,'input[type="search"]','');
   // The filter matches the project name, not the localized placeholder for an untitled film.
-  const query=await js(home,'document.querySelector(".project-caption strong").title.slice(0,2)');
+  const query=await js(home,'((el)=>el.dataset.tip || el.title)(document.querySelector(".project-caption strong")).slice(0,2)');
   assert(query);
   await input(home,'input[type="search"]',query);
   reopenedHost.minimize();
@@ -907,15 +929,10 @@ require(${JSON.stringify(join(desktop, 'out/main/index.js'))});
   assert.deepEqual(await waitingTexts(briefed),followUps);
   assert.equal(requests.length,beforeBrief+1,'queue started another request in parallel');
   pass('Enter and Send both queue separate follow-ups during a built-in turn');
-  const cancelled = await respond(()=>running.close(),0);
-  assert.equal(cancelled.message,'作品将在后台继续运行');
-  assert.match(cancelled.detail,/我的作品/);
-  assert.equal(cancelled.buttons[1],'关闭窗口');
-  assert.equal(editorWindow(briefed),running);
-  assert.equal((await status()).status,'running');
-  await respond(()=>running.close(),1,true);
+  running.close();
   await until(async()=>running.isDestroyed() && (await status())?.background && await js(briefed,'!document.body.inert'),'editor hidden and unlocked during work');
   assert(!briefed.isDestroyed(),'working renderer retired early');
+  await until(()=>js(home,'[...document.querySelectorAll(".toast")].some(t=>t.textContent.includes("作品将在后台继续运行"))'),'background toast');
   const quitting = await respond(()=>trayMenu.items.at(-1).click(),0);
   assert.equal(quitting.buttons[1],'停止任务并退出');
   assert.match(quitting.detail,/正在运行的任务：1/);
@@ -925,7 +942,7 @@ require(${JSON.stringify(join(desktop, 'out/main/index.js'))});
   checkWindows(1);
   assert.equal(requests.length,beforeBrief+1,'background work started twice');
   assert.equal(await js(briefed,'window.studio.takeBrief()'),null,'reopening repeated the brief');
-  pass('running close, cancellation, quit protection and sidebar restore without duplicate work');
+  pass('running close, quit protection and sidebar restore without duplicate work');
 
   firstTurn.resolve({name:'ask_person',args:{question:'Which look?',options:['Calm','Bold']}});
   await until(async()=> (await status())?.status==='waiting' && await has(briefed,'.question-options'),'waiting for user input');
@@ -997,23 +1014,48 @@ require(${JSON.stringify(join(desktop, 'out/main/index.js'))});
   pass('stopping leaves the queue paused, persisted and safe to close');
   // The assistant picked under the prompt is the new project's own from its first message.
   const pickedKnown=new Set(webContents.getAllWebContents().map(w=>w.id));
-  await js(home,'window.studio.createProject("A film for Claude Code", "claude")');
+  const draftImage = path.join(temp, 'draft.png');
+  await fs.writeFile(draftImage, (await home.capturePage()).toPNG());
+  await js(home,'window.studio.createProject("A film for Claude Code", "claude", '+JSON.stringify([draftImage])+')');
   const picked=await until(()=>webContents.getAllWebContents().find(w=>!pickedKnown.has(w.id)&&w.getURL()===home.getURL()),'picked editor');
   const pickedProject=await until(()=>js(picked,'window.studio.currentProject()'),'picked project');
   assert.equal(JSON.parse(await fs.readFile(path.join(pickedProject.path,'.oms','agent.json'),'utf8')).kind,'claude');
-  // This isolated profile has no Claude executable, so the unsent brief must survive a close attempt.
-  await until(()=>has(picked,'.composer[data-update-draft="true"]'),'pending draft');
-  const draftWarning = await respond(()=>editorWindow(picked).close(),0);
-  assert.equal(draftWarning.message,'此窗口中有尚未保存的内容。');
-  assert.equal(await js(picked,'document.querySelector(".composer textarea").value'),'A film for Claude Code');
-  await input(picked,'.composer textarea','');
-  await until(()=>has(picked,'.composer[data-update-draft="false"]'),'draft cleared');
+  // No Claude executable here. Restore the unsent brief without starting another turn.
+  const composerText = view => js(view,'document.querySelector(".composer textarea")?.value');
+  await until(async () => await composerText(picked) === 'A film for Claude Code','pending draft');
+  await until(()=>has(picked,'.reference-cards .tray-note'),'draft image');
+  await input(picked,'.reference-cards .tray-note','background');
   await release(picked);
+  const reopenPicked = async () => {
+    await js(home,'window.studio.openRecent('+JSON.stringify(pickedProject.path)+')');
+    return editorFor(pickedProject.path);
+  };
+  const restoredDraft = await reopenPicked();
+  await until(async () => await composerText(restoredDraft) === 'A film for Claude Code','restored draft');
+  await until(()=>js(restoredDraft,'document.querySelector(".reference-cards .tray-note")?.value === "background"'),'restored attachment note');
+  await click(restoredDraft,'.reference-cards .icon-button');
+  const renameFile = fs.rename;
+  fs.rename = async (from, to) => {
+    if (String(to).endsWith('.draft')) throw new Error('Simulated draft write failure');
+    return renameFile(from, to);
+  };
+  try {
+    await input(restoredDraft,'.composer textarea','keep this draft');
+    const warning = await respond(()=>editorWindow(restoredDraft).close(),0);
+    assert.equal(warning.message,'此窗口中有尚未保存的内容。');
+    assert.equal(await composerText(restoredDraft),'keep this draft');
+  } finally { fs.rename = renameFile; }
+  await input(restoredDraft,'.composer textarea','');
+  await release(restoredDraft);
+  const cleared = await reopenPicked();
+  await until(async () => await composerText(cleared) === '','draft cleared');
+  assert(!await has(cleared,'.reference-cards .tray-note'));
+  await release(cleared);
   assert.match(await js(home,'window.studio.createProject("Another", "someone").then(()=>"made",e=>String(e))'),/Choose an agent/);
   pass('home prompt carries the assistant picked into the new project');
   await button(home,'通用','.home-nav ');
   await js(home, "window.studio.saveMcpServer({name:'Example', url:'https://icons.example/mcp', enabled:true, headers:[]})");
-  const settingsPages = ['通用','创作助手','配音服务','MCP 工具','技能'];
+  const settingsPages = ['通用','创作助手','配音服务','MCP 工具'];
   for(const [index,label] of settingsPages.entries()) {
     await button(home,label,'.home-nav ');
     assert(await js(home,'document.documentElement.scrollWidth <= innerWidth'),label+' overflow');
@@ -1035,6 +1077,7 @@ require(${JSON.stringify(join(desktop, 'out/main/index.js'))});
       await shot(home,'settings-agent');
     }
   }
+  assert(await js(home, '!("skillCommands" in window.studio) && !("skills" in window.studio)'));
   await button(home,'帮助','.home-nav ');
   assert((await text(home)).includes('打开日志文件夹'));
   assert(await js(home,'document.documentElement.scrollWidth <= innerWidth'),'Help overflow');
@@ -1092,16 +1135,12 @@ require(${JSON.stringify(join(desktop, 'out/main/index.js'))});
   await click(home,'[data-action="add-voice"]');
   await until(()=>has(home,'.add-plugins [data-plugin="voice/azure"] [data-action="add"]'),'a removed voice offered again');
   await click(home,'dialog:modal [data-action="close-dialog"]');
-  await button(home,'技能','.home-nav ');
-  await until(()=>has(home,'.skill-empty'),'an empty skills library');
-  assert(!(await has(home,'[data-skill-id]')),'No commands should be preinstalled');
-  assert(!(await js(home,'window.studio.skillCommands()')).some(c=>['video-breakdown','video-recreate','motion-extract','story-shorts'].includes(c.id)), 'Optional skills must not appear before installation');
-  assert.equal(await js(home,'document.querySelectorAll(".skill-browser [role=tab]").length'),2);
+  assert(await js(home, '!("skillCommands" in window.studio) && !("skills" in window.studio)'));
   await button(home,'帮助','.home-nav ');
   await until(()=>has(home,'[data-builtin="Film"]'),'built-in command groups');
-  assert(await js(home,'document.querySelectorAll("[data-builtin]").length===7 && !document.querySelector(".skill-browser [data-action=install-skill]") && document.documentElement.scrollWidth<=innerWidth'),'Built-in command grid at minimum width');
+  assert(await js(home,'document.querySelectorAll("[data-builtin]").length===8 && !document.querySelector(".skill-browser [data-action=install-skill]") && document.documentElement.scrollWidth<=innerWidth'),'Built-in command grid at minimum width');
   await shot(home,'built-in-commands');
-  await click(home,'[data-builtin="Voice"] .skill-open');
+  await click(home,'[data-builtin="Voice"] .command-open');
   await until(()=>has(home,'dialog:modal .builtin-action'),'local voice examples');
   assert((await text(home)).includes('/voice-generate'),'Voice command missing');
   await click(home,'dialog:modal .icon-button');
@@ -1123,15 +1162,17 @@ require(${JSON.stringify(join(desktop, 'out/main/index.js'))});
   console.log('Artifacts: '+temp); app.exit(0);
 })().catch(error=>{console.error(error);console.error('Artifacts: '+temp);app.exit(1);});
 `);
-// Keep the run isolated from personal playbooks and skills, including downloaded commands.
+// Keep this run isolated from personal playbooks.
 const env = { ...process.env, OMS_MODELS_API: 'https://openmotion.studio/api/models',
-  OMS_SKILLS_DIR: join(temp, 'skills'), OMS_COMMANDS_DIR: join(temp, 'commands'),
   OMS_PLAYBOOKS_DIR: join(temp, 'playbooks'), OMS_PLAYBOOKS_INDEX: 'http://localhost:8787/playbooks/index.json' };
 delete env.ELECTRON_RUN_AS_NODE;
 async function run(args = []) {
   return new Promise(resolve => {
     const child = spawn(electron, [join(temp, 'runner.cjs'), ...args], { env, stdio: 'inherit', windowsHide: true });
-    const timeout = setTimeout(() => child.kill(), 150000);
+    const timeout = setTimeout(() => {
+      console.error('Studio integration runner exceeded five minutes', args);
+      child.kill();
+    }, 300_000);
     child.on('error', error => { clearTimeout(timeout); console.error(error); resolve(1); });
     child.on('exit', code => { clearTimeout(timeout); resolve(code ?? 1); });
   });

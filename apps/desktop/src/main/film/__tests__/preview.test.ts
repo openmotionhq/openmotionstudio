@@ -58,11 +58,17 @@ it('keeps checkpoint state and external symlinks out of film code', async () => 
     await mkdir(join(project, '.oms'), { recursive: true });
     await writeFile(join(project, '.oms', 'history.json'), 'private');
     await writeFile(join(root, 'outside.txt'), 'outside');
-    await symlink(join(root, 'outside.txt'), join(project, 'outside'));
-    await symlink(join(project, '.oms', 'history.json'), join(project, 'inside'));
+    if (process.platform === 'win32') {
+      // Directory junctions exercise real path resolution without requiring symlink privileges.
+      await symlink(root, join(project, 'outside'), 'junction');
+      await symlink(join(project, '.oms'), join(project, 'inside'), 'junction');
+    } else {
+      await symlink(join(root, 'outside.txt'), join(project, 'outside'));
+      await symlink(join(project, '.oms', 'history.json'), join(project, 'inside'));
+    }
     expect(await safePreviewFile(project, '.oms/history.json', true)).toBeNull();
-    expect(await safePreviewFile(project, 'inside', true)).toBeNull();
-    expect(await safePreviewFile(project, 'outside', true)).toBeNull();
+    expect(await safePreviewFile(project, process.platform === 'win32' ? 'inside/history.json' : 'inside', true)).toBeNull();
+    expect(await safePreviewFile(project, process.platform === 'win32' ? 'outside/outside.txt' : 'outside', true)).toBeNull();
     await writeFile(join(project, 'logo.svg'), 'image');
     await mkdir(join(project, '.GIT'));
     await writeFile(join(project, '.GIT', 'config'), 'private');

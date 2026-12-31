@@ -254,7 +254,7 @@ export function ModelList({ models, current, onPick }: { models: ModelRow[] | nu
               {m.default && <span className="model-default">{tr('Default')}</span>}
             </span>
             {m.price && (
-              <span className="model-price" title={tr('US$ per million tokens in and out')}>
+              <span className="model-price" data-tip={tr('US$ per million tokens in and out')}>
                 {m.price}
               </span>
             )}

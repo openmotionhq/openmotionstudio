@@ -51,7 +51,8 @@ export function playbookSlug(name: string): string {
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 48);
+    .slice(0, 48)
+    .replace(/[\uD800-\uDBFF-]+$/, '');
   if (!slug) throw new Error('A playbook needs a name with a letter or a digit in it.');
   return slug;
 }
@@ -64,6 +65,12 @@ const slugOr = (name: string): string => {
     return 'playbook';
   }
 };
+
+// Old libraries had only a folder. Derive once on read, persist on the next write.
+function storedSlug(value: unknown, fallback: string): string {
+  return typeof value === 'string' && value.length <= 64 && /^[\p{Ll}\p{Lo}\p{N}]+(?:-[\p{Ll}\p{Lo}\p{N}]+)*$/u.test(value)
+    ? value : slugOr(fallback);
+}
 
 const text = (value: unknown): string | undefined => (typeof value === 'string' && value.trim() ? value : undefined);
 
@@ -99,6 +106,7 @@ export function playbookFrom(raw: Record<string, unknown>, folder: string, place
   return {
     place,
     folder,
+    slug: storedSlug(raw.slug, folder),
     id,
     name: text(raw.name) ?? folder,
     ...(text(raw.name_zh) ? { name_zh: text(raw.name_zh) } : {}),
@@ -470,7 +478,7 @@ export async function changePlaybook(at: string, note: string, change: (now: Pla
     const base = changed.playbook ?? now.playbook;
     if (md !== now.md) await writePlaybookMd(at, md);
     await changed.write?.(at);
-    const playbook: Playbook = { ...base, folder, version: started.version, updated: started.updated, origin: base.origin.from === 'mine' ? { ...base.origin, version: started.version } : base.origin };
+    const playbook: Playbook = { ...base, folder, slug: now.playbook.slug, version: started.version, updated: started.updated, origin: base.origin.from === 'mine' ? { ...base.origin, version: started.version } : base.origin };
     const written = { ...playbook, history: noted(playbook, note, project) };
     await writePlaybook(at, written);
     await pruneVersions(at);
@@ -870,6 +878,7 @@ export async function savePlaybook(dir: string, as: SaveAs, library = playbookLi
     const playbook: Playbook = {
       place: 'mine',
       folder: slug,
+      slug,
       id,
       name,
       summary,
@@ -1184,6 +1193,7 @@ async function materialise(playbook: Playbook, library: string, project: string)
       ...playbook,
       place: 'mine',
       folder: name,
+      slug: name,
       origin: { from: 'builtin', id: playbook.id, version: playbook.version },
       updated: today(),
       history: [{ version: playbook.version, date: today(), project, note: 'Copied from the built-in playbook.' }],
@@ -1586,7 +1596,7 @@ export async function packPlaybook(folder: string, choice: Partial<ShareChoice> 
   if (fill) for (const path of missing) filled.push([`files/${path}`, await readFile((await plainFileIn(fill, path)).file)]);
   else if (missing.length) throw new Error(`The playbook's files name media they do not keep, so its example would not play for anyone you share it with: ${missing.slice(0, 5).join(', ')}. Fill them from a film made from it (Share… in the Studio, or --fill <film folder>), or leave their folder to each film.`);
   const entries: [string, Buffer][] = [
-    [PLAYBOOK_JSON, Buffer.from(`${JSON.stringify({ ...kept, id, version: Number(kept.version) || 1 }, null, 2)}\n`)],
+    [PLAYBOOK_JSON, Buffer.from(`${JSON.stringify({ ...kept, id, slug: storedSlug(kept.slug, basename(folder)), version: Number(kept.version) || 1 }, null, 2)}\n`)],
     [PLAYBOOK_MD, Buffer.from(md)],
   ];
   const cover = kept.cover === COVER ? await readFile(join(folder, COVER)).catch(() => null) : null;
@@ -1704,7 +1714,7 @@ function incomingOf(files: Map<string, Buffer>): Playbook {
   }
   if (typeof raw.id !== 'string' || !TRAVELLING_ID.test(raw.id)) throw new Error("The playbook file's playbook.json has no id of lower-case letters, digits and hyphens.");
   if (typeof raw.name !== 'string' || !raw.name.trim()) throw new Error("The playbook file's playbook.json has no name.");
-  const { coverChosen: _chosen, ...parsed } = playbookFrom(raw, raw.id, 'mine');
+  const { coverChosen: _chosen, ...parsed } = playbookFrom({ ...raw, slug: storedSlug(raw.slug, raw.name) }, raw.id, 'mine');
   return { ...parsed, cover: COVER };
 }
 
@@ -1722,7 +1732,8 @@ async function installFiles(files: Map<string, Buffer>, from: PlaybookFrom, libr
   const existing = mine ? (known === 'update' ? same : undefined) : (await listPlaybooks(library)).find((t) => t.origin.from === from && t.origin.id === incoming.id);
   const own = mine && !!existing;
   await mkdir(library, { recursive: true });
-  const name = existing?.folder ?? (await freeFolder(library, mine ? slugOr(incoming.name) : incoming.id));
+  const localBase = mine ? incoming.slug : incoming.id;
+  const name = existing?.folder ?? (await freeFolder(library, localBase));
   // A playbook file keeps its id, as a film that names it finds it (ADR 0056), but beside one of the same id it takes a new one.
   const id = existing?.id ?? (mine && !(keepsId && !same) ? randomUUID() : incoming.id);
   const at = join(library, name);
@@ -1759,6 +1770,7 @@ async function installFiles(files: Map<string, Buffer>, from: PlaybookFrom, libr
         ...incoming,
         ...(chosen ? { coverChosen: true as const } : {}),
         folder: name,
+        slug: current?.slug ?? name,
         id,
         origin,
         version: own ? Math.max(started!.version, incoming.version) : (started?.version ?? incoming.version),

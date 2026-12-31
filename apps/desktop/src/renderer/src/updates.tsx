@@ -1,3 +1,4 @@
+import { flushComposer } from './composer-storage';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { CheckCircle2, CircleAlert, Download, ExternalLink, Loader, RefreshCw, RotateCw } from 'lucide-react';
 import type { StudioUpdate } from '../../shared/api';
@@ -43,16 +44,20 @@ function UpdateAction({ state }: { state: StudioUpdate }) {
 
 declare global {
   interface Window {
-    studioUpdateLock?: (locked: boolean) => boolean;
+    studioUpdateLock?: (locked: boolean) => Promise<boolean>;
   }
 }
 
 export function StudioUpdateProvider({ children }: { children: ReactNode }) {
   const { t } = usePreferences();
   useEffect(() => {
-    window.studioUpdateLock = locked => {
+    window.studioUpdateLock = async locked => {
       if (locked && document.querySelector('[data-update-draft="true"]')) return false;
       document.body.inert = locked;
+      if (locked && (!await flushComposer() || document.querySelector('[data-update-draft="true"]'))) {
+        document.body.inert = false;
+        return false;
+      }
       return true;
     };
     return () => {

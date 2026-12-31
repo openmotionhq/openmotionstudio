@@ -100,8 +100,9 @@ draws its own focus.
 
 ## Icons
 
-Lucide (`lucide-react`), 2 px stroke, at 13 to 18 px. An icon-only button has an `aria-label` and a `title` naming its
-key where it has one.
+Lucide (`lucide-react`), 2 px stroke, at 13 to 18 px. An icon-only button has an `aria-label`. Use `data-tip` for a text
+hint and `data-key` for its shortcut. Passive text and media previews share `TooltipPanel`. Use `HoverPopover`
+for a breakdown or a card with actions. Menus open on activation.
 
 ## The workspace
 
@@ -366,7 +367,7 @@ the film's own picture, and with reduced motion nothing animates or plays by its
 
 ## Settings
 
-Settings (`settings.tsx`) lives in Home. Its five sections (General, Assistants, Voice, MCP Tools, Skills:
+Settings (`settings.tsx`) lives in Home. Its four sections (General, Assistants, Voice, MCP Tools, see
 [ADR 0067](adr/0067-settings-is-organised-by-what-the-person-comes-to-do.md)) stay expanded at the foot of Home's
 sidebar. General's choices (theme, language, launch at login) save as they are made and reach
 every window, with no toast for a success (only a failure is shown), and launch at login is listed only where the
@@ -383,7 +384,7 @@ is cobalt); saving a key tests the connection at once and says how it went under
 agent's page opens with its mark, its name over what it is, and its state as a tag; not ready yet, it is three numbered
 steps (install or update, sign in, come back), each a title over a note with its action as a button, and the Studio
 checks again by itself when its window regains focus; once a check made from the page answers, the last step says what it found (not found yet, not signed in yet, still the old version). A field a save needs (a model service's or a voice's key until one is stored, an MCP server's name and address) is said empty under it in the Studio's language, its edge in `--bad`, the first one focused, never in the browser's bubble. A voice's and a saved model service's page are headed as an agent's: mark, name over what it is, state as a tag; Settings' microphone card is headed as its groups are, not as an eyebrow. Voice lists the services before the person's own voices, then **Add a voice service** when the catalogue offers one
-not added. MCP Tools is the MCP servers' page; adding a server and pasting a configuration are pages of their own, each under its title (Add an MCP server, Paste a configuration, or the server's name) with the way back to MCP Tools above it. An installed server that cannot connect says why as a red tag (Needs its key, Needs a sign-in); a server is removed at the foot of its page like a plugin, and leaving its form with edits asks first. Save on an assistant, model service, voice service or MCP server returns to the previous page on success. Reopen a newly saved server to manage its tools. Failed saves keep the form and its edits open. Skills puts Install a skill between search and the My skills and Discover tabs. Both tabs show skills as cards. Updates keeps the installed version, the check or
+not added. MCP Tools is the MCP servers' page; adding a server and pasting a configuration are pages of their own, each under its title (Add an MCP server, Paste a configuration, or the server's name) with the way back to MCP Tools above it. An installed server that cannot connect says why as a red tag (Needs its key, Needs a sign-in); a server is removed at the foot of its page like a plugin, and leaving its form with edits asks first. Save on an assistant, model service, voice service or MCP server returns to the previous page on success. Reopen a newly saved server to manage its tools. Failed saves keep the form and its edits open. Updates keeps the installed version, the check or
 download result and the next action together in one quiet card, with automatic checks as a switch below it. A provider's form is saved explicitly; leaving it with edits holds the click and offers Save and continue,
 Discard changes or Keep editing. A change made in another window is announced, never applied over the person's input.
 Workspace shows the default folder (the operating system's Documents folder plus `OpenMotionStudio`); Change folder
@@ -478,8 +479,11 @@ not agents or exports. Switching to another application leaves playback alone.
   were writing. After a successful reply without a question, the empty composer shows only a valid `suggest_next` tool suggestion
   in `--muted` with a Tab key at its right. Tab or → takes it in to be read and sent (Escape sets it aside; the latest suggestion
   survives reopening the project until the next turn); + and @ at its start (+ opens, upward, Add reference files, From the assets and From the motion library; external files added through the assistant and pasted screenshots join the reference library, not media/), and at its end its agent as a quiet chip beside the send controls.
-  The project's Tokens total precedes a solid context ring (`--accent` from four fifths full). Click for the percentage
-  and exact Tokens used over the model's window. The ring stays hidden until the agent reports both values.
+  The project's Tokens total precedes a solid context ring (`--accent` from four fifths full). Hover either control for 250 ms or
+  activate it to open its 220 px card. Moving into the card keeps it open. Leaving for 200 ms closes it unless
+  focus is inside. Escape, an outside click or opening the other card dismisses it. The total shows the project's
+  usage breakdown and, when available, Agent diagnostics. The ring shows the percentage and exact Tokens used
+  over the model's window. The ring stays hidden until the agent reports both values.
   The popover offers Compress for agents that compact on request once the conversation has a user message
   (a fold icon, its tooltip saying a summary takes the place of the
   older turns in what the agent reads and the conversation here stays whole; while it runs the progress card says

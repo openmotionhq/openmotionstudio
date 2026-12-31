@@ -87,7 +87,7 @@ export function ReferencePane({
             onValueChange={(id) => void act(window.studio.showReference(id))}
           />
         ) : (
-          <span className="reference-name" title={ref.name}>{ref.name}</span>
+          <span className="reference-name" data-tip={ref.name}>{ref.name}</span>
         )}
         <span className="mono reference-time">{where ? where.within ? timecode(where.at) : '—' : referenceInfo(ref)}</span>
         {where && ref.audio && (
