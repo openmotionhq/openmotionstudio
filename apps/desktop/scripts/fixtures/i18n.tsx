@@ -135,6 +135,7 @@ const api = {
   onShowSettings: (listener: typeof showSettings) => { showSettings = listener; return () => {}; },
   playbookStatus: async () => null,
   playbooks: async () => [{place:'builtin', folder:'data', id:'data', name:'A story in numbers', name_zh:'用数字讲故事', summary:'Turn a change into a clear visual.', summary_zh:'把变化讲成清楚的画面。', version:1, needs:[], seconds:7, origin:{from:'builtin', id:'data', version:1}, updated:'', history:[], leave:[], missing:[], tooNew:false}],
+  readComposer: async () => null, saveComposer: async () => {},
   lastBuild: async () => testingBrief ? { ok: false, version: 1, errors: ['fixture'] } : null, projectUsage: async () => null,
   conversation: async () => ({ items: [], running: false }), projectAssets: async () => [], projectMotions: async () => [], history: async () => [],
 };
@@ -187,7 +188,7 @@ const nav = async (label: string) => action(() => { const found = Array.from(doc
   const rows = () => Array.from(document.querySelectorAll<HTMLButtonElement>('.open-projects-list button'));
   const film = (path: string) => ({ name: 'Long title '.repeat(20), path, display: path, film: true });
   await action(() => updateTasks([{ project: film('/a'), status: 'waiting' }, { project: film('/b'), status: 'running', progress: 0.42 }]));
-  assert(rows().length === 2 && rows()[0].querySelector('[aria-label="等待确认"]') && rows()[1].querySelector('[title="进行中 42%"]'), 'Open projects need live status');
+  assert(rows().length === 2 && rows()[0].querySelector('[aria-label="等待确认"]') && rows()[1].querySelector('[data-tip="进行中 42%"]'), 'Open projects need live status');
   assert(rows()[1].querySelector('circle[stroke-dasharray="42 100"]') && !rows()[1].querySelector('.turning'), 'Known progress must fill the ring without spinning');
   assert(rows().every(row => row.scrollWidth <= row.clientWidth), 'Long names must leave room for status');
   assert(document.querySelectorAll('.project-more > button').length === 1, 'A project card should have no secondary opening mode');
@@ -204,14 +205,14 @@ const nav = async (label: string) => action(() => { const found = Array.from(doc
     await action(() => updateTasks([task]));
     const ring = rows()[0].querySelector<HTMLElement>('.task-ring');
     const card = document.querySelector('.project-art .task-ring');
-    assert(card?.getAttribute('title') && card.classList.contains(status), 'Accessible card status: ' + status);
+    assert(card?.getAttribute('aria-label') && card.classList.contains(status), 'Accessible card status: ' + status);
     const mark = rows()[0].querySelector('.project-mark');
     assert(mark?.querySelector('svg'), 'Project icon missing');
     if (status === 'idle') {
       assert(!ring, 'Idle projects use the plain film icon');
       continue;
     }
-    assert(ring?.title && ring.isEqualNode(card), 'Card and sidebar should describe the same status');
+    assert(ring?.getAttribute("data-tip") && ring.isEqualNode(card), 'Card and sidebar should describe the same status');
     assert(!!ring!.querySelector('.turning') === (status === 'running'), 'Only indeterminate work should spin');
     const size = status === 'running' ? '8px' : '6px';
     assert(getComputedStyle(ring!).width === size && getComputedStyle(ring!).height === size, 'Status marker size');
