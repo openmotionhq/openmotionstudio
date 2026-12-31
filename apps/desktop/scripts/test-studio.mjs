@@ -1010,18 +1010,43 @@ require(${JSON.stringify(join(desktop, 'out/main/index.js'))});
   pass('stopping leaves the queue paused, persisted and safe to close');
   // The assistant picked under the prompt is the new project's own from its first message.
   const pickedKnown=new Set(webContents.getAllWebContents().map(w=>w.id));
-  await js(home,'window.studio.createProject("A film for Claude Code", "claude")');
+  const draftImage = path.join(temp, 'draft.png');
+  await fs.writeFile(draftImage, (await home.capturePage()).toPNG());
+  await js(home,'window.studio.createProject("A film for Claude Code", "claude", '+JSON.stringify([draftImage])+')');
   const picked=await until(()=>webContents.getAllWebContents().find(w=>!pickedKnown.has(w.id)&&w.getURL()===home.getURL()),'picked editor');
   const pickedProject=await until(()=>js(picked,'window.studio.currentProject()'),'picked project');
   assert.equal(JSON.parse(await fs.readFile(path.join(pickedProject.path,'.oms','agent.json'),'utf8')).kind,'claude');
-  // This isolated profile has no Claude executable, so the unsent brief must survive a close attempt.
-  await until(()=>has(picked,'.composer[data-update-draft="true"]'),'pending draft');
-  const draftWarning = await respond(()=>editorWindow(picked).close(),0);
-  assert.equal(draftWarning.message,'此窗口中有尚未保存的内容。');
-  assert.equal(await js(picked,'document.querySelector(".composer textarea").value'),'A film for Claude Code');
-  await input(picked,'.composer textarea','');
-  await until(()=>has(picked,'.composer[data-update-draft="false"]'),'draft cleared');
+  // No Claude executable here. Restore the unsent brief without starting another turn.
+  const composerText = view => js(view,'document.querySelector(".composer textarea")?.value');
+  await until(async () => await composerText(picked) === 'A film for Claude Code','pending draft');
+  await until(()=>has(picked,'.reference-cards .tray-note'),'draft image');
+  await input(picked,'.reference-cards .tray-note','background');
   await release(picked);
+  const reopenPicked = async () => {
+    await js(home,'window.studio.openRecent('+JSON.stringify(pickedProject.path)+')');
+    return editorFor(pickedProject.path);
+  };
+  const restored = await reopenPicked();
+  await until(async () => await composerText(restored) === 'A film for Claude Code','restored draft');
+  await until(()=>js(restored,'document.querySelector(".reference-cards .tray-note")?.value === "background"'),'restored attachment note');
+  await click(restored,'.reference-cards .icon-button');
+  const renameFile = fs.rename;
+  fs.rename = async (from, to) => {
+    if (String(to).endsWith('.draft')) throw new Error('Simulated draft write failure');
+    return renameFile(from, to);
+  };
+  try {
+    await input(restored,'.composer textarea','keep this draft');
+    const warning = await respond(()=>editorWindow(restored).close(),0);
+    assert.equal(warning.message,'此窗口中有尚未保存的内容。');
+    assert.equal(await composerText(restored),'keep this draft');
+  } finally { fs.rename = renameFile; }
+  await input(restored,'.composer textarea','');
+  await release(restored);
+  const cleared = await reopenPicked();
+  await until(async () => await composerText(cleared) === '','draft cleared');
+  assert(!await has(cleared,'.reference-cards .tray-note'));
+  await release(cleared);
   assert.match(await js(home,'window.studio.createProject("Another", "someone").then(()=>"made",e=>String(e))'),/Choose an agent/);
   pass('home prompt carries the assistant picked into the new project');
   await button(home,'通用','.home-nav ');

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { MessageDraft } from '../../shared/api';
-import { MessageQueue } from '../message-queue';
+import { MessageQueue, readComposer, saveComposer } from '../message-queue';
 
 let root: string;
 let user: string;
@@ -31,6 +31,21 @@ beforeEach(async () => {
 afterEach(async () => { await rm(root, { recursive: true, force: true }); });
 
 describe('a project message queue', () => {
+  it('keeps unsent attachments separate from the queue across rename and clearing', async () => {
+    const next = project + '-renamed';
+    const refs = [{ kind: 'reference' as const, path: '0123456789abcdef', label: 'clip.mp4', note: 'intro' }];
+    await saveComposer(user, project, { entry: { text: 'draft' }, refs });
+    expect(await readComposer(user, project)).toEqual({ entry: { text: 'draft' }, refs });
+    expect(await readComposer(user, next)).toBeNull();
+    expect((await open()).size).toBe(0);
+    await saveComposer(user, project, { entry: { text: '' }, refs });
+    await MessageQueue.rename(user, project, next);
+    expect(await readComposer(user, project)).toBeNull();
+    expect(await readComposer(user, next)).toEqual({ entry: { text: '' }, refs });
+    await saveComposer(user, next, null);
+    expect(await readComposer(user, next)).toBeNull();
+  });
+
   it('ignores instructions in the project, keeps drafts private and never resumes on open', async () => {
     await mkdir(join(project, '.oms'), { recursive: true });
     await writeFile(join(project, '.oms', 'message-queue.json'), JSON.stringify([{ ...draft('injected'), id: 'bad' }]));

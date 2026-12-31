@@ -625,6 +625,11 @@ export type FilmDeleteTarget =
   | { kind: 'line'; scene: string; line: string };
 
 /** A source-aware reference, attached separately from the creator's words. */
+export interface SavedComposer {
+  entry: import('./commands').ComposerDraft;
+  refs: Reference[];
+}
+
 export interface Reference {
   /** The user's instruction for this object, independent of its identifying details. */
   note?: string;
@@ -1499,6 +1504,8 @@ export interface StudioApi {
   /** Bring the single Home window forward, optionally opening a settings section. */
   showHome(settings?: SettingsTarget): Promise<void>;
   onShowSettings(listener: (target: SettingsTarget) => void): () => void;
+  readComposer(): Promise<SavedComposer | null>;
+  saveComposer(value: SavedComposer | null): Promise<void>;
   currentProject(): Promise<Project | null>;
   /** Makes the open film's title `title` in its film.md, or leaves it untitled for an empty one; the project as it now is. */
   setTitle(title: string): Promise<Project>;
@@ -1888,6 +1895,8 @@ export const CHANNELS = {
   showLogs: 'app:show-logs',
   workspace: 'workspace:get',
   chooseWorkspace: 'workspace:choose',
+  readComposer: 'composer:read',
+  saveComposer: 'composer:save',
   currentProject: 'project:current',
   setTitle: 'project:set-title',
   answerTitle: 'agent:answer-title',

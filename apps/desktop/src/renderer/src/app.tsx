@@ -15,6 +15,7 @@ export function App() {
 }
 
 function WorkspaceApp() {
+  const [saved, setSaved] = useState<import('../../shared/api').SavedComposer | null>(null);
   const [project, setProject] = useState<Project | null>();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -31,7 +32,10 @@ function WorkspaceApp() {
   const [settingsRevision, setSettingsRevision] = useState(0);
   const [tasks, setTasks] = useState<ProjectTask[]>([]);
   useEffect(() => {
-    window.studio.currentProject().then(setProject, (e) => setError(reason(e)));
+    window.studio.currentProject().then(async current => {
+      if (current) setSaved(await window.studio.readComposer());
+      setProject(current);
+    }).catch(e => setError(reason(e)));
     let acceptSnapshot = true;
     const stop = window.studio.onTasks(next => { acceptSnapshot = false; setTasks(next); });
     window.studio.tasks().then(next => { if (acceptSnapshot) setTasks(next); }, (e) => setError(reason(e)));
@@ -98,7 +102,7 @@ function WorkspaceApp() {
   if (project) {
     return (
       <>
-        <ProjectView
+        <ProjectView saved={saved}
           task={tasks.find(task => task.project.path === project.path)}
           project={project}
           providers={providers}

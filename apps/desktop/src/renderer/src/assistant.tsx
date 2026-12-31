@@ -64,6 +64,7 @@ import {
   turnLine,
 } from './activity';
 import { builtinTask, commandAvailable, commandId, type ComposerDraft, type HomeBrief, type TaskCommand } from '../../shared/commands';
+import { rememberComposer } from './composer-storage';
 import { useComposerCommands } from './composer-commands';
 import { Brief } from './brief';
 import { Markdown } from './markdown';
@@ -1142,9 +1143,10 @@ export function Assistant({
   const draft = entry.text;
   const quotes = entry.quotes;
   const setDraft = (text: string) => setEntry({ text, quotes });
-  useEffect(() => {
+  useLayoutEffect(() => {
     onDraft(entry);
-  }, [entry]);
+    rememberComposer({ entry, refs: refs.filter(ref => !ofPicture(ref)) });
+  }, [entry, refs]);
   /** The question (its tool id) the person chose to answer in their own words. */
   const [answeringOwn, setAnsweringOwn] = useState<string | null>(null);
   /** Asks the agent menu to open, from an error card's Use another agent. */
@@ -2184,7 +2186,7 @@ export function Assistant({
         </div>
       )}
       <form
-        data-update-draft={!!(draft || quotes?.length || submitting || addingFiles || refs.length || marks.length)}
+        data-update-draft={!!(submitting || addingFiles || refs.some(ofPicture) || marks.length)}
         className={`composer${dropping ? ' dropping' : ''}`}
         onSubmit={send}
         hidden={asking}

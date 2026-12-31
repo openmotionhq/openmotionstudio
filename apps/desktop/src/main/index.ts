@@ -11,7 +11,7 @@ import { createUpdateDownloader } from './installer-update';
 import { BaseWindow, BrowserWindow, Menu, Notification, screen, Tray, app, dialog, ipcMain, nativeImage, nativeTheme, webContents, session, shell, type WebContents } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, realpath, open as openFile, rm } from 'node:fs/promises';
-import { MessageQueue } from './message-queue';
+import { MessageQueue, readComposer, saveComposer } from './message-queue';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { BRIEF_FILES, CHANNELS, EVENTS, MAX_BRIEF, referenceVideo, type AgentKind, type StudioApi, type ChatItem, type Project, type ProjectTask, type SettingsTarget, projectTitle, type Reference } from '../shared/api';
 import { keepFilmsInPlace, registerPreviewScheme, SCHEME, servePreview } from './film/preview';
@@ -633,7 +633,7 @@ async function lockUpdateView(contents: WebContents): Promise<boolean> {
   let timeout: NodeJS.Timeout | undefined;
   try {
     const result = await Promise.race([
-      contents.executeJavaScript('window.studioUpdateLock?.(true) === true') as Promise<boolean>,
+      contents.executeJavaScript('Promise.resolve(window.studioUpdateLock?.(true)).then(ok => ok === true)') as Promise<boolean>,
       new Promise<null>(resolve => { timeout = setTimeout(() => resolve(null), 2000); }),
     ]);
     // A slow renderer can still run the queued lock after the timeout. Queue the matching unlock behind it.
@@ -668,7 +668,7 @@ async function requestQuit(): Promise<void> {
       const contents = webContents.fromId(id);
       if (!contents || contents.isDestroyed()) continue;
       frozen.push(contents);
-      if (await contents.executeJavaScript(`document.body.inert = true; !!document.querySelector('[data-update-draft="true"]')`)) drafts.add(workspace);
+      if (await contents.executeJavaScript(`document.body.inert = true; Promise.resolve(window.studioUpdateLock?.(true)).then(ok => { document.body.inert = true; return ok !== true; })`)) drafts.add(workspace);
     }
     const active = () => taskList().filter(task => task.status === 'running' || task.status === 'waiting');
     const tasks = active();
@@ -953,6 +953,8 @@ if (!primary) {
         const workspace = surfaces.get(event.sender.id);
         if (quitting || !workspace || event.senderFrame !== event.sender.mainFrame) throw new Error('This view cannot call the Studio.');
         const entry = [...editors.values()].find(e => e.view.webContents.id === event.sender.id);
+        if (entry && channel === CHANNELS.readComposer) return readComposer(app.getPath('userData'), entry.project.path);
+        if (entry && channel === CHANNELS.saveComposer) return saveComposer(app.getPath('userData'), entry.project.path, args[0]);
         if (channel === CHANNELS.updateStatus) return updates.state;
         if (channel === CHANNELS.respondMediaImport) return respondMediaImport(event.sender, args[0], args[1]);
         if (channel === CHANNELS.installUpdate) return await installUpdate();

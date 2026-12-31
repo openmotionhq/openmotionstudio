@@ -317,6 +317,7 @@ export function ProjectMenu({ project, task, onResult, onError, onVersions, onRe
 }
 
 interface Props {
+  saved: import('../../shared/api').SavedComposer | null;
   project: Project;
   providers: Providers | null;
   /** Takes the providers as they are after one is made the service in use. */
@@ -332,7 +333,7 @@ interface Props {
   onHome(): void;
 }
 
-export function ProjectView({ onGlobalSettings, task, project, providers, onProviders, onSettings, onVoiceSettings, settingsRevision, onChange, onHome }: Props) {
+export function ProjectView({ saved, onGlobalSettings, task, project, providers, onProviders, onSettings, onVoiceSettings, settingsRevision, onChange, onHome }: Props) {
   const { t, t: tr, chinese } = usePreferences();
   const [build, setBuild] = useState<BuildResult | null>(null);
   const [importing, setImporting] = useState(false);
@@ -483,7 +484,7 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
   }, [referenceOn, shownVideo?.id]);
   /** What was last selected in a panel, which goes with the next message unless it is put aside. */
   const [selection, setSelection] = useState<Reference | null>(null);
-  const [refs, setRefs] = useState<Reference[]>([]);
+  const [refs, setRefs] = useState<Reference[]>(saved?.refs ?? []);
   const [pendingMarks, setPendingMarks] = useState<{ items: Reference[]; anchor: HTMLButtonElement; rect: DOMRect } | null>(null);
   const attached = useMemo(() => new Set(refs.flatMap(ref => ref.kind === 'asset' && ref.path ? [ref.path] : [])), [refs]);
   const [feedback, setFeedback] = useState<TrayFeedback | null>(null);
@@ -675,7 +676,7 @@ export function ProjectView({ onGlobalSettings, task, project, providers, onProv
    */
   const [switches, setSwitches] = useState(0);
   /** The composer's words, kept here: a switch of agent draws the assistant again, and must not drop them. */
-  const draft = useRef<import('../../shared/commands').ComposerDraft>({ text: '' });
+  const draft = useRef<import('../../shared/commands').ComposerDraft>(saved?.entry ?? { text: '' });
 
   /**
    * Runs the built-in agent on a service's model: the model made the service's own (one by its address is shown a
