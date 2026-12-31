@@ -9,16 +9,28 @@ import { fileKind, isManaged, MANAGED_DIR, type ModelFreshness, type ProjectFile
 import { projectPath } from './agent/tools';
 
 /** What the code view shows as text (a Blender script among it), and the largest file it reads. */
-const TEXT = new Set(['.tsx', '.ts', '.jsx', '.js', '.mjs', '.cjs', '.css', '.json', '.md', '.html', '.svg', '.txt', '.py']);
+const TEXT = new Set(['.tsx', '.ts', '.jsx', '.js', '.mjs', '.cjs', '.css', '.json', '.md', '.html', '.svg', '.txt', '.py', '.csv', '.tsv', '.srt', '.vtt', '.jsonl', '.yaml', '.yml', '.xml']);
 export const TEXT_BYTES = 1024 * 1024;
 /** How many files are listed at most, so a project holding a dependency tree does not stall the panel. */
 const MOST = 3000;
+
+function describeFile(dir: string, path: string, bytes: number): ProjectFile {
+  return { path: relative(dir, path).split(sep).join('/'), bytes, text: TEXT.has(extname(path).toLowerCase()) && bytes <= TEXT_BYTES };
+}
 
 /**
  * Every file of the project but its dot folders and node_modules, by path, then the managed intermediates in
  * .oms/jobs/: walked last, so however many frames a render leaves they never crowd out the person's own files.
  */
-export async function projectFiles(dir: string): Promise<ProjectFile[]> {
+export async function projectFiles(dir: string, onlyPath?: unknown): Promise<ProjectFile[]> {
+  // Avoid scanning the whole project when following one link in a reply.
+  if (onlyPath !== undefined) {
+    const full = await inside(dir, onlyPath);
+    const { size, mtimeMs } = await stat(full);
+    const file = describeFile(dir, full, size);
+    if (fileKind(file.path) === 'model') file.model = await freshness(dir, file.path, mtimeMs);
+    return [file];
+  }
   const files: ProjectFile[] = [];
   /** When each GLB listed was written. */
   const models = new Map<ProjectFile, number>();
@@ -34,7 +46,7 @@ export async function projectFiles(dir: string): Promise<ProjectFile[]> {
       if (entry.isDirectory()) await walk(path);
       else if (entry.isFile()) {
         const { size: bytes, mtimeMs } = await stat(path);
-        const file: ProjectFile = { path: relative(dir, path).split(sep).join('/'), bytes, text: TEXT.has(extname(entry.name).toLowerCase()) && bytes <= TEXT_BYTES };
+        const file = describeFile(dir, path, bytes);
         files.push(file);
         if (fileKind(file.path) === 'model') models.set(file, mtimeMs);
       }

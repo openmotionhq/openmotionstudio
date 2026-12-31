@@ -585,7 +585,7 @@ function WorkspacePane() {
       <div className="fields">
         <label className="wide">
           <Translated text="Default workspace" />
-          <input type="text" className="mono" readOnly aria-label={tr("Default workspace")} value={workspace?.path ?? ''} placeholder={tr("Loading…")} title={workspace?.path} />
+          <input type="text" className="mono" readOnly aria-label={tr("Default workspace")} value={workspace?.path ?? ''} placeholder={tr("Loading…")} data-tip={workspace?.path} />
         </label>
       </div>
       <div className="actions">
@@ -1250,7 +1250,7 @@ function McpPane({ onSaved }: { onSaved(): void }) {
                   checked={s.enabled}
                   disabled={busy}
                   aria-label={tr('Give its tools to every agent')}
-                  title={tr('Give its tools to every agent')}
+                  data-tip={tr('Give its tools to every agent')}
                   onChange={(e) => void act(() => window.studio.saveMcpServer(turn(s, e.target.checked)))}
                 />
                 <button type="button" className="button" disabled={busy || s.needs !== null} onClick={() => void test(s.id)}><RefreshCw size={14} /> <Translated text="Test" /></button>

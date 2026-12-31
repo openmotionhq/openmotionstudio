@@ -1605,7 +1605,7 @@ export interface StudioApi {
   /** Pick files or take a native drop. `taken` gives the actual project paths in input order. */
   importAssets(files?: File[]): Promise<{ assets: Asset[]; taken: string[] }>;
   /** The open project's files for the code view: everything but its dot folders and node_modules, then the managed .oms/jobs/. */
-  projectFiles(): Promise<ProjectFile[]>;
+  projectFiles(onlyPath?: string): Promise<ProjectFile[]>;
   /** A text file of the open project, as it is on disk now. */
   readProjectFile(path: string): Promise<string>;
   /** Opens a file of the open project in the program the system opens it with; refuses with why when none does. */

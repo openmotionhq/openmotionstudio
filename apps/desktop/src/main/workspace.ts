@@ -2341,7 +2341,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
       if (working || exporting) throw new Error('Finish the current task before removing references.');
       return removeReferences(requireOpen().project.path, (file) => shell.trashItem(file));
     });
-    handle(CHANNELS.projectFiles, () => projectFiles(requireOpen().project.path));
+    handle(CHANNELS.projectFiles, (_event, onlyPath: unknown) => projectFiles(requireOpen().project.path, onlyPath));
     handle(CHANNELS.readProjectFile, (_event, path: unknown) => readProjectFile(requireOpen().project.path, path));
     handle(CHANNELS.openProjectFile, (_event, path: unknown) => openProjectFile(requireOpen().project.path, path, (full) => shell.openPath(full)));
     handle(CHANNELS.showProjectFile, async (_event, path: unknown) => shell.showItemInFolder(await projectFileToShow(requireOpen().project.path, path)));

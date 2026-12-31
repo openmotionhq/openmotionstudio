@@ -197,8 +197,8 @@ export function ReferencePicker({
             onClick={() => onPick(pick)}
           >
             {'command' in pick ? <>
-              <span className="picker-label mono" title={'/' + pick.command}>/{pick.command}</span>
-              <small title={pick.label}>{pick.label}</small>
+              <span className="picker-label mono" data-tip={'/' + pick.command}>/{pick.command}</span>
+              <small data-tip={pick.label}>{pick.label}</small>
             </> : <>
               <span className="picker-label">{pick.label}</span>
               {'domain' in pick && <ChevronRight size={14} aria-hidden="true" />}

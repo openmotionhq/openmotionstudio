@@ -3344,7 +3344,7 @@ input[type='radio'] {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.reply-media :is(video, audio, img) {
+.reply-media :is(video, img) {
   object-fit: contain;
   width: 100%;
   min-width: 0;
@@ -3383,6 +3383,31 @@ input[type='radio'] {
   border: 0;
   border-top: 1px solid var(--line);
 }
+
+.markdown .reply-document {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 5px;
+  vertical-align: middle;
+  border: 0;
+  background: transparent;
+  padding: 2px 0;
+  font: inherit;
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--muted);
+  text-underline-offset: 3px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.reply-document svg { flex: none; color: var(--muted); }
+.markdown .reply-document:hover, .reply-document:hover svg { color: var(--accent); }
+
+.reply-asset { height: min(60vh, 540px); }
+.modal-shell > .dialog:has(> .markdown, > .reply-asset) { width: min(860px, 100%); }
 
 .markdown a {
   color: var(--text);
@@ -3423,6 +3448,163 @@ input[type='radio'] {
 .markdown td {
   border-top: 1px solid var(--line);
 }
+
+.markdown table:has(.audio-player) td {
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+}
+
+.markdown table:has(.audio-player) :is(td, th) {
+  padding: 7px 6px;
+}
+
+.markdown table:has(.audio-player) td[data-align="right"] {
+  white-space: nowrap;
+}
+
+.audio-player {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  column-gap: 7px;
+  align-items: center;
+  min-width: 98px;
+  text-align: left;
+  white-space: normal;
+  color: var(--text);
+}
+
+.audio-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.audio-player > button {
+  grid-row: 1 / 3;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--s2);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.audio-player > button:hover,
+.audio-player[data-playing="true"] > button {
+  color: var(--accent);
+  border-color: currentColor;
+}
+
+.audio-player > input[type="range"] {
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 13px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+  background: linear-gradient(var(--accent) 0 0) left center no-repeat,
+              linear-gradient(var(--line) 0 0) left center no-repeat;
+  cursor: pointer;
+}
+
+.audio-player > input::-webkit-slider-thumb {
+  appearance: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.audio-player > input:is(:hover, :focus-visible)::-webkit-slider-thumb {
+  background: var(--accent);
+}
+
+.audio-player > small { color: var(--accent); }
+
+.audio-player.standard {
+  grid-template-columns: 34px minmax(0, 1fr);
+  column-gap: 10px;
+  padding: 10px 12px 6px;
+  margin-block: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+  background: var(--s2);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.audio-player.standard > .audio-toggle {
+  width: 34px;
+  height: 34px;
+  background: var(--sheet);
+}
+
+.audio-tools {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  anchor-scope: --audio-more;
+  font-weight: 400;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+}
+
+.audio-time {
+  margin-right: auto;
+  white-space: nowrap;
+}
+
+.audio-tools > input {
+  width: min(60px, 22%);
+  min-width: 0;
+  margin: 0;
+  accent-color: var(--muted);
+  cursor: pointer;
+}
+
+.audio-more { anchor-name: --audio-more; }
+
+.audio-options:popover-open {
+  position: fixed;
+  position-anchor: --audio-more;
+  inset: auto;
+  top: calc(anchor(bottom) + 6px);
+  left: clamp(8px, anchor(right) - 212px, 100vw - 220px);
+  position-try-fallbacks: flip-block;
+  width: 212px;
+  margin: 0;
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+  color: var(--text);
+  background: var(--surface-popup, var(--sheet));
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+  box-shadow: var(--float-shadow);
+  font-size: 12px;
+}
+
+.audio-options > label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.audio-options > span {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.audio-options .button { padding: 0; height: 26px; }
+.audio-options [aria-pressed="true"] { color: var(--accent); border-color: currentColor; }
 
 .message.assistant {
   white-space: normal;
@@ -3752,7 +3934,8 @@ kbd {
   anchor-name: --hover-trigger;
 }
 
-.hover-panel:popover-open {
+.hover-panel:popover-open,
+.tray-preview {
   border: 1px solid var(--line);
   border-radius: var(--r-panel);
   background: var(--surface-popup, var(--sheet));
@@ -3835,6 +4018,23 @@ button.usage-total:hover {
 .usage-card > .detail {
   padding-left: 12px;
   margin-top: -2px;
+}
+
+.tray-preview[popover],
+.tooltip[popover] {
+  inset: auto;
+  margin: 0;
+}
+
+.tooltip[popover] {
+  border: 0;
+  overflow: hidden;
+}
+
+.tooltip > span {
+  white-space: pre-line;
+  max-height: min(40vh, 18em);
+  overflow: hidden;
 }
 
 .tooltip kbd {
@@ -5164,16 +5364,6 @@ button.usage-total:hover {
 .reference-mark section strong { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .tray-preview {
-  position: static;
-  width: auto;
-  padding: 0;
-  border: 0;
-  box-shadow: none;
-  pointer-events: auto;
-}
-.reference-mark .tray-preview strong { font-size: 13px; }
-.reference-mark .tray-preview > :is(img, video) { max-height: 108px; }
-.tray-preview {
   position: fixed;
   z-index: 10000;
   pointer-events: none;
@@ -5182,13 +5372,6 @@ button.usage-total:hover {
   width: min(156px, calc(100vw - 16px));
   max-height: min(300px, 48vh);
   overflow: hidden;
-  padding: 6px;
-  background: var(--sheet);
-  border: 1px solid var(--line);
-  border-radius: var(--r-button);
-  box-shadow: var(--float-shadow);
-  color: var(--text);
-  font: 12px/1.4 var(--font-ui);
   overflow-wrap: anywhere;
 }
 .tray-preview :is(strong, p, small) {

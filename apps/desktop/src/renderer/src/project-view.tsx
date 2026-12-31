@@ -250,7 +250,7 @@ export function ProjectMenu({ project, task, onResult, onError, onVersions, onRe
           onDoubleClick={editTitle}
         >
           <ProjectMark task={task} />
-          <span className={project.title || project.provisionalTitle !== undefined ? 'name' : 'name untitled'} title={project.path}><ProjectTitle project={project} /></span>
+          <span className={project.title || project.provisionalTitle !== undefined ? 'name' : 'name untitled'} data-tip={project.path}><ProjectTitle project={project} /></span>
           <ChevronDown size={13} />
         </button>
       )}
@@ -299,7 +299,7 @@ export function ProjectMenu({ project, task, onResult, onError, onVersions, onRe
               type="button"
               role="menuitem"
               className="icon-item folder-item"
-              title={project.path}
+              data-tip={project.path}
               onClick={() => act(() => window.studio.libraryAction(project.path, 'show'))}
             >
               <FolderOpen size={15} aria-hidden="true" />

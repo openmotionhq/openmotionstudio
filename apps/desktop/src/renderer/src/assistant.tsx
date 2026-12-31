@@ -68,7 +68,7 @@ import { builtinTask, commandAvailable, commandId, type ComposerDraft, type Home
 import { rememberComposer } from './composer-storage';
 import { useComposerCommands } from './composer-commands';
 import { Brief } from './brief';
-import { Markdown } from './markdown';
+import { Markdown, ReplyFiles } from './markdown';
 import { elementName, timecode } from './preview';
 import { assetReference, carriesAsset, droppedAsset } from './assets-panel';
 import { reason } from './reason';
@@ -240,7 +240,7 @@ function Work({ steps, tools, live, onStill }: { steps: Step[]; tools: Tool[]; l
               key={tool.id}
               type="button"
               className="still"
-              title={tool.at !== undefined ? tr("Open, and go to {0}", {0: timecode(tool.at)}) : tr("Open")}
+              data-tip={tool.at !== undefined ? tr("Open, and go to {0}", {0: timecode(tool.at)}) : tr("Open")}
               onClick={() => onStill(tool)}
             >
               <img src={tool.result!.image} alt={tool.result!.text} />
@@ -560,7 +560,7 @@ function EffortSlider({ efforts, value, onChange }: { efforts: string[]; value: 
         <span>{tr('Effort')}</span>
         <strong>{label}</strong>
         {now && (
-          <button type="button" className="icon-button" aria-label={tr('Use the agent’s default effort')} title={tr('Use the agent’s default effort')} onClick={() => { setTaken(''); onChange(''); }}>
+          <button type="button" className="icon-button" aria-label={tr('Use the agent’s default effort')} data-tip={tr('Use the agent’s default effort')} onClick={() => { setTaken(''); onChange(''); }}>
             <RotateCcw size={12} />
           </button>
         )}
@@ -756,7 +756,7 @@ export function AgentChip({
     const body = (
       <>
         <ServiceMark mark={e.mark} name={e.name} />
-        <span className="agent-row-text" title={`${e.name} · ${e.line}`}>
+        <span className="agent-row-text" data-tip={`${e.name} · ${e.line}`}>
           <strong>{e.name}</strong>
           <span className={e.warning ? 'entry-warning' : ''}>{e.line}</span>
         </span>
@@ -794,7 +794,7 @@ export function AgentChip({
         aria-label={tr("Choose the agent, current: {0}", {0: label})}
         aria-haspopup="menu"
         aria-expanded={picking}
-        title={title}
+        data-tip={title}
         disabled={disabled || !agents}
         onClick={() => {
           if (!picking) onRefreshAgents();
@@ -875,7 +875,7 @@ export function AgentChip({
                   type="button"
                   className="icon-button"
                   aria-label={tr("Open Models")}
-                  title={tr("Open Models")}
+                  data-tip={tr("Open Models")}
                   onClick={() => {
                     open(false);
                     onSettings(harness ? { agent: harness.kind } : service ? { provider: service.id } : undefined);
@@ -1197,7 +1197,7 @@ export function Assistant({
   // Replies can arrive before the @ picker has ever opened. Refresh once a link
   // arrives and after generation finishes, without scanning on every token.
   const [replyAssets, setReplyAssets] = useState<Asset[]>([]);
-  const mediaReply = items.findLastIndex(row => row.kind === 'assistant' && /\]\((?:\.\/)?media\/[^)\n]+\)/.test(row.text));
+  const mediaReply = items.findLastIndex(row => row.kind === 'assistant' && /\]\\?\((?:(?:\.\/)?media[\\/][^)\n]+|[^)\n]+\.md)\\?\)/i.test(row.text));
   useEffect(() => {
     if (mediaReply < 0) return;
     let live = true;
@@ -1727,6 +1727,7 @@ export function Assistant({
       <div
         className={`log${asking ? ' dimmed' : ''}`}
         ref={log}
+        data-audio-group=""
         aria-live="polite"
         onScroll={(event) => {
           const el = event.currentTarget;
@@ -1787,6 +1788,7 @@ export function Assistant({
             {tr(earlier === 1 ? "Show {0} earlier turn" : "Show {0} earlier turns", { 0: earlier })}
           </button>
         )}
+        <ReplyFiles assets={replyAssets} onCode={target => onWorkspaceRequest({ workspace: 'code', target, participation: false }, true)}>
         {drawn.map((block, b) => {
           if (b < firstShown) return null;
           if (block.kind === 'work')
@@ -1890,7 +1892,7 @@ export function Assistant({
                           key={n}
                           type="button"
                           className={`change ${change.change}`}
-                          title={`${tr(change.ref.kind)} · ${change.ref.label}`}
+                          data-tip={`${tr(change.ref.kind)} · ${change.ref.label}`}
                           disabled={change.change === 'removed'}
                           onClick={() => onSelect(change.ref)}
                         >
@@ -1982,7 +1984,7 @@ export function Assistant({
                 {item.kind === 'notice' ? <SystemMessage text={item.text} /> : item.text}
                 {item.kind === 'user' &&
                   item.refs?.map((ref, n) => (
-                    <span key={n} className="sent-ref" title={[ref.source, ref.detail ?? ref.path].filter(Boolean).join(' · ')}>
+                    <span key={n} className="sent-ref" data-tip={[ref.source, ref.detail ?? ref.path].filter(Boolean).join(' · ')}>
                       {tr(ref.kind)} · {ref.label}{ref.note && ' — ' + ref.note}
                     </span>
                   ))}
@@ -1993,7 +1995,7 @@ export function Assistant({
                         key={n}
                         type="button"
                         className="sent-mark"
-                        title={mark.image ? tr("Open the frame sent, and go to {0}", {0: when(mark)}) : tr("Go to {0}", {0: when(mark)})}
+                        data-tip={mark.image ? tr("Open the frame sent, and go to {0}", {0: when(mark)}) : tr("Go to {0}", {0: when(mark)})}
                         onClick={() => {
                           onSeek(mark.t);
                           if (mark.image) setShown({ image: mark.image, caption: tr("Mark {0}{1}", {0: n + 1, 1: mark.note ? ` · ${mark.note}` : ''}) });
@@ -2024,6 +2026,7 @@ export function Assistant({
             </div>
           );
         })}
+        </ReplyFiles>
         {playbookOffer && !working && (
           <div className="book-offer" role="status">
             <strong><OmsPlaybookPlus size={15} />{tr('Make more films like this one')}</strong>

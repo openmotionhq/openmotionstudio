@@ -144,7 +144,7 @@ export function Outline({
         <button
           className="outline-pick"
           aria-pressed={sameSelection(selected, ref)}
-          title={tr("{0} · {1} × {2} at ({3}, {4}) · z {5}", {0: layer.id, 1: layer.w, 2: layer.h, 3: layer.x, 4: layer.y, 5: layer.z})}
+          data-tip={tr("{0} · {1} × {2} at ({3}, {4}) · z {5}", {0: layer.id, 1: layer.w, 2: layer.h, 3: layer.x, 4: layer.y, 5: layer.z})}
           {...editButton(ref)}
         >
           <Layers size={13} />

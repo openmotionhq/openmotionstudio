@@ -19,7 +19,7 @@ export function TaskRing({ task }: { task: ProjectTask }) {
   const description = taskDescription(task, t);
   const turning = status === 'running' && percent === undefined;
   return (
-    <span className={`task-ring ${status}`} role="img" title={description} aria-label={description}>
+    <span className={`task-ring ${status}`} role="img" data-tip={description} aria-label={description}>
       <svg viewBox="0 0 14 14" className={turning ? 'turning' : undefined} aria-hidden="true">
         <circle cx="7" cy="7" r="5.5" />
         {status === 'running' && <circle cx="7" cy="7" r="5.5" pathLength="100" strokeDasharray={`${percent ?? 35} 100`} />}

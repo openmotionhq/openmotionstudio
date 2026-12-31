@@ -941,7 +941,7 @@ export function Stage({
           <div ref={ask} className="mark-ask asset-choice" role="dialog" aria-label={tr('Replace or add')} data-update-draft={true}
             style={askAt ?? { left: 0, top: 0, visibility: 'hidden' }}>
             <div className="ask-actions">
-              <strong title={choice.path}>{choice.path.split('/').pop()}</strong>
+              <strong data-tip={choice.path}>{choice.path.split('/').pop()}</strong>
               <span className="spacer" />
               <button type="button" className="icon-button" aria-label={tr('Cancel')} onClick={() => setChoice(null)}><X size={14} /></button>
             </div>
@@ -963,7 +963,7 @@ export function Stage({
             <div className="pick-heading">
               <span className="number">{marks.length + 1}</span>
               <div className="pick-identity">
-                <strong title={draft.element?.path}>{draft.element ? elementName(draft.element) : tr('A region of the frame')}</strong>
+                <strong data-tip={draft.element?.path}>{draft.element ? elementName(draft.element) : tr('A region of the frame')}</strong>
                 <small>{[draft.element?.layer, timecode(draft.t)].filter(Boolean).join(' · ')}</small>
               </div>
               {draft.picked && draft.picked.levels > 1 && (
@@ -997,7 +997,7 @@ export function Stage({
             <div className="pick-body">
               {pickedPath && (
                 <div className="stage-asset-actions">
-                  <button type="button" className="button" title={pickedPath} onClick={() => onViewAsset(pickedPath)}>{tr('View original')}</button>
+                  <button type="button" className="button" data-tip={pickedPath} onClick={() => onViewAsset(pickedPath)}>{tr('View original')}</button>
                   <button type="button" className="button" disabled={full || disabled} onClick={() => {
                     const text = [replacement(pickedPath), note.trim()].filter(Boolean).join('\n');
                     onReplaceAsset(pickedPath, { t: draft.t, box: draft.box, element: draft.element, note: text.slice(0, MARK_NOTE), ...(changes.length ? { changes } : {}) });
@@ -1362,7 +1362,7 @@ function SpecMenu({ film, canAsk, onAsk }: { film: FilmInfo; canAsk: boolean; on
                 <strong>
                   {width}×{height}
                 </strong>
-                <span title={`${tr(shape)} · ${tr(use)}`}>{tr(shape)} · {tr(use)}</span>
+                <span data-tip={`${tr(shape)} · ${tr(use)}`}>{tr(shape)} · {tr(use)}</span>
               </button>
             )),
           )}

@@ -100,8 +100,9 @@ draws its own focus.
 
 ## Icons
 
-Lucide (`lucide-react`), 2 px stroke, at 13 to 18 px. An icon-only button has an `aria-label` and a `title` naming its
-key where it has one.
+Lucide (`lucide-react`), 2 px stroke, at 13 to 18 px. An icon-only button has an `aria-label`. Use `data-tip` for a text
+hint and `data-key` for its shortcut. Passive text and media previews share `TooltipPanel`. Use `HoverPopover`
+for a breakdown or a card with actions. Menus open on activation.
 
 ## The workspace
 
@@ -478,8 +479,11 @@ not agents or exports. Switching to another application leaves playback alone.
   were writing. After a successful reply without a question, the empty composer shows only a valid `suggest_next` tool suggestion
   in `--muted` with a Tab key at its right. Tab or → takes it in to be read and sent (Escape sets it aside; the latest suggestion
   survives reopening the project until the next turn); + and @ at its start (+ opens, upward, Add reference files, From the assets and From the motion library; external files added through the assistant and pasted screenshots join the reference library, not media/), and at its end its agent as a quiet chip beside the send controls.
-  The project's Tokens total precedes a solid context ring (`--accent` from four fifths full). Click for the percentage
-  and exact Tokens used over the model's window. The ring stays hidden until the agent reports both values.
+  The project's Tokens total precedes a solid context ring (`--accent` from four fifths full). Hover either control for 250 ms or
+  activate it to open its 220 px card. Moving into the card keeps it open. Leaving for 200 ms closes it unless
+  focus is inside. Escape, an outside click or opening the other card dismisses it. The total shows the project's
+  usage breakdown and, when available, Agent diagnostics. The ring shows the percentage and exact Tokens used
+  over the model's window. The ring stays hidden until the agent reports both values.
   The popover offers Compress for agents that compact on request once the conversation has a user message
   (a fold icon, its tooltip saying a summary takes the place of the
   older turns in what the agent reads and the conversation here stays whole; while it runs the progress card says

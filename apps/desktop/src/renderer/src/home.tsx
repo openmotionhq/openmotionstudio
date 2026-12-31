@@ -274,7 +274,7 @@ function ProjectCard({ project, task, menuOpen, disabled, work, onOpen, onMenu }
   });
   const label = stamp ? t('Last opened {0}', { 0: stamp }) : t('Previously opened');
   const opened = date && stamp ? (
-    <time className="project-opened" dateTime={date.toISOString()} title={label} aria-label={label}>
+    <time className="project-opened" dateTime={date.toISOString()} data-tip={label} aria-label={label}>
       <span>{label}</span><span>{stamp}</span>
     </time>
   ) : label;
@@ -303,7 +303,7 @@ function ProjectCard({ project, task, menuOpen, disabled, work, onOpen, onMenu }
           )}
         </div>
         <div className="project-caption">
-          <strong title={project.name}><ProjectTitle project={project} /></strong>
+          <strong data-tip={project.name}><ProjectTitle project={project} /></strong>
           {/* An open project's caption says what its task is doing, a closed one's when it was last opened. */}
           <small className={task && task.status !== 'idle' ? 'project-activity' : undefined}>
             {project.missing ? t('Project folder not found') : task?.status === 'failed' ? t('Failed') : task && task.status !== 'idle' ? <SystemMessage text={task.activity} /> : opened}
@@ -372,7 +372,7 @@ function OpenProjects({ tasks, disabled, onOpen, children }: {
         {ordered.map((task) => {
           const title = displayTitle(task.project, untitled);
           return (
-            <button key={task.project.path} disabled={disabled} title={`${title}\n${task.project.path}`} onClick={() => onOpen(task)}>
+            <button key={task.project.path} disabled={disabled} data-tip={`${title}\n${task.project.path}`} onClick={() => onOpen(task)}>
               <ProjectMark task={task} />
               <span className="open-project-title"><ProjectTitle project={task.project} /></span>
             </button>
@@ -556,7 +556,7 @@ function Prompt({ field, available, agents, providers, disabled, onCreate, onEmp
         {files.length > 0 && (
           <div className="home-files" aria-label={t('Files for the film')}>
             {files.map((file, index) => (
-              <span key={'path' in file ? file.path : index} className="home-file" title={'path' in file ? file.path : file.name}>
+              <span key={'path' in file ? file.path : index} className="home-file" data-tip={'path' in file ? file.path : file.name}>
                 <Paperclip size={12} aria-hidden="true" />
                 <span>{file.name}</span>
                 <button type="button" aria-label={t('Remove {0}', { 0: file.name })} onClick={() => setFiles((had) => had.filter((f) => f !== file))}>

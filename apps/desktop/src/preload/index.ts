@@ -83,7 +83,7 @@ const api: StudioApi = {
   onMediaImport: (listener) => subscribe(EVENTS.mediaImport, listener),
   respondMediaImport: (id, choices) => ipcRenderer.invoke(CHANNELS.respondMediaImport, id, choices),
   importAssets: (files) => ipcRenderer.invoke(CHANNELS.importAssets, files === undefined ? undefined : [...files].map(file => webUtils.getPathForFile(file))),
-  projectFiles: () => ipcRenderer.invoke(CHANNELS.projectFiles),
+  projectFiles: onlyPath => ipcRenderer.invoke(CHANNELS.projectFiles, onlyPath),
   readProjectFile: (path) => ipcRenderer.invoke(CHANNELS.readProjectFile, path),
   openProjectFile: (path) => ipcRenderer.invoke(CHANNELS.openProjectFile, path),
   showProjectFile: (path) => ipcRenderer.invoke(CHANNELS.showProjectFile, path),

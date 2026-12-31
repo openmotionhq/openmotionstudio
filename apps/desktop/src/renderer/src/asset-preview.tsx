@@ -43,7 +43,7 @@ function Visual(props: VisualProps) {
   };
   return (
     <span className={detail ? 'asset-visual-detail' : 'asset-visual'} data-compact={compact} data-kind={asset.kind}>
-      {broken ? <span className="av-failed" title={t('Cannot preview this file.')}><ImageOff size={20} />{detail && t('Cannot preview this file.')}</span>
+      {broken ? <span className="av-failed" data-tip={t('Cannot preview this file.')}><ImageOff size={20} />{detail && t('Cannot preview this file.')}</span>
         : asset.kind === 'image' ? <Picture {...props} onBroken={fail} />
         : asset.kind === 'font' ? <Typeface {...props} onBroken={fail} />
         : <Player {...props} onBroken={fail} />}
@@ -186,6 +186,6 @@ function Waveform({ path, compact, detail, elapsed, duration }: { path: string; 
         {elapsed > 0 && wave.seconds > 0 && <path d={wave.drawing} style={{ clipPath: `inset(0 ${Math.max(0, 100 - 100 * elapsed / wave.seconds)}% 0 0)` }} />}
       </svg>
       {duration > wave.seconds + 1 && detail && <small>{t('Waveform shows the first 30 minutes.')}</small>}
-    </> : wave === null ? <span title={t('Waveform unavailable')}><AudioLines size={20} />{detail && t('Waveform unavailable')}</span> : <span className="av-loading" />}
+    </> : wave === null ? <span data-tip={t('Waveform unavailable')}><AudioLines size={20} />{detail && t('Waveform unavailable')}</span> : <span className="av-loading" />}
   </span>;
 }

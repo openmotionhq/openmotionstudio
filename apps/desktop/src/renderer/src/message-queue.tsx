@@ -182,7 +182,7 @@ export function MessageQueue({ queue, agent, canResume, working, onSteered, onIn
                   const to = index + (e.key === 'ArrowUp' ? -1 : 1);
                   if (to >= 0 && to < items.length) void change({ type: 'move', id, index: to });
                 }}><GripVertical size={14} /></button>
-              <span className="queue-text" title={[text, attachments].filter(Boolean).join('\n')}>
+              <span className="queue-text" data-tip={[text, attachments].filter(Boolean).join('\n')}>
                 <span>{text}</span>
                 {attachments && <small aria-label={t('Message attachments')}>{attachments}</small>}
                 {unavailable && <small>{t('This command changed or is unavailable. Select a command again.')}</small>}

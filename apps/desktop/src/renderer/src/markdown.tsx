@@ -2,28 +2,119 @@
 // elements (never as HTML, so nothing in the text can run): headings, paragraphs, lists, code
 // blocks, quotes, rules, tables, hard line breaks, and inline code, bold, italic and links. Anything else stays text.
 
-import { Fragment, type ReactNode, useState } from 'react';
-import type { Asset } from '../../shared/api';
-import { assetSource } from './asset-preview';
+import { createContext, useContext, Fragment, type ReactNode, useEffect, useState } from 'react';
+import { FileText, FileCode, File, FolderOpen, Box, X } from 'lucide-react';
+import { Dialog } from './dialog';
+import { usePreferences } from './preferences';
+import { AudioPlayer } from './audio-player';
+import { fileKind, type Asset } from '../../shared/api';
+import { assetKind } from '../../shared/asset-kinds';
+import { AssetPreview, assetSource } from './asset-preview';
 
 type Media = readonly Pick<Asset, 'path' | 'kind'>[];
 
+type Link = { path: string; label: string };
+const OpenFile = createContext<((link: Link) => void) | null>(null);
+
+/** Only project-relative files. The main process checks the actual file and symbolic links. */
+export function replyFilePath(href: string): string | null {
+  let path: string;
+  try {
+    path = decodeURIComponent(href).replace(/\\/g, '/').replace(/^\.\//, '');
+  } catch {
+    return null;
+  }
+  if (/[:?#\x00-\x1f]/.test(path) || !/\.[a-z0-9]+$/i.test(path)) return null;
+  if (path.split('/').some(part => !part || part.startsWith('.') || part.toLowerCase() === 'node_modules')) return null;
+  return path;
+}
+
+function FileLink({ path, label }: Link) {
+  const open = useContext(OpenFile);
+  const Icon = fileKind(path) === 'model' ? Box : /\.(md|txt|csv|srt|vtt)$/i.test(path) ? FileText
+    : /\.(tsx?|jsx?|css|json|py|html)$/i.test(path) ? FileCode : File;
+  return <button type="button" className="reply-document" data-tip={path} onClick={() => open?.({ path, label })}>
+    <Icon size={14} aria-hidden="true" />{label}
+  </button>;
+}
+
+type Preview = { kind: 'markdown'; text: string } | { kind: 'asset'; asset: Asset } |
+  { kind: 'folder' } | { kind: 'failed' };
+
+export function ReplyFiles({ assets, onCode, children }: {
+  assets: Media;
+  onCode(path: string): void;
+  children: ReactNode;
+}) {
+  const { t } = usePreferences();
+  const [link, setLink] = useState<Link | null>(null);
+  const [preview, setPreview] = useState<Preview>();
+  const open = (next: Link | null) => { setPreview(undefined); setLink(next); };
+  const close = () => open(null);
+  useEffect(() => {
+    if (!link) return;
+    let live = true;
+    const { path } = link;
+    async function load() {
+      if (/\.md$/i.test(path)) {
+        const text = await window.studio.readProjectFile(path);
+        if (live) setPreview({ kind: 'markdown', text });
+        return;
+      }
+      const file = (await window.studio.projectFiles(path)).find(f => f.path === path);
+      if (!live) return;
+      if (!file) return setPreview({ kind: 'failed' });
+      const kind = assetKind(path);
+      if (kind) {
+        setPreview({ kind: 'asset', asset: { path, name: path.split('/').pop()!, kind, bytes: file.bytes } });
+      } else if (file.text || fileKind(path) === 'model') {
+        close();
+        onCode(path);
+      } else setPreview({ kind: 'folder' });
+    }
+    void load().catch(() => { if (live) setPreview({ kind: 'failed' }); });
+    return () => { live = false; };
+  }, [link]);
+
+  return <OpenFile.Provider value={open}>
+    {children}
+    {link && (
+      <Dialog key={link.path} label={link.label} onClose={close}>
+        <div className="panel-head">
+          <h2 data-tip={link.path}>{link.label}</h2>
+          <button type="button" className="icon-button" aria-label={t('Close')} onClick={close}><X size={16} /></button>
+        </div>
+        {!preview ? <p>{t('Loading…')}</p>
+          : preview.kind === 'failed' ? <p role="alert">{t('Could not read the project document: {0}', { 0: link.path })}</p>
+          : preview.kind === 'markdown' ? <Markdown source={preview.text} assets={assets} />
+          : preview.kind === 'asset' ? preview.asset.kind === 'audio'
+            ? <AudioPlayer src={assetSource(preview.asset)} label={link.label} />
+            : <div className="reply-asset"><AssetPreview asset={preview.asset} compact={false} /></div>
+          : <>
+            <p>{t('Cannot preview this file.')} <code>{link.path}</code></p>
+            <button type="button" className="button" onClick={() => void window.studio.showProjectFile(link.path)
+              .catch(() => setPreview({ kind: 'failed' }))}><FolderOpen size={15} />{t('Show in folder')}</button>
+          </>}
+      </Dialog>
+    )}
+  </OpenFile.Provider>;
+}
+
 function MediaCard({ asset, label }: { asset: Media[number]; label: string }) {
   const [failed, setFailed] = useState(false);
-  const Player = asset.kind === 'clip' ? 'video' : 'audio';
   return <span className="reply-media">
     <span className="reply-media-title">{label}</span>
     {failed ? <code>{asset.path}</code> : asset.kind === 'image'
       ? <img loading="lazy" src={assetSource(asset)} alt={label} onError={() => setFailed(true)} />
-      : <Player controls playsInline preload="metadata" aria-label={label}
+      : <video controls playsInline preload="metadata" aria-label={label}
       src={assetSource(asset)} onError={() => setFailed(true)} />}
   </span>;
 }
 
 /** Inline spans: `code`, **bold**, *italic* or _italic_, and [text](https://…). */
-function inline(text: string, assets?: Media): ReactNode[] {
+function inline(text: string, assets?: Media, inTable = false): ReactNode[] {
   const out: ReactNode[] = [];
-  const pattern = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*|_[^_\s][^_]*_)|(!?\[[^\]]*\]\((https?:\/\/[^)\s]+|(?:\.\/)?media\/[^)\n]+)\))/g;
+  const pattern = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*|_[^_\s][^_]*_)|(!?\[[^\]\n]*\]\\?\(((?:[^()\n]|\([^()\n]*\))+?)\\?\))/g;
   let last = 0;
   for (const match of text.matchAll(pattern)) {
     const at = match.index ?? 0;
@@ -31,18 +122,24 @@ function inline(text: string, assets?: Media): ReactNode[] {
     const [whole, code, bold, italic, link, href] = match;
     const key = `${at}`;
     if (code) out.push(<code key={key}>{code.slice(1, -1)}</code>);
-    else if (bold) out.push(<strong key={key}>{inline(bold.slice(2, -2), assets)}</strong>);
-    else if (italic) out.push(<em key={key}>{inline(italic.slice(1, -1), assets)}</em>);
-    else if (href && !href.startsWith('http')) {
-      const path = href.replace(/^\.\//, '');
-      const asset = assets?.find(a => a.path === path && a.kind !== 'font');
-      const label = whole.slice(whole.indexOf('[') + 1, whole.indexOf('](')) || path.split('/').pop()!;
-      out.push(asset ? <MediaCard key={`${key}:${href}`} asset={asset} label={label} /> : whole);
+    else if (bold) out.push(<strong key={key}>{inline(bold.slice(2, -2), assets, inTable)}</strong>);
+    else if (italic) out.push(<em key={key}>{inline(italic.slice(1, -1), assets, inTable)}</em>);
+    else if (href && !/^https?:\/\//.test(href)) {
+      const path = replyFilePath(href);
+      if (!path || !assets) { out.push(whole); last = at + whole.length; continue; }
+      const asset = assets.find(a => a.path === path);
+      const label = whole.slice(whole.indexOf('[') + 1, whole.indexOf(']')) || path.split('/').pop()!;
+      const id = key + ':' + href;
+      if (asset?.kind === 'audio') {
+        out.push(<AudioPlayer key={id} src={assetSource(asset)} label={label} compact={inTable} />);
+      } else if (asset && asset.kind !== 'font') {
+        out.push(<MediaCard key={id} asset={asset} label={label} />);
+      } else out.push(<FileLink key={id} path={path} label={label} />);
     } else if (link?.startsWith('!')) out.push(whole);
     else if (link && href)
       out.push(
         <a key={key} href={href} target="_blank" rel="noreferrer">
-          {whole.slice(1, whole.indexOf(']('))}
+          {whole.slice(1, whole.indexOf(']'))}
         </a>,
       );
     last = at + whole.length;
@@ -216,7 +313,7 @@ export function Markdown({ source, assets }: { source: string; assets?: Media })
                     <tr>
                       {block.head.map((cell, j) => (
                         <th key={j} style={block.align[j] ? { textAlign: block.align[j] } : undefined}>
-                          {inline(cell, assets)}
+                          {inline(cell, assets, true)}
                         </th>
                       ))}
                     </tr>
@@ -225,8 +322,8 @@ export function Markdown({ source, assets }: { source: string; assets?: Media })
                     {block.rows.map((row, r) => (
                       <tr key={r}>
                         {row.map((cell, j) => (
-                          <td key={j} style={block.align[j] ? { textAlign: block.align[j] } : undefined}>
-                            {inline(cell, assets)}
+                          <td key={j} data-align={block.align[j]} style={block.align[j] ? { textAlign: block.align[j] } : undefined}>
+                            {inline(cell, assets, true)}
                           </td>
                         ))}
                       </tr>

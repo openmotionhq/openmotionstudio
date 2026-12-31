@@ -420,7 +420,7 @@ export function Timeline({
         >
           <ZoomOut size={12} />
         </button>
-        <span className="mono" title={tr("Ctrl and the wheel zoom about the pointer")}>
+        <span className="mono" data-tip={tr("Ctrl and the wheel zoom about the pointer")}>
           {Math.round(zoom * 10) / 10}×
         </span>
         <button
@@ -441,21 +441,21 @@ export function Timeline({
       <div className="timeline" aria-label={tr("Timeline")}>
         <div className="timeline-scroll">
           <div className="names" aria-hidden="true">
-            <span className="scenes-name" title={stillsError ? tr("The scenes' frames could not be made: {0}", {0: stillsError}) : undefined}>
+            <span className="scenes-name" data-tip={stillsError ? tr("The scenes' frames could not be made: {0}", {0: stillsError}) : undefined}>
               {tr("Scenes")}
               {stillsError && <TriangleAlert size={11} />}
             </span>
-            {reference && <span title={reference.name}>{tr("Reference")}</span>}
-            <span title={full ? tr("A message carries at most {0} marks", {0: MAX_MARKS}) : tr("Drag along this lane to mark a stretch of the film")}>
+            {reference && <span data-tip={reference.name}>{tr("Reference")}</span>}
+            <span data-tip={full ? tr("A message carries at most {0} marks", {0: MAX_MARKS}) : tr("Drag along this lane to mark a stretch of the film")}>
               {tr("Marks")}
             </span>
             {soundLanes.map((_, r) => (
-              <span key={`sound-${r}`} title={tr("The film's music and sound effects")}>
+              <span key={`sound-${r}`} data-tip={tr("The film's music and sound effects")}>
                 {r === 0 ? tr("Sound") : ''}
               </span>
             ))}
             {lines.length > 0 && (
-              <span title={film.captions ? tr("What the film says, shown as captions") : tr("What the film says: its script, and its subtitles in an export")}>
+              <span data-tip={film.captions ? tr("What the film says, shown as captions") : tr("What the film says: its script, and its subtitles in an export")}>
                 {tr("Lines")}
               </span>
             )}
@@ -522,7 +522,7 @@ export function Timeline({
                     className={`scene${t >= scene.start && t < scene.start + scene.duration ? ' current' : ''}${selected?.scene === scene.id ? (selected.kind === 'scene' ? ' selected' : ' holds-selected') : ''}${hovered?.scene === scene.id ? ' holds-hovered' : ''}${fresh.has(changeKey({ kind: 'scene', scene: scene.id })) ? ' fresh' : ''}`}
                     aria-pressed={selected?.kind === 'scene' && selected.scene === scene.id}
                     style={{ left: at(scene.start), width: at(scene.duration) }}
-                    title={`${sceneTitle(scene)} · ${timecode(scene.start)}–${timecode(scene.start + scene.duration)}`}
+                    data-tip={`${sceneTitle(scene)} · ${timecode(scene.start)}–${timecode(scene.start + scene.duration)}`}
                     {...editButton({ kind: 'scene', label: sceneTitle(scene), scene: scene.id, time: scene.start })}
                   >
                     <span className="scene-title">{sceneTitle(scene)}</span>
@@ -548,7 +548,7 @@ export function Timeline({
                         className="sound-span"
                         style={{ left: at(from), width: at(to - from) }}
                         aria-label={tr("{0}, {1} to {2}", {0: reference.name, 1: timecode(from), 2: timecode(to)})}
-                        title={`${reference.name} · ${timecode(reference.offset + from)}–${timecode(reference.offset + to)}`}
+                        data-tip={`${reference.name} · ${timecode(reference.offset + from)}–${timecode(reference.offset + to)}`}
                         onClick={() => onSeek(from)}
                       >
                         {shape.length > 0 && (
@@ -634,7 +634,7 @@ export function Timeline({
                         className={`sound-span${failed ? ' failed' : ''}`}
                         style={{ left: at(sound.at), width: at(Math.min(span, seconds - sound.at)) }}
                         aria-label={tr("{0}, {1} to {2}", {0: fileName(sound.src), 1: timecode(sound.at), 2: timecode(sound.at + span)})}
-                        title={
+                        data-tip={
                           failed ??
                           `${sound.src} · ${timecode(sound.at)}–${timecode(sound.at + span)} · ${sound.volume} dB${sound.loop ? ' · looped' : ''}${
                             sound.fadeIn ? tr(" · fades in {0} s", {0: sound.fadeIn}) : ''
@@ -666,7 +666,7 @@ export function Timeline({
                       className={`line-span${t >= line.start && t < line.end ? ' current' : ''}${selected?.kind === 'line' && selected.line === line.id ? ' selected' : ''}`}
                       style={{ left: at(line.start), width: at(line.end - line.start) }}
                       aria-label={tr("{0}, {1} to {2}", {0: line.text, 1: timecode(line.start), 2: timecode(line.end)})}
-                      title={`“${line.text}” · ${timecode(line.start)}–${timecode(line.end)}`}
+                      data-tip={`“${line.text}” · ${timecode(line.start)}–${timecode(line.end)}`}
                       {...editButton({ kind: 'line', label: line.text, scene, line: line.id, time: line.start })}
                     >
                       {line.text}
@@ -683,7 +683,7 @@ export function Timeline({
                       onPointerEnter={() => onHover({ layer: span.layer.id, scene: span.scene })}
                       onPointerLeave={() => onHover(null)}
                       aria-label={`${span.layer.id}${span.scene ? tr(" in {0}", {0: span.scene}) : ', global layer'}`}
-                      title={tr("Declared scene span; content may animate within it")}
+                      data-tip={tr("Declared scene span; content may animate within it")}
                       style={{ left: at(span.start), width: `max(2px, ${at(span.end - span.start)} - 2px)` }}
                       {...editButton({
                         kind: 'layer',
