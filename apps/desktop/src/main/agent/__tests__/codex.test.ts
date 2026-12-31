@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { connect } from '../../observability/signals';
 import type { AgentEvent, AgentModel, Approval } from '../../../shared/api';
 import {
   CodexAdapter,
@@ -411,8 +412,12 @@ describe('Codex turns replayed from recorded protocol lines', () => {
     try {
       const thread = await openThread(server, '/project', "The film's skill.", 'http://127.0.0.1:5/mcp/x');
       const { events, emit, ask } = panel();
+      const details = vi.fn();
+      connect(emit, details);
       const input = codexInput([{ type: 'text', text: 'Make the title bigger, then fade it in' }]);
       const outcome = await codexTurn(server, thread, input, { model: 'gpt-6.1-sol', effort: 'high' }, emit, new AbortController().signal, ask, place);
+      expect(details).toHaveBeenCalledWith({ kind: 'compact-start', reason: 'auto' });
+      expect(details.mock.calls.filter(([e]) => e.kind === 'model')).toHaveLength(2);
       expect(outcome).toMatchObject({ ok: true, notice: undefined, spent: { calls: 2 } });
       expect(events).toEqual([
         {

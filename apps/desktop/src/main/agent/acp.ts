@@ -7,6 +7,7 @@
 // project allowed, one into a protected path or outside the project refused, anything else a card. Nothing of the
 // person's sign-in passes through here.
 
+import { signalDetail } from '../observability/signals';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import type Anthropic from '@anthropic-ai/sdk';
@@ -684,6 +685,11 @@ export class AcpAgent {
     if (command && command !== allowed) return { ok: false, notice: { text: `The Studio does not send ${name}'s own commands, such as /${command}. Say what you want in words.`, error: true }, spent };
     const reading: AcpReading = { said: false, thinking: false, heard: false, tools: new Map(), waiting: new Map(), place, dir: this.dir, relayed, plans: 0 };
     const listener = (update: Params) => {
+      // Unstable ACP metadata is diagnostic only and must not alter the conversation.
+      if (update.sessionUpdate === 'usage_update' && typeof update.used === 'number' && Number.isSafeInteger(update.used) && update.used >= 0) {
+        const size = update.size;
+        signalDetail(emit, { kind: 'context', used: update.used, window: typeof size === 'number' && size > 0 ? size : undefined });
+      }
       for (const event of translateAcp(update, reading)) emit(event);
     };
     this.updates.add(listener);
@@ -867,8 +873,10 @@ export class AcpAdapter implements OutsideSession {
    */
   async compact(emit: (event: AgentEvent) => void, signal: AbortSignal): Promise<{ ok: boolean; notice?: Notice; spent: Spent }> {
     const { agent, relayed } = this.opened!;
+    signalDetail(emit, { kind: 'compact-start', reason: 'manual' });
     const outcome = await agent.turn([{ type: 'text', text: '/compact' }], emit, signal, async () => 'deny', this.place, relayed, 'compact');
     if (outcome.ok) emit(COMPACTED);
+    else signalDetail(emit, { kind: 'compact-failed' });
     return outcome;
   }
 

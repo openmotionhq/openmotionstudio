@@ -1733,6 +1733,14 @@ export interface StudioApi {
    * Compacts the conversation the project's agent holds, as a turn of its own, between turns: a summary takes the place
    * of its older turns in what the agent reads, and the panel keeps every item. Resolves when that turn ends.
    */
+  openDiagnostics(marker: number, seconds?: number): Promise<void>;
+  diagnosticView(): Promise<{ title: string; marker: number; seconds?: number }>;
+  compactDiagnostics(compact: boolean): Promise<void>;
+  seekDiagnosticFrame(seconds: number): Promise<void>;
+  onDiagnosticSeek(listener: (seconds: number) => void): () => void;
+  onDiagnosticFocus(listener: (marker: number) => void): () => void;
+  onDiagnosticsAvailable(listener: (available: boolean) => void): () => void;
+  diagnostics(scope: import('./observability').TraceScope, action?: import('./observability').TraceAction, offset?: number, session?: string): Promise<import('./observability').TraceReport>;
   compactConversation(): Promise<{ ok: boolean }>;
   /** The open project's turns added up, from its usage log (.oms/usage.jsonl). */
   projectUsage(): Promise<UsageTotals>;
@@ -2029,6 +2037,11 @@ export const CHANNELS = {
   steerAgent: 'agent:steer',
   messageQueue: 'agent:queue',
   changeQueue: 'agent:queue-change',
+  openDiagnostics: 'diagnostics:open',
+  diagnosticView: 'diagnostics:view',
+  compactDiagnostics: 'diagnostics:compact',
+  seekDiagnosticFrame: 'diagnostics:seek',
+  diagnostics: 'agent:diagnostics',
   compactConversation: 'agent:compact',
   resetConversation: 'agent:reset',
   projectUsage: 'agent:usage',
@@ -2055,6 +2068,9 @@ export const EVENTS = {
   exportProgress: 'film:export-progress',
   mediaImport: 'assets:import-progress',
   voiceProgress: 'film:voice-progress',
+  diagnosticSeek: 'diagnostics:frame',
+  diagnosticFocus: 'diagnostics:focus',
+  diagnosticsAvailable: 'agent:diagnostics-available',
   agent: 'agent:event',
   preferences: 'preferences:changed',
   settings: 'settings:changed',

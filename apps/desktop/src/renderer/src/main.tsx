@@ -5,6 +5,7 @@ import '@fontsource/jetbrains-mono/500.css';
 import { Component, StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app';
+import { Diagnostics } from './observability/panel';
 import { MediaImports } from './media-import';
 import { Tooltips } from './tooltip';
 import { silence } from './preview';
@@ -46,8 +47,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <PreferencesProvider>
     <WorkspaceBoundary>
-      <App />
-      <MediaImports />
+      {location.hash === '#diagnostics' ? <Diagnostics /> : <><App /><MediaImports /></>}
     </WorkspaceBoundary>
     <Tooltips />
     </PreferencesProvider>

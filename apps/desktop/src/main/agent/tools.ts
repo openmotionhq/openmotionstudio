@@ -54,7 +54,7 @@ export interface ToolContext {
   dir: string;
   write?(path: string, content: string | Buffer, expected?: string): Promise<void>;
   /** Builds the film now and returns the result. */
-  build(): Promise<BuildResult>;
+  build(purpose?: 'still'): Promise<BuildResult>;
   /** Opens build `version` of the film for photographing. */
   stage(version: number): Promise<Stage>;
   /** Verifies the film as it is now and keeps the result in `.oms/verified.json` (film/verify.ts); `loop` compares its ends. */
@@ -1238,8 +1238,8 @@ export async function runTool(name: string, raw: unknown, ctx: ToolContext): Pro
   }
 }
 
-async function built(ctx: ToolContext): Promise<BuildResult | ToolOutcome> {
-  const result = await ctx.build();
+async function built(ctx: ToolContext, purpose?: 'still'): Promise<BuildResult | ToolOutcome> {
+  const result = await ctx.build(purpose);
   if (!result.ok) return text(`The film does not build:\n${result.errors.join('\n')}`, false);
   return result;
 }
@@ -1569,7 +1569,7 @@ async function picture(file: string, path: string, mime: string): Promise<ToolOu
 
 async function still(ctx: ToolContext, time: unknown): Promise<ToolOutcome> {
   if (typeof time !== 'number' || !Number.isFinite(time) || time < 0) return text('time must be a number of seconds.', false);
-  const result = await built(ctx);
+  const result = await built(ctx, 'still');
   if ('content' in result) return result;
   const stage = await ctx.stage(result.version);
   try {

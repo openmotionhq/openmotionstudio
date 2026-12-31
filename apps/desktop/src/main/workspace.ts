@@ -114,6 +114,8 @@ import { type FileNote, ProjectHistory, changesBetween, inProject, noteFiles, pu
 import { NO_TOKENS } from '@openmotionhq/harness';
 import { type Spent, type SuggestionStatus, readUsage, recordUsage, totals } from './usage';
 import { count } from './statistics';
+import { Observer } from './observability/collector';
+import type { TraceScope } from '../shared/observability';
 import { randomUUID } from 'node:crypto';
 import { isAbsolute, relative, resolve } from 'node:path';
 import { type Provider, ProviderStore, cloneGone, providers, vouched } from './providers';
@@ -146,6 +148,7 @@ export function renamedExport(snapshot: ExportSnapshot, project: Project): Expor
 
 /** A project can have only one writer window, including while it is being opened. */
 export type WorkspaceHost = Pick<BrowserWindow, 'webContents' | 'isDestroyed' | 'isVisible' | 'setTitle' | 'isMinimized' | 'restore' | 'focus'> & {
+  diagnosticChange?(available: boolean): void;
   window?(): BaseWindow | null;
   /** The window a project's view is in now, null while it is in none, where its browser is drawn (browser.ts); Home has none. */
   editor?(): BaseWindow | null;
@@ -256,6 +259,13 @@ const agentsChanged = () => agentChecks.listeners.forEach((listener) => listener
 
 export function createWorkspace(host: WorkspaceHost, changed: () => void = () => {}) {
   const handlers = new Map<string, Handler>();
+  const diagnostics = new Observer(() => join(app.getPath('userData'), 'observability'));
+  diagnostics.onAvailability = (project, available) => {
+    if (open?.project.path === project && !host.isDestroyed()) {
+      host.webContents.send(EVENTS.diagnosticsAvailable, available);
+      host.diagnosticChange?.(available);
+    }
+  };
   // Even calls without a task card can be writing, e.g. renaming the film or saving queued microphone takes.
   const pending = new Set<Promise<unknown>>();
   let disposing = false;
@@ -678,6 +688,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
     watcher: BuildContext | null;
     build: BuildResult | null;
     builtSource?: Buffer;
+    previewRevision?: Promise<string | null>;
     editHistory?: ElementEdits;
     announced?: Promise<void>;
     /** The files the bundler read for `build`: what its content revision is made of (film/verify.ts). */
@@ -1066,6 +1077,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
   }
 
   function send(channel: string, value: unknown): void {
+    if (channel === EVENTS.agent) diagnostics.event(value as AgentEvent);
     if (task && inFlight) {
       if (channel === EVENTS.agent) {
         const event = value as AgentEvent;
@@ -1109,6 +1121,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
     const rendering = open?.renders.close();
     exporting?.abort();
     working?.abort();
+    diagnostics.detach();
     open?.session?.close();
     open?.studioMcp?.close();
     open?.browser?.close();
@@ -1128,7 +1141,12 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
       if (open !== state) return;
       state.check.clear();
       state.build = result;
+      diagnostics.build(result.version, result.ok);
       state.builtSource = source;
+      // A still may arrive before esbuild's file watcher has noticed an edit.
+      state.previewRevision = result.ok && talking
+        ? contentRevision(project.path, inputs, [FILM], app.getVersion()).catch(() => null)
+        : undefined;
       state.inputs = inputs;
       log(result.ok ? 'film.built' : 'film.build-failed', { projectPath: project.path, version: result.version, errors: result.errors });
       if (result.ok) state.announced = tellBuild(state);
@@ -1692,6 +1710,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
     }
     if (suggestion === 'offered' && turn.kept.toolSuggestion)
       turn.emit({ type: 'suggestion', text: turn.kept.toolSuggestion });
+    diagnostics.end(usage, history.files, turn.stopped ? 'stopped' : outcome.notice?.error ? 'failed' : 'done', spent.costUsd);
     turn.emit(end());
 
     return { ok: outcome.ok };
@@ -1874,8 +1893,15 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
         if (!revision) throw new Error('Check the Checklist again once the film builds and stops changing.');
         return writeChecklist(dir, items, revision);
       },
-      build: async () => {
+      build: async purpose => {
         if (open !== state || !state.watcher) throw new Error('The project was closed.');
+        if (purpose === 'still' && state.build?.ok && state.previewRevision) {
+          const build = state.build;
+          const previous = await state.previewRevision;
+          const current = previous && await contentRevision(dir, state.inputs, [FILM], app.getVersion()).catch(() => null);
+          if (open !== state || !state.watcher) throw new Error('The project was closed.');
+          if (current && previous === current && state.build === build) return build;
+        }
         await state.watcher.rebuild();
         return state.build!;
       },
@@ -2183,7 +2209,8 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
       const before = await noteFiles(dir);
       noted = { before, published: (state.published = await noteFiles(dir, true)) };
       state.ask = ask;
-      state.emit = agent.kind === 'grok' ? studioQuestions(emit) : emit;
+      diagnostics.attach(emit);
+      state.emit = agent.kind === 'grok' ? diagnostics.attach(studioQuestions(emit)) : emit;
       // What the browser writes (a take, a picture) is among the turn's changes, noted against `before` at its end.
       state.browse = { dir, ask, signal: toolSignal, allowed: state.allowed, record: (run) => run() };
       try {
@@ -3113,6 +3140,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
       if (outside && outside.state !== 'ready') throw new Error(`${outside.name} is not ready on this computer. Models says what it needs.`);
       const agent = await agentOf(state);
       if (agent.kind !== kind) {
+        diagnostics.boundary(state.project.path, agent.kind, 'switched');
         await queue?.pause('agent');
         // The conversation the person sees stays, marked where the agent changed; the new agent starts with no native
         // session (no thread, an empty built-in session), as does an agent switched back to (ADR 0040).
@@ -3152,6 +3180,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
       const agent = await agentOf(state);
       const last = agent.items.at(-1);
       const items = !last || (last.kind === 'marker' && last.marker === 'reset') ? agent.items : applyEvent(agent.items, RESET);
+      diagnostics.boundary(state.project.path, agent.kind, 'reset');
       state.agent = { kind: agent.kind, items };
       state.messages = [];
       state.lastTurn = undefined;
@@ -3181,6 +3210,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
       working = talking = controller;
       try {
         const agent = await agentOf(state);
+        diagnostics.begin(state.project.path, agent.kind, true, state.build?.version);
         const history = new ProjectHistory(state.project.path, 'Compress');
         // The last turn's place in the conversation moves with what is compacted: it is no longer taken back here.
         state.lastTurn = undefined;
@@ -3194,7 +3224,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
         const session = await builtInSession(state, provider, studioTools(state), []);
         const start = agent.items.length;
         const began = Date.now();
-        const outcome = await session.compact(show, controller.signal);
+        const outcome = await session.compact(diagnostics.attach(show), controller.signal);
         return await finishTurn(state, {
           agent: 'built-in',
           name: 'The agent',
@@ -3209,8 +3239,52 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
         });
       } finally {
         if (working === controller) working = null;
+        diagnostics.finish(controller.signal.aborted ? 'stopped' : 'failed');
         if (talking === controller) talking = null;
       }
+    });
+    // Read-only polling never joins the pending work that drives queue dispatch.
+    handlers.set(CHANNELS.diagnostics, async (_event, scope, action = 'read', offset = 0, session) => {
+      const dir = requireOpen().project.path;
+      if (typeof scope !== 'string' || !['session', 'project', 'day', 'week', 'all'].includes(scope) ||
+          typeof offset !== 'number' || !Number.isSafeInteger(offset) || offset < 0) throw new Error('Invalid trace query.');
+      if (action === 'marker') return diagnostics.query(dir, 'project', 'marker', offset);
+      if (action === 'history' && typeof session === 'string' && session.length <= 64) return diagnostics.query(dir, 'session', 'history', 0, session);
+      if (action === 'available') {
+        // An empty installation should not create a database just to draw the toolbar.
+        const exists = await stat(join(app.getPath('userData'), 'observability', 'telemetry.sqlite')).catch(() => null);
+        if (!exists) return { turns: [], dropped: 0, more: false, available: false };
+        return diagnostics.query(dir, 'project', 'available');
+      }
+      if (action === 'clear') {
+        if (working) throw new Error('Wait for the current task to finish.');
+        const result = await diagnostics.query(dir, 'project', 'clear');
+        if (!result.unavailable) diagnostics.onAvailability?.(dir, false);
+        return result;
+      }
+      const report = await diagnostics.query(dir, scope as TraceScope, 'read', offset);
+      if (action === 'read' && open?.project.path === dir && open.agent) {
+        const labels: Record<string,string> = {};
+        const items = open.agent.items;
+        let i = items.length - 1;
+        for (const t of report.turns) {
+          if (t.project !== report.projectKey || t.manual) continue;
+          for (; i >= 0; i--) {
+            const item = items[i]!;
+            if (item.kind !== 'user' || item.steered || !item.at || item.at > t.start + 5000) continue;
+            if (item.at < t.start - 5000) break;
+            labels[t.id] = item.text.slice(0, 86).replace(/\s+/g, ' ').trim();
+            i--;
+            break;
+          }
+        }
+        report.labels = labels;
+      }
+      if (action === 'export' && !report.unavailable) {
+        const save = await dialog.showSaveDialog({ defaultPath: 'oms-diagnostics.json', filters: [{ name: 'JSON', extensions: ['json'] }] });
+        if (!save.canceled && save.filePath) await writeFile(save.filePath, JSON.stringify(report, null, 2));
+      }
+      return report;
     });
     handle(CHANNELS.projectUsage, async () => totals(await readUsage(requireOpen().project.path)));
     // Words into the turn that runs, for an agent that takes a message mid-turn (`caps.steer`); else they wait for its end.
@@ -3251,6 +3325,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
       question = null;
       try {
         const agent = await agentOf(state);
+        diagnostics.begin(state.project.path, agent.kind, false, state.build?.version);
         const provider = agent.kind === 'built-in' ? await providers().active() : null;
         const dir = state.project.path;
         const history = new ProjectHistory(dir, text.trim());
@@ -3368,14 +3443,15 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
         // Those turns are handed over first in the message, never in the person's item; a loss is said, while a switch
         // of agent has its own marker.
         const given = await handoffFor(state, earlier)?.();
+        if (given) diagnostics.handoff();
         const last = earlier.at(-1);
         if (given && !(last?.kind === 'marker' && last.marker === 'switched')) show(recovered('The agent'));
         // What the native session holds of the person's message: with what was handed over, when anything was.
         const sent = withHandoff(content, given);
-        const outcome = await session.turn(sent, event => {
+        const outcome = await session.turn(sent, diagnostics.attach(event => {
           if (event.type === 'tool') toolCalls++;
           show(event);
-        }, controller.signal);
+        }), controller.signal);
         const from = messages.findLastIndex((m) => m.content === sent);
         // The message is answered once its turn is finished.
         return await finishTurn(state, {
@@ -3402,6 +3478,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
         delete state.previousSuggestion;
         delete state.ask;
         // A turn that failed before its end was recorded leaves no render job running either.
+        diagnostics.finish(controller.signal.aborted ? 'stopped' : 'failed');
         await state.renders.end();
         if (working === controller) working = null;
         if (talking === controller) talking = null;
@@ -3636,6 +3713,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
         delete open.session;
       }
       await Promise.allSettled([...pending]);
+      await diagnostics.close();
       await closeOpen(false);
       releaseProject();
       if (exampleRoot) await rm(await exampleRoot, { recursive: true, force: true, maxRetries: 5 }).catch(() => {});

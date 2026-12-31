@@ -30,6 +30,7 @@ import {
   AlertTriangle,
   Copy,
 } from 'lucide-react';
+import { usePreviewUrl } from './use-preview-follow';
 import { type DragEvent, type PointerEvent, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { carriesAsset, draggedAssetKind, droppedAsset } from './assets-panel';
 import { assetKind } from '../../shared/asset-kinds';
@@ -538,6 +539,7 @@ export function Stage({
   const [lastGood, setLastGood] = useState<BuildResult | null>(null);
   if (build?.ok && build !== lastGood) setLastGood(build);
   const shownBuild = build?.ok ? build : lastGood;
+  const previewUrl = usePreviewUrl(shownBuild?.version, t);
 
   useEffect(() => {
     const element = stage.current;
@@ -847,7 +849,7 @@ export function Stage({
             ref={player.frame}
             title={tr("Film preview")}
             sandbox="allow-scripts"
-            src={`oms-preview://film/?v=${shownBuild.version}`}
+            src={previewUrl}
             style={{ inset: INSET, width: `calc(100% - ${2 * INSET}px)`, height: `calc(100% - ${2 * INSET}px)` }}
           />
         )}

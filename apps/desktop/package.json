@@ -12,6 +12,7 @@
     "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit",
     "test": "vitest run",
     "test:ui": "pnpm build && node scripts/test-plugins.mjs && node scripts/test-select.mjs && node scripts/test-i18n.mjs && node scripts/test-studio.mjs",
+    "test:observability": "pnpm build && node scripts/test-observability.mjs && node scripts/test-diagnostics-ipc.cjs",
     "test:control": "node scripts/test-dev-control.mjs",
     "playbooks": "pnpm build && node scripts/render-playbooks.mjs",
     "build": "node scripts/build-preview.mjs && node scripts/build-plugins.mjs && electron-vite build",

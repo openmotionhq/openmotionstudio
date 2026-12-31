@@ -8,8 +8,9 @@
 // what the person asked. The person's Compress does the same
 // between turns, keeping the latest turn. Either way only the native session changes; a failed summary changes nothing.
 
+import { signalDetail } from '../observability/signals';
 import type Anthropic from '@anthropic-ai/sdk';
-import { type Cut, type MessageParam, NO_TOKENS, type Tokens, addTokens, isFull, joinSteered, stepCut, turnCut } from '@openmotionhq/harness';
+import { COMPACT_AT, messageTokens, type Cut, type MessageParam, NO_TOKENS, type Tokens, addTokens, isFull, joinSteered, stepCut, turnCut } from '@openmotionhq/harness';
 import type { AgentEvent, Notice } from '../../shared/api';
 import { type AgentCaps, type AgentSession, type TurnOutcome, COMPACTED } from './external';
 import { containsCreative, withoutPastCreative } from './creative';
@@ -80,7 +81,19 @@ export class BuiltInAdapter implements AgentSession {
       if (event.type === 'context') this.used = event.used;
       emit(event);
     };
-    const { ok, notice, usage } = await runTurn({ ...context, content, emit: heard, signal, step }, failure);
+    const call: BuiltInOpening['call'] = async (...args) => {
+      const start = Date.now();
+      let firstTokenMs: number | undefined;
+      const [messages, onText, stop] = args;
+      const reply = await context.call(messages, chunk => {
+        firstTokenMs ??= Date.now() - start;
+        onText(chunk);
+      }, stop);
+      const ms = Date.now() - start;
+      if (reply.usage) signalDetail(emit, { kind: 'model', ms, firstTokenMs, usage: { ...messageTokens(reply.usage), calls: 1, seconds: ms / 1000, model } });
+      return reply;
+    };
+    const { ok, notice, usage } = await runTurn({ ...context, call, content, emit: heard, signal, step }, failure);
     // Words that came after the turn's last step (it was stopped, or ended on a notice) are kept, unanswered.
     const late = this.steered;
     this.steered = undefined;
@@ -123,16 +136,19 @@ export class BuiltInAdapter implements AgentSession {
     if (!cut) return 'nothing';
     const { call, save, failure } = this.opening!;
     const next = [...messages];
+    signalDetail(emit, { kind: 'compact-start', reason: 'limit', before: this.used, threshold: this.opening?.window ? this.opening.window * COMPACT_AT : undefined });
     const done = await compact(next, cut, call, signal, failure);
     into.tokens = addTokens(into.tokens, done.tokens);
     into.calls += done.calls;
     if (!done.ok) {
+      signalDetail(emit, { kind: 'compact-failed' });
       into.failed = `The conversation could not be compacted: ${done.reason} It goes on as it was.`;
       return 'failed';
     }
     try {
       await save(next);
     } catch (error) {
+      signalDetail(emit, { kind: 'compact-failed' });
       into.failed = `The compacted conversation could not be kept: ${error instanceof Error ? error.message : String(error)} It goes on as it was.`;
       return 'failed';
     }

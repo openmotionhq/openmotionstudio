@@ -3695,6 +3695,100 @@ kbd {
   box-shadow: var(--float-shadow);
 }
 
+.hover-popover {
+  display: flex;
+  anchor-scope: --hover-trigger;
+}
+
+.hover-popover > button {
+  anchor-name: --hover-trigger;
+}
+
+.hover-panel:popover-open {
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+  background: var(--surface-popup, var(--sheet));
+  color: var(--text);
+  box-shadow: var(--float-shadow);
+  padding: 12px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.hover-panel:popover-open {
+  position: fixed;
+  position-anchor: --hover-trigger;
+  inset: auto;
+  top: calc(anchor(bottom) + 6px);
+  left: clamp(8px, anchor(center) - 110px, 100vw - 228px);
+  position-try-fallbacks: flip-block;
+  box-sizing: border-box;
+  margin: 0;
+  width: min(220px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.hover-panel > .button {
+  width: 100%;
+  font-size: inherit;
+}
+
+.usage-card {
+  display: grid;
+  gap: 5px;
+}
+
+button.usage-total {
+  cursor: pointer;
+  padding: 4px;
+  background: transparent;
+  border: 0;
+}
+
+button.usage-total:hover {
+  color: var(--text);
+}
+
+.usage-card > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.usage-card > div > :first-child {
+  flex: none;
+}
+
+.usage-card > div > :last-child {
+  overflow-wrap: anywhere;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-card > div:first-child,
+.usage-card > .detail {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.usage-card > div:nth-child(2) {
+  font-size: 13px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 9px;
+  margin-bottom: 4px;
+}
+
+.usage-card > .detail {
+  padding-left: 12px;
+  margin-top: -2px;
+}
+
 .tooltip kbd {
   flex: none;
   white-space: nowrap;
@@ -5673,7 +5767,10 @@ kbd {
   align-self: center;
 }
 
-.turn-took {
+button.turn-took {
+  padding: 0;
+  border: 0;
+  background: transparent;
   font-size: 11px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { connect } from '../../observability/signals';
 import type { AgentEvent, Approval, ApprovalAnswer } from '../../../shared/api';
 import { NO_TOKENS } from '@openmotionhq/harness';
 import { projectPath } from '../tools';
@@ -363,12 +364,13 @@ describe('an ACP agent through recorded transcripts', () => {
     const events: AgentEvent[] = [];
     const asked: Omit<Approval, 'id'>[] = [];
     const stop = new AbortController();
+    const details = vi.fn();
     const result = await agent.turn(
       [{ type: 'text', text: `replay ${name}` }],
-      (event) => {
+      connect((event: AgentEvent) => {
         events.push(event);
         if (stopAt?.(event)) stop.abort();
-      },
+      }, details),
       stop.signal,
       async (approval) => (asked.push(approval), answer),
       place,
@@ -377,12 +379,13 @@ describe('an ACP agent through recorded transcripts', () => {
     const lines = readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { method?: string });
     const sent = lines.slice(lines.findLastIndex((m) => m.method === 'session/prompt'));
     const expected = transcript(name).flatMap((l) => (l.studio ? [fill(l.studio, { session: agent.session!, cwd: dir })] : []));
-    return { result, events, asked, sent, expected };
+    return { result, events, asked, sent, expected, details };
   };
 
   it('plays a plain turn: words around a read through the Studio, and the turn’s end', async () => {
     await start();
-    const { result, events, asked, sent, expected } = await replay('plain-turn');
+    const { result, events, asked, sent, expected, details } = await replay('plain-turn');
+    expect(details).toHaveBeenCalledWith({ kind: 'context', used: 5120, window: 262144 });
     expect(events).toEqual([
       { type: 'thinking', text: 'The title should fade in.' },
       { type: 'text', text: "I'll read " },
@@ -391,7 +394,7 @@ describe('an ACP agent through recorded transcripts', () => {
       { type: 'tool-result', id: 'call_1', ok: true, text: 'export default () => null;' },
       { type: 'text', text: '\n\nIt draws nothing yet.' },
     ]);
-    // The usage the agent reports (usage_update, the prompt answer's usage) is not read today: the turn spends nothing.
+    // Diagnostic context samples never count as billable tokens.
     expect(result).toEqual({ ok: true, notice: undefined, spent: { tokens: NO_TOKENS, calls: 0, model: 'm-1' } });
     expect(asked).toEqual([]);
     expect(sent).toMatchObject(expected);

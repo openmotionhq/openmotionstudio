@@ -10,11 +10,11 @@ import { MessageQueue, SendPicker, type SendMode } from './message-queue';
 import { RateLimitCard } from './rate-limit-card';
 import { isRateLimit } from '../../shared/rate-limit';
 import { SystemMessage, Translated, usePreferences } from './preferences';
-import { type CSSProperties, type FormEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type Ref, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, type CSSProperties, type FormEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type Ref, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import {
   Scan, Timer, MousePointer2, Layers, Captions, FileBox, CodeXml, Loader, AlertTriangle, ArrowUp, ListEnd, AtSign, AudioLines, Ban, Check, ChevronDown, ShieldQuestion, ChevronLeft, ChevronRight, Clapperboard, Clock,
   Download, FilePen, FileText, Globe, Image, ListChecks, MessageCircleQuestion, Search, Settings2, ClipboardCheck, FileOutput, Film, Video, Paperclip, Images, Cpu, Puzzle, SquareTerminal, Copy,
-  FoldVertical, ListRestart, PanelLeftClose, Plus, RotateCcw, Square, Type, Wrench, X, type LucideIcon,
+  Activity, FoldVertical, ListRestart, PanelLeftClose, Plus, RotateCcw, Square, Type, Wrench, X, type LucideIcon,
 } from 'lucide-react';
 import { FilmPen, OmsMotion, OmsPlaybook, OmsPlaybookPlus } from './oms-icons';
 import {
@@ -41,6 +41,7 @@ import {
   type MessageDraft,
   type SentMark,
   type UsageTotals,
+  type TurnUsage,
   applyEvent,
   turnStart,
   openQuestion,
@@ -59,7 +60,7 @@ import {
   outcomeOf,
   running,
   tokenCount,
-  tokenParts,
+  usageRows,
   turnFacts,
   turnLine,
 } from './activity';
@@ -75,9 +76,11 @@ import { useAgentModels } from './settings';
 import { ServiceMark } from './provider-logo';
 import { ModelList, useServiceModels, wayOf } from './model-service';
 import { ModelCatalogueNotice } from './catalogue';
+import { useDiagnosticsAvailable } from './observability/availability';
 import { Marker, PlanCard, TitleCard, TitleMarker } from './plan';
 import { DraftCard } from './playbook-draft';
 import { useWorkspaceLabels } from './workspace-nav';
+import { HoverPopover } from './hover-popover';
 import './assistant-head.css';
 import './composer-quotes.css';
 
@@ -1030,6 +1033,27 @@ export interface AssistantHandle {
 /** The composer grows with its text to about eight lines. */
 const COMPOSER_MAX = 180;
 
+function UsageCard({ usage, diagnose }: { usage: UsageTotals | TurnUsage | null; diagnose?: () => void }) {
+  const { t: tr } = usePreferences();
+  const counted = usage && allTokens(usage) > 0 ? usage : null;
+  const label = (counted ? tokenCount(allTokens(counted)) + ' ' : '') + tr('Tokens');
+  return (
+    <HoverPopover label={label} trigger={label} triggerClass={usage && 'calls' in usage ? 'turn-took' : 'usage-total'}>
+      {counted && <div className="usage-card">
+        {usageRows(counted, tr).map(([name, value, kind]) => (
+          <div key={name} className={kind}>
+            <span>{name}</span>
+            <span>{value}</span>
+          </div>
+        ))}
+      </div>}
+      {diagnose && <button type="button" className="button" onClick={diagnose}>
+        <Activity size={14} />{tr('Agent diagnostics')}
+      </button>}
+    </HoverPopover>
+  );
+}
+
 export function Assistant({
   ref,
   active,
@@ -1184,6 +1208,14 @@ export function Assistant({
     return () => { live = false; };
   }, [mediaReply, working]);
   /** The running turn is the person's Compress, with no message of theirs. */
+  const [outdatedHost, setOutdatedHost] = useState(false);
+  const notifyOutdatedHost = useCallback(() => setOutdatedHost(true), []);
+  const hasDiagnostics = useDiagnosticsAvailable(notifyOutdatedHost);
+  const showDiagnostics = (marker: number) => {
+    void window.studio.openDiagnostics(marker, film?.seconds).catch(() => setOutdatedHost(true));
+  };
+  const seekFromDiagnostics = useEffectEvent((t:number) => onSeek(t));
+  useEffect(() => window.studio.onDiagnosticSeek?.(t => seekFromDiagnostics(t)), []);
   const [compressing, setCompressing] = useState(false);
   /** How full the model's context window is, as the conversation's latest turn last reported it. */
   const [context, setContext] = useState<Omit<Extract<AgentEvent, { type: 'context' }>, 'type'> | null>(null);
@@ -1657,43 +1689,39 @@ export function Assistant({
         </button>
         <h2 className="visually-hidden"><Translated text="Assistant" /></h2>
         <span className="spacer" />
-        {/* An agent that reports no tokens (Kimi Code, Antigravity CLI) leaves nothing to count, not a zero. */}
-        {usage && usage.turns > 0 && allTokens(usage) > 0 && (
-          <span
-            className="usage-total"
-            title={tr("This project, {0} {1}: {2}{3}", {0: usage.turns, 1: usage.turns === 1 ? 'turn' : 'turns', 2: tokenParts(usage, tr), 3: `${usage.voicedCharacters ? tr(". Voiced {0} characters, {1} s of speech", {0: usage.voicedCharacters, 1: usage.voicedSeconds.toFixed(1)}) : ''}${usage.transcribedSeconds ? tr(". Transcribed {0} s of takes", {0: usage.transcribedSeconds.toFixed(1)}) : ''}`})}
-          >
-            {tokenCount(allTokens(usage))} {tr("Tokens")}
-          </span>
+        {(hasDiagnostics || (usage && usage.turns > 0 && allTokens(usage) > 0)) && (
+          <UsageCard usage={usage} diagnose={hasDiagnostics ? () => showDiagnostics(-1) : undefined} />
         )}
+        {outdatedHost && !hasDiagnostics && <span className="usage-total" role="status"
+          data-tip={tr("Quit and restart OMS after the current task to enable diagnostics.")}>{tr("Restart for diagnostics")}</span>}
         {!!context?.window && percent !== null && (
-          <>
-            <button type="button" className="icon-button" popoverTarget="assistant-context"
-              aria-label={tr("Context")} data-tip={tr("Context")}>
+          <HoverPopover label={tr("Context")} triggerClass="icon-button" trigger={
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" strokeWidth="2" aria-hidden="true">
                 <circle cx="8" cy="8" r="6.5" stroke="currentColor" opacity={0.2} />
                 <circle cx="8" cy="8" r="6.5" pathLength="100" transform="rotate(-90 8 8)"
                   stroke={percent >= 80 ? 'var(--accent)' : 'currentColor'} strokeDasharray={`${percent} 100`} />
               </svg>
-            </button>
-            <div id="assistant-context" popover="auto">
+          }>
+            <div className="context-summary">
               <strong>{tr("Context")}</strong>
               <strong>{Math.round(percent)}%</strong>
               <span className="mono">{context.used.toLocaleString('en')} / {context.window.toLocaleString('en')} {tr("Tokens")}</span>
-              {canCompress && (
-                <button type="button" className="button primary" popoverTarget="assistant-context" popoverTargetAction="hide"
-                  data-tip={tr("Compress: a summary takes the place of the older turns in what the agent reads, freeing its context. The conversation here stays whole.")}
-                  disabled={working || !ready || !!disabled} onClick={() => void compress()}>
-                  <FoldVertical size={15} />{tr("Compress")}
-                </button>
-              )}
-              <button type="button" className="button" popoverTarget="assistant-context" popoverTargetAction="hide"
-                data-tip={tr("Reset: the agent starts afresh, remembering nothing said above. The conversation here stays.")}
-                onClick={reset} disabled={working || !resettable}>
-                <ListRestart size={15} />{tr("Reset")}
-              </button>
             </div>
-          </>
+            {hasDiagnostics && <button type="button" className="button"
+              onClick={() => showDiagnostics(-2)}>{tr("Context history")}</button>}
+            {canCompress && (
+              <button type="button" className="button primary"
+                data-tip={tr("Compress: a summary takes the place of the older turns in what the agent reads, freeing its context. The conversation here stays whole.")}
+                disabled={working || !ready || !!disabled} onClick={() => void compress()}>
+                <FoldVertical size={15} />{tr("Compress")}
+              </button>
+            )}
+            <button type="button" className="button"
+              data-tip={tr("Reset: the agent starts afresh, remembering nothing said above. The conversation here stays.")}
+              onClick={reset} disabled={working || !resettable}>
+              <ListRestart size={15} />{tr("Reset")}
+            </button>
+          </HoverPopover>
         )}
       </div>
       <div
@@ -1791,7 +1819,8 @@ export function Assistant({
           }
           const { item, index: i } = block;
           if (item.kind === 'plan') return i < turnFrom ? <PlanCard key={i} plan={item.plan} /> : null;
-          if (item.kind === 'marker') return <Marker key={i} item={item} />;
+          if (item.kind === 'marker') return <Marker key={i} item={item} inspect={!hasDiagnostics ? undefined : () =>
+            showDiagnostics(items.slice(i + 1).filter(next => next.kind === 'marker' && next.marker === 'compacted').length)} />;
           if (item.kind === 'title-proposal')
             return <TitleCard key={i} item={item} current={title} fallbackTitle={fallbackTitle} onError={(e) => setItems((items) => [...items, { kind: 'notice', text: reason(e), error: true }])} />;
           if (item.kind === 'title')
@@ -1817,9 +1846,7 @@ export function Assistant({
                   {item.outcome === 'done' ? <Check size={13} className="turn-mark" /> : item.outcome === 'stopped' ? <Square size={11} className="turn-mark" /> : <X size={13} className="turn-mark" />}
                   <strong>{item.outcome === 'done' ? tr("Done") : item.outcome === 'stopped' ? tr("Stopped") : tr("Failed")}</strong>
                   {item.usage && allTokens(item.usage) > 0 && (
-                    <span className="turn-took" title={tokenParts(item.usage, tr)}>
-                      {tokenCount(allTokens(item.usage))} {tr("Tokens")}
-                    </span>
+                    <UsageCard usage={item.usage} />
                   )}
                   {!!item.files && <span>{item.files === 1 ? tr("1 file") : tr("{0} files", {0: item.files})}</span>}
                   {check !== undefined && (

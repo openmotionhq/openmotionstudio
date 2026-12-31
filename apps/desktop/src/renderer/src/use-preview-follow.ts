@@ -109,3 +109,10 @@ export function usePreviewFollow(player: Player, blocked: boolean, busy: boolean
   }, [preview]);
   return { preview, queue };
 }
+
+export function usePreviewUrl(version: number | undefined, t: number) {
+  // Freeze the initial time per iframe. Updating src during playback would reload it.
+  const [initial, setInitial] = useState({ version, t });
+  if (initial.version !== version) setInitial({ version, t });
+  return version === undefined ? undefined : `oms-preview://film/?v=${version}&start=${initial.t}`;
+}

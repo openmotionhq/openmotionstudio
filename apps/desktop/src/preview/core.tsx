@@ -237,15 +237,18 @@ function Frame({ Film, film, t, scale, clock, assets }: { Film: ComponentType; f
 }
 
 function Player({ Film, film }: { Film: ComponentType; film: FilmInfo }) {
-  const [t, setT] = useState(0);
+  const [t, setT] = useState(() => {
+    const start = Number(new URLSearchParams(location.search).get('start'));
+    return Number.isFinite(start) ? Math.max(0, Math.min(start, film.seconds)) : 0;
+  });
   const [playing, setPlaying] = useState(false);
   const [scale, setScale] = useState(1);
   const range = useRef<{ start: number; end: number } | null>(null);
-  const tRef = useRef(0);
+  const tRef = useRef(t);
   tRef.current = t;
   // The film's sounds; while they play, the audio clock is the preview's. A seek while playing starts them again there.
   const audio = useMemo(() => new FilmAudio(film.sounds, film.narration), [film]);
-  const [from, setFrom] = useState(0);
+  const [from, setFrom] = useState(t);
   // What the film loads, not waited for while it plays: what still loads is said, for the Studio to mark the frame.
   const [assets] = useState(createAssets);
   useEffect(() => {

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { connect } from '../../observability/signals';
 import type { AgentEvent } from '../../../shared/api';
 import { creativeReader } from '../creative';
 import { BuiltInAdapter, type BuiltInOpening } from '../builtin';
@@ -116,8 +117,9 @@ describe('the built-in agent’s compaction', () => {
     adapter.open({ messages, call, tools: { dir: '/nowhere', ...extra } as unknown as ToolContext, save, model: 'm', failure: (e) => `Failed: ${String(e)}`, window: window ?? undefined });
     const turn = async (text: string) => {
       const events: AgentEvent[] = [];
-      const outcome = await adapter.turn(words(text), (e) => events.push(e), new AbortController().signal);
-      return { events, outcome };
+      const details = vi.fn();
+      const outcome = await adapter.turn(words(text), connect((e: AgentEvent) => { events.push(e); }, details), new AbortController().signal);
+      return { events, outcome, details };
     };
     return { adapter, messages, saved, sent, call, save, turn };
   }
@@ -132,7 +134,9 @@ describe('the built-in agent’s compaction', () => {
   it('compacts at the start of the turn after one that filled three quarters of the window, keeping the latest turn and the new message', async () => {
     const { messages, saved, sent, turn } = compacting([reading(750), { ...summary, usage: { input_tokens: 700, output_tokens: 20 } } as unknown as Message, reading(300, 'Faded.')]);
     await turn('Make it blue');
-    const { events, outcome } = await turn('Now fade it in');
+    const { events, outcome, details } = await turn('Now fade it in');
+    expect(details).toHaveBeenCalledWith({ kind: 'compact-start', before: 750, threshold: 750, reason: 'limit' });
+    expect(details).toHaveBeenCalledWith(expect.objectContaining({ kind: 'model', ms: expect.any(Number) }));
     // The summary call read the turn before the latest, and nothing of what is kept.
     expect(sent[1]!.slice(0, 2)).toEqual([
       { role: 'user', content: words('Make a film') },

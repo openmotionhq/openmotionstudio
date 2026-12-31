@@ -9,6 +9,7 @@
 // (allow once, for the session, or deny), except an edit inside the project's writable files, allowed, and one into
 // a protected path, refused. Nothing of the person's sign-in passes through here but whether there is one.
 
+import { signalDetail } from '../observability/signals';
 import type Anthropic from '@anthropic-ai/sdk';
 import type { AgentChoice, AgentEvent, AgentModel, Approval, ApprovalAnswer } from '../../shared/api';
 import { moment, question, summary } from './loop';
@@ -455,13 +456,16 @@ export async function codexTurn(
     }
     if (method === 'thread/tokenUsage/updated' && (!turnId || params.turnId === turnId)) {
       const usage = params.tokenUsage as { last?: { inputTokens?: unknown }; modelContextWindow?: unknown } | undefined;
-      spent = addSpent(spent, { tokens: codexTokens(usage?.last), calls: 1 });
+      const tokens = codexTokens(usage?.last);
+      spent = addSpent(spent, { tokens, calls: 1 });
+      if (usage?.last) signalDetail(emit, { kind: 'model', usage: { ...tokens, calls: 1, seconds: 0 } });
       // How full the context is (`context` in api.ts): the latest call's input, whose count includes the cached part.
       const used = usage?.last?.inputTokens;
       const window = usage?.modelContextWindow;
       if (typeof used === 'number') emit({ type: 'context', used, ...(typeof window === 'number' && window > 0 ? { window } : {}) });
     }
     const item = params.item as Item | undefined;
+    if (method === 'item/started' && item?.type === 'contextCompaction') signalDetail(emit, { kind: 'compact-start', reason: input ? 'auto' : 'manual' });
     if (method === 'item/started' && item?.type === 'fileChange')
       changing.set(item.id, ((item.changes as { path: string }[] | undefined) ?? []).map((c) => c.path));
     const picture = generatedPicture(method, params);
@@ -568,6 +572,7 @@ export class CodexAdapter implements OutsideSession {
     ask: (approval: Omit<Approval, 'id'>) => Promise<ApprovalAnswer>,
   ): Promise<{ ok: boolean; notice?: Notice; spent: Spent }> {
     const { thread, choice, relayed, handoff, generated } = this.opened!;
+    if (handoff) signalDetail(emit, { kind: 'handoff' });
     this.opened!.handoff = undefined;
     const active: ActiveTurn = { thread, signal, ended: false, deliveries: new Set() };
     this.active = active;

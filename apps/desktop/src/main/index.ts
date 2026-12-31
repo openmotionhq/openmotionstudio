@@ -61,6 +61,7 @@ app.once('gpu-info-update', () => {
 
 type Workspace = ReturnType<typeof createWorkspace>;
 interface Editor {
+  monitor?: { window: BrowserWindow; marker: number; seconds?: number; bounds?: Electron.Rectangle };
   project: Project;
   view: WebContentsView;
   workspace: Workspace;
@@ -170,6 +171,41 @@ async function loadUI(contents: WebContents): Promise<void> {
   else await contents.loadFile(join(__dirname, '../renderer/index.html'));
 }
 
+// A separate, non-modal renderer. Never register it as an editor or change
+// the editor's visibility, playback, workspace or pending task state.
+async function openDiagnostics(entry: Editor, marker: number, seconds?: number) {
+  const current = entry.monitor;
+  if (current && !current.window.isDestroyed()) {
+    current.marker = marker;
+    current.seconds = seconds;
+    if (current.window.isMinimized()) current.window.restore();
+    current.window.show();
+    current.window.focus();
+    current.window.webContents.send(EVENTS.diagnosticFocus, marker);
+    return;
+  }
+  const win = new BrowserWindow({
+    width: 1110, height: 790, minWidth: 380, minHeight: 360, show: false, autoHideMenuBar: true,
+    title: (await studioTranslator())('Agent diagnostics') + ' — ' + projectTitle(shown(entry)),
+    icon: icon(), webPreferences: { partition: 'oms-monitor-' + randomUUID(),
+      preload: join(__dirname, '../preload/index.js'), sandbox: true, nodeIntegration: false, contextIsolation: true },
+  });
+  if (entry.monitor || !entry.host) { win.destroy(); return; }
+  entry.monitor = { window: win, marker, seconds };
+  win.on('closed', () => { if (entry.monitor?.window === win) delete entry.monitor; });
+  win.on('page-title-updated', event => event.preventDefault());
+  secure(win.webContents);
+  try {
+    const server = devServer();
+    if (server) await win.loadURL(server + '#diagnostics');
+    else await win.loadFile(join(__dirname, '../renderer/index.html'), { hash: 'diagnostics' });
+    if (!win.isDestroyed()) win.show();
+  } catch (error) {
+    if (!win.isDestroyed()) win.destroy();
+    throw error;
+  }
+}
+
 function fit(entry: Editor): void {
   if (!entry.host || entry.host.isDestroyed()) return;
   const [width = 960, height = 600] = entry.host.getContentSize();
@@ -177,6 +213,7 @@ function fit(entry: Editor): void {
 }
 
 function detach(entry: Editor): void {
+  entry.monitor?.window.destroy();
   entry.view.webContents.send(EVENTS.viewVisibility, false);
   if (entry.host && !entry.host.isDestroyed()) entry.host.contentView.removeChildView(entry.view);
   entry.view.setVisible(false);
@@ -219,6 +256,7 @@ function showHome(): void {
 
 /** Tells every Studio surface that app-wide state changed; settings events say whether another surface changed it. */
 function broadcast(event: typeof EVENTS.preferences | typeof EVENTS.settings, from?: number): void {
+  if (event === EVENTS.preferences) for (const e of editors.values()) e.monitor?.window.webContents.send(event);
   for (const id of surfaces.keys()) webContents.fromId(id)?.send(event, ...(from === undefined ? [] : [id !== from]));
 }
 // A check of the agents made behind a window that found them changed: every surface reads them again.
@@ -368,6 +406,7 @@ async function editorFor(project: Project, brief: Editor['brief'] = null): Promi
   let entry: Editor;
   const host: WorkspaceHost = {
     webContents: view.webContents,
+    diagnosticChange: available => entry?.monitor?.window.webContents.send(EVENTS.diagnosticsAvailable, available),
     editor: () => entry?.host ?? null,
     window: () => entry?.host ?? mainWindow,
     isDestroyed: () => view.webContents.isDestroyed(),
@@ -950,11 +989,42 @@ if (!primary) {
       const started = Date.now();
       let tracked = false;
       try {
+        if (quitting || event.senderFrame !== event.sender.mainFrame) throw new Error('Inactive surface.');
+        const owner = [...editors.values()].find(e => e.monitor?.window.webContents.id === event.sender.id);
+        if (owner?.monitor) {
+          const monitor = owner.monitor;
+          if (channel === CHANNELS.preferences) return providers().preferences();
+          if (channel === CHANNELS.diagnosticView) return { title: projectTitle(shown(owner)), marker: monitor.marker, seconds: monitor.seconds };
+          if (channel === CHANNELS.diagnostics) return owner.workspace.handlers.get(channel)!(event, ...args);
+          if (channel === CHANNELS.compactDiagnostics) {
+            const win = monitor.window;
+            if (args[0] === true && !monitor.bounds) {
+              monitor.bounds = win.getNormalBounds();
+              if (win.isMaximized()) win.unmaximize();
+              win.setSize(440, 415);
+              win.setAlwaysOnTop(true);
+            } else if (args[0] === false && monitor.bounds) {
+              win.setAlwaysOnTop(false);
+              win.setBounds(monitor.bounds);
+              delete monitor.bounds;
+            }
+            return;
+          }
+          if (channel === CHANNELS.seekDiagnosticFrame && typeof args[0] === 'number' && Number.isFinite(args[0]) && args[0] >= 0) {
+            owner.view.webContents.send(EVENTS.diagnosticSeek, args[0]);
+            return;
+          }
+          throw new Error('This action is unavailable in diagnostics.');
+        }
         const workspace = surfaces.get(event.sender.id);
         if (quitting || !workspace || event.senderFrame !== event.sender.mainFrame) throw new Error('This view cannot call the Studio.');
         const entry = [...editors.values()].find(e => e.view.webContents.id === event.sender.id);
         if (entry && channel === CHANNELS.readComposer) return readComposer(app.getPath('userData'), entry.project.path);
         if (entry && channel === CHANNELS.saveComposer) return saveComposer(app.getPath('userData'), entry.project.path, args[0]);
+        if (channel === CHANNELS.openDiagnostics && entry) {
+          return openDiagnostics(entry, Number.isSafeInteger(args[0]) ? Number(args[0]) : -1,
+            typeof args[1] === 'number' && args[1] > 0 ? args[1] : undefined);
+        }
         if (channel === CHANNELS.updateStatus) return updates.state;
         if (channel === CHANNELS.respondMediaImport) return respondMediaImport(event.sender, args[0], args[1]);
         if (channel === CHANNELS.installUpdate) return await installUpdate();
