@@ -1,5 +1,7 @@
 // A project owns its session: closing its editor window need not stop its work.
 
+import { askStudio } from './notices';
+import type { StudioNotice } from '../shared/api';
 import { MessageQueue } from './message-queue';
 import { studioLanguage, studioTranslator } from './providers';
 import { BrowserWindow, app, clipboard, dialog, nativeImage, powerSaveBlocker, shell, type BaseWindow, type IpcMainInvokeEvent, type OpenDialogOptions, type WebContents } from 'electron';
@@ -2410,9 +2412,8 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
       const changes = await formChanges(state.project.path);
       if (!changes) return null;
       const tr = await studioTranslator();
-      const window = host.window?.() ?? BrowserWindow.fromWebContents(event.sender);
       const list = (label: string, paths: string[]) => (paths.length ? `${tr(label)}\n${paths.map((path) => `  ${path}`).join('\n')}` : '');
-      const question: Electron.MessageBoxOptions = {
+      const question: StudioNotice = {
         type: 'question',
         title: tr('Start every film from this one’s form'),
         message: tr('Make this film’s files the files every film of {0} starts from?', { 0: changes.name }),
@@ -2429,7 +2430,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
         defaultId: 0,
         cancelId: 0,
       };
-      const answer = window ? await dialog.showMessageBox(window, question) : await dialog.showMessageBox(question);
+      const answer = await askStudio(event.sender, question);
       if (answer.response !== 1) return null;
       if (working || exporting) throw new Error('Finish the current task first.');
       return takeForm(state.project.path, playbookLibrary(), changes);
@@ -2446,7 +2447,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
       const file = chosen.canceled ? undefined : chosen.filePaths[0];
       if (!file) return null;
       if (!file.toLowerCase().endsWith(OMP_EXTENSION)) throw new Error('Choose a playbook file (.omp).');
-      const warning: Electron.MessageBoxOptions = {
+      const warning: StudioNotice = {
         type: 'warning',
         title: tr('Import a playbook'),
         message: tr('Only import a playbook from someone you trust.'),
@@ -2455,7 +2456,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
         defaultId: 0,
         cancelId: 0,
       };
-      const answer = window ? await dialog.showMessageBox(window, warning) : await dialog.showMessageBox(warning);
+      const answer = await askStudio(event.sender, warning);
       if (answer.response !== 1) return null;
       if ((await stat(file)).size > OMP_MOST) throw new Error(`The playbook file is larger than ${OMP_MOST / 1024 / 1024} MB.`);
       const bytes = await readFile(file);
@@ -2465,7 +2466,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
       if (here) {
         // Only a newer file updates: an older or the same version never replaces what is here.
         const newer = version > here.version;
-        const which: Electron.MessageBoxOptions = {
+        const which: StudioNotice = {
           type: 'question',
           title: tr('Import a playbook'),
           message: tr('“{0}” is in My playbooks already', { 0: here.name }),
@@ -2476,7 +2477,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
           defaultId: 0,
           cancelId: 0,
         };
-        const picked = window ? await dialog.showMessageBox(window, which) : await dialog.showMessageBox(which);
+        const picked = await askStudio(event.sender, which);
         if (picked.response === 0) return null;
         known = picked.response === 2 ? 'update' : 'both';
       }
@@ -2527,8 +2528,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
       if (!('folder' in source)) throw new Error('Choose one of My playbooks.');
       if (typeof version !== 'number') throw new Error('Choose a version the playbook keeps.');
       const tr = await studioTranslator();
-      const window = host.window?.() ?? BrowserWindow.fromWebContents(event.sender);
-      const ask: Electron.MessageBoxOptions = {
+      const ask: StudioNotice = {
         type: 'question',
         title: tr('Go back to version {0}', { 0: version }),
         message: tr('Take the playbook back to version {0}?', { 0: version }),
@@ -2537,7 +2537,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
         defaultId: 0,
         cancelId: 0,
       };
-      const answer = window ? await dialog.showMessageBox(window, ask) : await dialog.showMessageBox(ask);
+      const answer = await askStudio(event.sender, ask);
       if (answer.response !== 1) return null;
       return revertPlaybook(source.folder, version);
     });
@@ -2552,9 +2552,8 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
       const entry = (await playbookEntries()).find((t) => t.place === 'mine' && t.folder === source.folder);
       if (!entry?.newer) throw new Error('This playbook has no newer version to update to.');
       const tr = await studioTranslator();
-      const window = host.window?.() ?? BrowserWindow.fromWebContents(event.sender);
       const replaced = await replacedByUpdate(source.folder);
-      const ask: Electron.MessageBoxOptions = {
+      const ask: StudioNotice = {
         type: 'question',
         title: tr('Update the playbook'),
         message: tr('Update “{0}” to version {1}?', { 0: entry.name, 1: entry.newer }),
@@ -2568,7 +2567,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
         defaultId: 1,
         cancelId: 0,
       };
-      const answer = window ? await dialog.showMessageBox(window, ask) : await dialog.showMessageBox(ask);
+      const answer = await askStudio(event.sender, ask);
       if (answer.response !== 1) return null;
       return entry.origin.from === 'builtin' ? updateFromBuiltin(entry.origin.id) : downloadPlaybook(entry.origin.id, app.getVersion());
     });
@@ -3520,7 +3519,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
       const made = await filmPlaybook(state.project.path).catch(() => null);
       let carry: Partial<ShareChoice> | null = null;
       if (made?.folder && made.origin.from === 'mine') {
-        const ask: Electron.MessageBoxOptions = {
+        const ask: StudioNotice = {
           type: 'question',
           title: tr('Save the film file'),
           message: tr('Include the playbook “{0}”?', { 0: made.playbook.name }),
@@ -3531,7 +3530,7 @@ export function createWorkspace(host: WorkspaceHost, changed: () => void = () =>
           checkboxLabel: tr('Include my House rules and lessons (for another computer of my own)'),
           checkboxChecked: false,
         };
-        const answer = window ? await dialog.showMessageBox(window, ask) : await dialog.showMessageBox(ask);
+        const answer = await askStudio(event.sender, ask);
         if (answer.response === 0) return null;
         if (answer.response === 2) carry = { rules: answer.checkboxChecked, lessons: answer.checkboxChecked };
       }

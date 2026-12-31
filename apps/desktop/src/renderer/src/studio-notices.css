@@ -1,0 +1,14 @@
+.modal-shell > .dialog:has(> .studio-decision) {
+  width: min(480px, calc(100vw - 32px));
+  padding: 24px;
+}
+.studio-decision { overflow-wrap: anywhere; }
+.studio-decision small { display: block; color: var(--muted); margin-bottom: 8px; }
+.studio-decision h2 { display: flex; align-items: flex-start; gap: 10px; margin: 0; font-size: 17px; line-height: 1.4; }
+.studio-decision h2 svg { flex: none; margin-top: 2px; color: var(--muted); }
+.studio-decision p { margin: 14px 0 0; white-space: pre-wrap; color: var(--muted); line-height: 1.6; user-select: text; }
+.studio-decision label { display: flex; align-items: flex-start; gap: 8px; margin-top: 18px; }
+.studio-decision .dialog-actions { flex-wrap: wrap; }
+.studio-decision .button { white-space: normal; height: auto; min-height: 34px; }
+.studio-decision .discard { color: var(--bad); background: var(--bad-ground); border-color: var(--bad-line); }
+.studio-decision .discard:hover { border-color: var(--bad); }

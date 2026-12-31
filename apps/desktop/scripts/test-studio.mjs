@@ -42,14 +42,7 @@ Tray.prototype.setContextMenu = function(menu) { trayMenu = menu; };
 const notifications = [];
 Notification.isSupported = () => true;
 Notification.prototype.show = function() { notifications.push(this); };
-const prompts = [], answers = [];
-dialog.showMessageBox = async (...args) => {
-  const options = args.at(-1);
-  prompts.push(options);
-  const answer = answers.shift();
-  if (!answer) throw Error('Unexpected system prompt: ' + options.message);
-  return answer;
-};
+dialog.showMessageBox = async () => { throw Error('Unexpected system prompt'); };
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function until(fn, label) { for (let i=0;i<160;i++) { const value = await fn(); if(value) return value; await sleep(100); } throw Error('Timed out: '+label); }
 const js = (wc, source) => wc.executeJavaScript(source, true);
@@ -162,15 +155,31 @@ require(${JSON.stringify(join(desktop, 'out/main/index.js'))});
     const host = editorWindow(contents);
     host.close();
     await until(async () => host.isDestroyed() && contents.isDestroyed() && !await taskFor(dir),'idle project released: '+dir).catch(async error => {
-      console.error('Release state', { closed: host.isDestroyed(), released: contents.isDestroyed(), status: (await taskFor(dir))?.status, prompt: prompts.at(-1)?.message });
+      console.error('Release state', { closed: host.isDestroyed(), released: contents.isDestroyed(), status: (await taskFor(dir))?.status });
       throw error;
     });
   }
   async function respond(action, response, checkboxChecked = false) {
-    const index = prompts.length;
-    answers.push({ response, checkboxChecked });
     action();
-    return until(() => prompts[index], 'native confirmation');
+    const view = await until(async () => {
+      for (const wc of [home, ...editors()]) {
+        if (!wc.isDestroyed() && await has(wc,'dialog:modal .studio-decision')) return wc;
+      }
+    }, 'in-app confirmation');
+    const prompt = await js(view, '('+((response, checked) => {
+      const form = document.querySelector('dialog:modal .studio-decision');
+      const options = [...form.querySelectorAll('[data-response]')];
+      const snapshot = {message:form.querySelector('h2').textContent, detail:form.querySelector('p')?.textContent,
+        buttons:options.map(button=>button.textContent)};
+      const checkbox = form.querySelector('input');
+      if (checkbox && checkbox.checked !== checked) checkbox.click();
+      options[response].focus();
+      if (document.activeElement !== options[response]) throw Error('Confirmation is inert');
+      options[response].click();
+      return snapshot;
+    }).toString()+')('+response+','+checkboxChecked+')');
+    await until(()=>view.isDestroyed() || js(view,'!document.querySelector(".studio-decision")'), 'confirmation resolved');
+    return prompt;
   }
   await until(async()=>!home.isLoading() && await js(home,'!!document.querySelector(".onboarding, .home-hero, .home-title")'),'home loaded');
   if(process.argv.includes('--verify-relaunch')) {
@@ -776,7 +785,7 @@ require(${JSON.stringify(join(desktop, 'out/main/index.js'))});
   await input(home,'input[type="search"]','no-match'); assert((await text(home)).includes('没有找到匹配的作品'));
   await input(home,'input[type="search"]','');
   // The filter matches the project name, not the localized placeholder for an untitled film.
-  const query=await js(home,'document.querySelector(".project-caption strong").title.slice(0,2)');
+  const query=await js(home,'((el)=>el.dataset.tip || el.title)(document.querySelector(".project-caption strong")).slice(0,2)');
   assert(query);
   await input(home,'input[type="search"]',query);
   reopenedHost.minimize();
@@ -920,15 +929,10 @@ require(${JSON.stringify(join(desktop, 'out/main/index.js'))});
   assert.deepEqual(await waitingTexts(briefed),followUps);
   assert.equal(requests.length,beforeBrief+1,'queue started another request in parallel');
   pass('Enter and Send both queue separate follow-ups during a built-in turn');
-  const cancelled = await respond(()=>running.close(),0);
-  assert.equal(cancelled.message,'作品将在后台继续运行');
-  assert.match(cancelled.detail,/我的作品/);
-  assert.equal(cancelled.buttons[1],'关闭窗口');
-  assert.equal(editorWindow(briefed),running);
-  assert.equal((await status()).status,'running');
-  await respond(()=>running.close(),1,true);
+  running.close();
   await until(async()=>running.isDestroyed() && (await status())?.background && await js(briefed,'!document.body.inert'),'editor hidden and unlocked during work');
   assert(!briefed.isDestroyed(),'working renderer retired early');
+  await until(()=>js(home,'[...document.querySelectorAll(".toast")].some(t=>t.textContent.includes("作品将在后台继续运行"))'),'background toast');
   const quitting = await respond(()=>trayMenu.items.at(-1).click(),0);
   assert.equal(quitting.buttons[1],'停止任务并退出');
   assert.match(quitting.detail,/正在运行的任务：1/);
@@ -938,7 +942,7 @@ require(${JSON.stringify(join(desktop, 'out/main/index.js'))});
   checkWindows(1);
   assert.equal(requests.length,beforeBrief+1,'background work started twice');
   assert.equal(await js(briefed,'window.studio.takeBrief()'),null,'reopening repeated the brief');
-  pass('running close, cancellation, quit protection and sidebar restore without duplicate work');
+  pass('running close, quit protection and sidebar restore without duplicate work');
 
   firstTurn.resolve({name:'ask_person',args:{question:'Which look?',options:['Calm','Bold']}});
   await until(async()=> (await status())?.status==='waiting' && await has(briefed,'.question-options'),'waiting for user input');
@@ -1026,23 +1030,23 @@ require(${JSON.stringify(join(desktop, 'out/main/index.js'))});
     await js(home,'window.studio.openRecent('+JSON.stringify(pickedProject.path)+')');
     return editorFor(pickedProject.path);
   };
-  const restored = await reopenPicked();
-  await until(async () => await composerText(restored) === 'A film for Claude Code','restored draft');
-  await until(()=>js(restored,'document.querySelector(".reference-cards .tray-note")?.value === "background"'),'restored attachment note');
-  await click(restored,'.reference-cards .icon-button');
+  const restoredDraft = await reopenPicked();
+  await until(async () => await composerText(restoredDraft) === 'A film for Claude Code','restored draft');
+  await until(()=>js(restoredDraft,'document.querySelector(".reference-cards .tray-note")?.value === "background"'),'restored attachment note');
+  await click(restoredDraft,'.reference-cards .icon-button');
   const renameFile = fs.rename;
   fs.rename = async (from, to) => {
     if (String(to).endsWith('.draft')) throw new Error('Simulated draft write failure');
     return renameFile(from, to);
   };
   try {
-    await input(restored,'.composer textarea','keep this draft');
-    const warning = await respond(()=>editorWindow(restored).close(),0);
+    await input(restoredDraft,'.composer textarea','keep this draft');
+    const warning = await respond(()=>editorWindow(restoredDraft).close(),0);
     assert.equal(warning.message,'此窗口中有尚未保存的内容。');
-    assert.equal(await composerText(restored),'keep this draft');
+    assert.equal(await composerText(restoredDraft),'keep this draft');
   } finally { fs.rename = renameFile; }
-  await input(restored,'.composer textarea','');
-  await release(restored);
+  await input(restoredDraft,'.composer textarea','');
+  await release(restoredDraft);
   const cleared = await reopenPicked();
   await until(async () => await composerText(cleared) === '','draft cleared');
   assert(!await has(cleared,'.reference-cards .tray-note'));

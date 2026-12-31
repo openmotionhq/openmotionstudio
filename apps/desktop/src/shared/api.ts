@@ -1475,7 +1475,22 @@ export interface StudioUpdate {
   dismissed: string | null;
 }
 
+export interface StudioNotice {
+  type: 'info' | 'warning' | 'question' | 'error';
+  title?: string;
+  message: string;
+  detail?: string;
+  buttons?: string[];
+  defaultId?: number;
+  cancelId?: number;
+  checkboxLabel?: string;
+  checkboxChecked?: boolean;
+  destructive?: boolean;
+}
+
 export interface StudioApi {
+  onNotice(listener: (notice: StudioNotice & { id?: string }) => void): () => void;
+  answerNotice(id: string, response: number, checked: boolean): Promise<void>;
   updateStatus(): Promise<StudioUpdate>;
   checkForUpdates(): Promise<void>;
   installUpdate(): Promise<string | null>;
@@ -1888,6 +1903,7 @@ export interface StudioApi {
 
 /** Invoked channels, one per request method of StudioApi. */
 export const CHANNELS = {
+  answerNotice: 'notice:answer',
   updateStatus: 'updates:status',
   checkForUpdates: 'updates:check',
   openUpdateDownload: 'updates:download',
@@ -2057,6 +2073,7 @@ export const CHANNELS = {
 
 /** Events the main process sends. */
 export const EVENTS = {
+  notice: 'notice:show',
   messageQueue: 'agent:queue-state',
   update: 'updates:changed',
   viewVisibility: 'view:visibility',

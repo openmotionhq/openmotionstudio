@@ -1,5 +1,6 @@
 // Home owns global settings; each editor keeps its project mounted while Home is in front.
 
+import { StudioNotices } from './studio-notices';
 import { Toast } from './toast';
 import { StudioUpdateProvider } from './updates';
 import { Home } from './home';
@@ -11,7 +12,7 @@ import { reason } from './reason';
 
 export function App() {
   const models = useCatalogue(window.studio.providers);
-  return <StudioUpdateProvider><ModelCatalogue.Provider value={models}><WorkspaceApp /></ModelCatalogue.Provider></StudioUpdateProvider>;
+  return <StudioUpdateProvider><StudioNotices /><ModelCatalogue.Provider value={models}><WorkspaceApp /></ModelCatalogue.Provider></StudioUpdateProvider>;
 }
 
 function WorkspaceApp() {
@@ -54,6 +55,7 @@ function WorkspaceApp() {
   useEffect(() => {
     const mac = navigator.platform.startsWith('Mac');
     const shortcut = (event: KeyboardEvent) => {
+      if (document.querySelector('dialog[open] .studio-decision')) return;
       const mod = mac ? event.metaKey : event.ctrlKey;
       if (!mod || event.altKey || event.shiftKey) return;
       const key = event.key.toLowerCase();

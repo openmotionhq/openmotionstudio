@@ -10,7 +10,22 @@ function subscribe<T>(channel: string, listener: (value: T) => void): () => void
   return () => ipcRenderer.removeListener(channel, handler);
 }
 
+// A file opened at launch can ask for a decision before React has mounted.
+type NoticeListener = Parameters<StudioApi['onNotice']>[0];
+const notices: Parameters<NoticeListener>[0][] = [];
+let receive: NoticeListener | undefined;
+subscribe<Parameters<NoticeListener>[0]>(EVENTS.notice, notice => {
+  if (receive) receive(notice);
+  else notices.push(notice);
+});
+
 const api: StudioApi = {
+  onNotice: listener => {
+    receive = listener;
+    notices.splice(0).forEach(listener);
+    return () => { if (receive === listener) receive = undefined; };
+  },
+  answerNotice: (id, response, checked) => ipcRenderer.invoke(CHANNELS.answerNotice, id, response, checked),
   updateStatus: () => ipcRenderer.invoke(CHANNELS.updateStatus),
   checkForUpdates: () => ipcRenderer.invoke(CHANNELS.checkForUpdates),
   installUpdate: () => ipcRenderer.invoke(CHANNELS.installUpdate),
