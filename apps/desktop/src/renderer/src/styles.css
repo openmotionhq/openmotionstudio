@@ -1145,6 +1145,54 @@ input[type='radio'] {
   animation: toast-in 180ms ease-out both;
 }
 
+.toast:has(.export-result) {
+  width: min(480px, calc(100vw - 32px));
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  gap: 12px 8px;
+}
+
+.toast:has(.export-result) > span {
+  flex: 0 0 100%;
+  min-width: 0;
+  padding-right: 28px;
+}
+
+.toast:has(.export-result) .toast-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+
+.toast:has(.export-result) .button {
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  min-height: 28px;
+}
+
+.export-result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  line-height: 1.4;
+}
+
+.export-filename {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.export-result small {
+  font-size: 12px;
+  opacity: 0.75;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .toast.leaving {
   animation: toast-out 180ms ease-in both;
 }

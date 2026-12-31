@@ -79,7 +79,7 @@ import { useWorkspaces } from './use-workspaces';
 import { usePreviewFollow } from './use-preview-follow';
 
 /** A toast: its words, and what it offers beside them: the file it made, and after an export what the film may become. */
-type ToastMessage = { text: string; error: boolean; file?: string; offer?: 'save' | 'form'; history?: 'undo' | 'redo' };
+type ToastMessage = { text: string; error: boolean; file?: string; renderInfo?: { gpu: boolean; renderer: string }; offer?: 'save' | 'form'; history?: 'undo' | 'redo' };
 
 /** The width of a side panel put away to its rail, in pixels. */
 const RAIL = 40;
@@ -892,9 +892,9 @@ export function ProjectView({ saved, onGlobalSettings, task, project, providers,
       if (exported) {
         const offer = await exportOffer();
         if (offer.offer) {
-          const words = { 0: exported.file.split(/[/\\]/).pop(), 1: exported.renderer };
           afterExport.current = {
-            text: exported.gpu ? translate("Exported {0}, drawn on the GPU ({1})", false, words) : translate("Exported {0}, drawn on the CPU ({1})", false, words),
+            text: exported.file.split(/[/\\]/).pop() || exported.file,
+            renderInfo: { gpu: exported.gpu, renderer: exported.renderer },
             error: false,
             file: exported.file,
             ...offer,
@@ -1819,7 +1819,19 @@ export function ProjectView({ saved, onGlobalSettings, task, project, providers,
             ) : undefined
           }
         >
-          <SystemMessage text={toast.text} error={toast.error} />
+          {toast.renderInfo ? (
+            <span className="export-result">
+              <strong>{tr('Your film is exported')}</strong>
+              <span className="export-filename" title={toast.text}>{toast.text}</span>
+              <small title={toast.renderInfo.renderer}>
+                {toast.renderInfo.gpu
+                  ? tr('drawn on the GPU ({0})', { 0: toast.renderInfo.renderer })
+                  : tr('drawn on the CPU ({0})', { 0: toast.renderInfo.renderer })}
+              </small>
+            </span>
+          ) : (
+            <SystemMessage text={toast.text} error={toast.error} />
+          )}
         </Toast>
       )}
     </main>
